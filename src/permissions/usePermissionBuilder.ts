@@ -1,8 +1,7 @@
-import { endpointKey, parseEndpointKey } from '@inixiative/json-rules';
-import { type SchemaMap, suppliedMapNamesOf } from '@inixiative/permissions';
+import { parseEndpointKey } from '@inixiative/json-rules';
+import { type SchemaMap, suppliedMapNamesOf, validateActionRule } from '@inixiative/permissions';
 import { defaultActionRule } from './actionTree';
 import { type ActionRuleNode, buildActionRoot } from './buildActionRoot';
-import { modelOfResource } from './modelOfResource';
 import { actionNamesByResource, removeSchemaAction, setSchemaAction } from './schema';
 import type { ActionRule } from './types';
 
@@ -35,7 +34,7 @@ export type UsePermissionBuilder = {
   removeAction: (resource: string, action: string) => void;
   setAction: (resource: string, action: string, rule: ActionRule) => void;
   /** The descriptor tree for one resource.action's rule (null when the action is not in the schema,
-   *  or the resource is neither in the map nor a bridge's far end). */
+   *  or permissions refuses the resource in this schema map). */
   actionRoot: (resource: string, action: string) => ActionRuleNode | null;
 };
 
@@ -56,10 +55,13 @@ export const usePermissionBuilder = (opts: UsePermissionBuilderOptions): UsePerm
   const removeAction = (resource: string, action: string) =>
     setSchema(removeSchemaAction(schema, resource, action));
 
+  // Evaluated without `permissions` so a pre-seeded rule on a supplied map doesn't promote it into a record map.
+  const suppliedMaps = suppliedMapNamesOf({ ...schema, permissions: {} });
+
   const addResource = (resource: string) => {
     if (schema.permissions[resource] !== undefined) return;
     // why: a rule on a supplied model would make its map one of records, and every supplied bridge into it a refusal
-    if (suppliedMapNamesOf(schema).has(parseEndpointKey(resource, '').mapName)) return;
+    if (suppliedMaps.has(parseEndpointKey(resource, '').mapName)) return;
     setSchema({ ...schema, permissions: { ...schema.permissions, [resource]: { actions: {} } } });
   };
   const removeResource = (resource: string) => {
@@ -67,16 +69,14 @@ export const usePermissionBuilder = (opts: UsePermissionBuilderOptions): UsePerm
     setSchema({ ...schema, permissions: rest });
   };
 
-  // As permissions' `validateSchemaMap`: a resource is in the map, or a bridge's far end.
-  const resourceInMap = (resource: string) =>
-    modelOfResource(schema, resource) !== null ||
-    (schema.bridges ?? []).some((bridge) =>
-      bridge.endpoints.some((end) => 'model' in end && endpointKey(end) === resource),
-    );
-
   const actionRoot = (resource: string, action: string): ActionRuleNode | null => {
     const rule = schema.permissions[resource]?.actions[action];
-    if (rule === undefined || !resourceInMap(resource)) return null;
+    if (
+      rule === undefined ||
+      suppliedMaps.has(parseEndpointKey(resource, '').mapName) ||
+      !validateActionRule(true, { schemaMap: schema, resource }).ok
+    )
+      return null;
     return buildActionRoot(rule, {
       schemaMap: schema,
       resource,

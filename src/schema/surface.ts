@@ -4,6 +4,7 @@ import {
   type Bridge,
   createLens,
   type DateOperator,
+  declaredEnumValues,
   type FieldKind,
   type FieldMapEntry,
   getArrayOperators,
@@ -22,6 +23,7 @@ import {
   type ProjectLensOptions,
   projectLens,
   type RuleTarget,
+  relationTargetOf,
   type SourceOption,
   type SourceValues,
   type ValueShape,
@@ -150,13 +152,13 @@ export const withAllRelations = (source: RuleBuilderSource): RuleBuilderSource =
   for (const [name, entry] of Object.entries(
     base.maps[source.mapName]?.models[source.model]?.fields ?? {},
   ))
-    if (relationTarget(entry, source.mapName)) anchor[name] = {};
+    if (relationTargetOf(entry, source.mapName)) anchor[name] = {};
   const mapDefaults: Record<string, NarrowingDefaults> = { ...first.mapDefaults };
   for (const [mapName, map] of Object.entries(base.maps))
     for (const [modelName, model] of Object.entries(map.models)) {
       const relations: Record<string, ModelNarrowing> = {};
       for (const [name, entry] of Object.entries(model.fields))
-        if (relationTarget(entry, mapName)) relations[name] = {};
+        if (relationTargetOf(entry, mapName)) relations[name] = {};
       if (Object.keys(relations).length === 0) continue;
       const defaults = mapDefaults[mapName] ?? {};
       const own = defaults.models?.[modelName] ?? {};
@@ -314,21 +316,33 @@ export type SurfaceOptions = {
   valueLabels?: Record<string, Record<string, string>>;
 };
 
-const RELATION_KINDS = new Set(['object', 'bridge']);
 const KNOWN_KINDS = new Set<string>(ALL_KINDS);
 
 // Unknown (non-Prisma) types fall back to String so the field still gets operators.
-export const toFieldKind = (type: string): FieldKind =>
-  KNOWN_KINDS.has(type) ? (type as FieldKind) : 'String';
+export const fieldKindOf = (entry: FieldMapEntry): FieldKind =>
+  entry.kind === 'enum'
+    ? 'Enum'
+    : KNOWN_KINDS.has(entry.type)
+      ? (entry.type as FieldKind)
+      : 'String';
 
-export const relationTarget = (
-  entry: FieldMapEntry,
-  currentMap: string,
-): { mapName: string; modelName: string } | undefined => {
-  if (entry.kind === 'object') return { mapName: currentMap, modelName: entry.type };
-  if (entry.kind === 'bridge') {
-    const [m, n] = entry.type.includes(':') ? entry.type.split(':') : [currentMap, entry.type];
-    return { mapName: m, modelName: n };
+/** The target model and scope of a (possibly dotted) list relation the lens shows from `scope`. */
+export const listRelationScopeAt = (
+  scope: ViewAt,
+  path: string | undefined,
+): { target: { mapName: string; modelName: string }; at: ViewAt } | undefined => {
+  if (!path) return undefined;
+  const segments = path.split('.');
+  let at = scope;
+  for (let i = 0; i < segments.length; i++) {
+    const seg = segments[i];
+    const visit = visitOf(at);
+    if (!visit || !Object.hasOwn(visit.fields, seg)) return undefined;
+    const entry = visit.fields[seg];
+    const target = relationTargetOf(entry, visit.mapName);
+    if (!target) return undefined;
+    at = viewAt(at, seg);
+    if (i === segments.length - 1) return entry.isList ? { target, at } : undefined;
   }
   return undefined;
 };
@@ -416,14 +430,15 @@ const describeFieldEntries = (
   mapName: string,
   modelName: string,
   opts: SurfaceOptions,
+  enums?: Record<string, readonly string[]>,
 ): BuilderField[] => {
   const out: BuilderField[] = [];
   for (const [name, entry] of Object.entries(entries)) {
-    const isRelation = RELATION_KINDS.has(entry.kind);
+    const relation = relationTargetOf(entry, mapName) ?? undefined;
     const isList = entry.isList === true;
-    const kind: FieldKind = entry.kind === 'enum' ? 'Enum' : toFieldKind(entry.type);
+    const kind = fieldKindOf(entry);
 
-    const operators = isRelation
+    const operators = relation
       ? {
           field: [] as Operator[],
           date: [] as DateOperator[],
@@ -440,11 +455,13 @@ const describeFieldEntries = (
       kind,
       isList,
       isBridge: entry.kind === 'bridge',
-      relation: isRelation ? relationTarget(entry, mapName) : undefined,
+      relation,
       operators,
       options: entry.options,
       groupBy: entry.groupBy,
-      enumValues: entry.options?.map((o) => o.value) ?? entry.values,
+      enumValues:
+        entry.options?.map((o) => o.value) ??
+        (entry.kind === 'enum' ? declaredEnumValues(entry, enums) : entry.values),
       enumLabels: mergeOptionLabels(
         entry.options,
         opts.valueLabels?.[`${modelName}.${name}`] ?? opts.valueLabels?.[name],
@@ -464,8 +481,9 @@ export const describeModelFields = (
   modelName: string,
   opts: SurfaceOptions = {},
 ): BuilderField[] => {
-  const model = lens.maps[mapName]?.models[modelName];
-  return model ? describeFieldEntries(model.fields, mapName, modelName, opts) : [];
+  const map = lens.maps[mapName];
+  const model = map?.models[modelName];
+  return model ? describeFieldEntries(model.fields, mapName, modelName, opts, map.enums) : [];
 };
 
 /** The selectable fields at one scope of a view — exactly what the lens shows on that path. */

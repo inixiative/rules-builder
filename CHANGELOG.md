@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.36.1 — remove remaining cross-package and internal helper duplicates
+
+- Replaced local `relationTarget` / `RELATION_KINDS` with `relationTargetOf`, raw `entry.values` reads in `describeFieldEntries` / `describeModelFields` with `declaredEnumValues` (guarded to `kind === 'enum'`), hardcoded match options in `buildCategorizationRoot` with `CATEGORIZATION_MATCHES`, and `shapeOf` with `valueExpressionShape` from `@inixiative/json-rules`.
+- Replaced `usePermissionBuilder`'s hand-rolled `resourceInMap` check with `validateActionRule(true, { schemaMap, resource }).ok` and `suppliedMapNamesOf` from `@inixiative/permissions` (also rejecting pre-seeded models of supplied maps and bridges that cannot be walked from records).
+- Consolidated internal `groupOperator` / `groupChildren`, `nodeId`, `fieldKindOf`, `listRelationScopeAt`, and `isIssuePathAtOrUnder` helpers across `core`, `schema`, `builder`, `values`, and `permissions`.
+
 ## 0.36.0 — delegate aggregate mode and result-type lookups to json-rules 4.9
 
 Requires `@inixiative/json-rules` ^4.9.0.

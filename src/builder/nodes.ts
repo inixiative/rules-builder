@@ -1,10 +1,8 @@
 import type { Condition } from '@inixiative/json-rules';
+import { groupOperator } from '../core/tree';
 import type { BuilderField } from '../schema/surface';
 
-type Rec = Record<string, unknown>;
-
-export const isGroupNode = (n: Condition): boolean =>
-  typeof n === 'object' && n !== null && ('all' in n || 'any' in n);
+export const isGroupNode = (n: Condition): boolean => groupOperator(n) !== undefined;
 
 /** An implication (`{ if, then, else? }`): `then` must hold where `if` does, `else` where it
  *  doesn't. */
@@ -14,24 +12,11 @@ export const isIfNode = (n: Condition): boolean =>
 export const isArrayNode = (n: Condition): boolean =>
   typeof n === 'object' && n !== null && 'arrayOperator' in n;
 
-/** An aggregate rule (`sum`/`avg` over a list relation) — carries an `aggregate`
+/** An aggregate rule (`sum`/`avg`/`pick` over a list) — carries an `aggregate`
  *  descriptor instead of an `arrayOperator`. Built as an {@link ArrayNode} with its
  *  `aggregate` facet populated. */
 export const isAggregateNode = (n: Condition): boolean =>
   typeof n === 'object' && n !== null && 'aggregate' in n;
-
-export const groupOperatorOf = (n: Condition): 'all' | 'any' =>
-  typeof n === 'object' && n !== null && 'any' in n ? 'any' : 'all';
-
-export const groupChildrenOf = (n: Condition): Condition[] => {
-  const r = n as Rec;
-  return (Array.isArray(r.all) ? r.all : Array.isArray(r.any) ? r.any : []) as Condition[];
-};
-
-export const nodeKey = (n: Condition, index: number): string => {
-  const r = n as Rec;
-  return (r.__groupId as string) ?? (r.__id as string) ?? String(index);
-};
 
 const firstOperator = (
   field: BuilderField,

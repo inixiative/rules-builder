@@ -11,6 +11,7 @@ import {
   type ValueExpression,
   type ValueExpressionShape,
   type ValueType,
+  valueExpressionShape,
 } from '@inixiative/json-rules';
 import {
   type ArrayNode,
@@ -18,6 +19,7 @@ import {
   buildRoot,
   type PickOption,
 } from '../builder/buildNodes';
+import { isIssuePathAtOrUnder } from '../core/tree';
 import { lensScopeSurface } from '../schema/lensScopeSurface';
 import {
   type BuilderField,
@@ -27,7 +29,7 @@ import {
   viewAt,
   viewRoot,
 } from '../schema/surface';
-import { issuePathOf, setValueAt, shapeOf, type ValuePath } from './valueTree';
+import { issuePathOf, setValueAt, type ValuePath } from './valueTree';
 
 type Rec = Record<string, unknown>;
 
@@ -188,7 +190,7 @@ const typeOf = (expr: unknown, view: LensView): ValueType | null => {
 // The lens-gate issues for the row paths a node reads: a path, a relation and everything below it.
 const gateIssuesFor = (ctx: Ctx, reads: (string | undefined)[]): ValidationIssue[] => {
   const mine = ctx.gateIssues.filter((issue) =>
-    reads.some((read) => read && (issue.path === read || issue.path.startsWith(`${read}.`))),
+    reads.some((read) => read && isIssuePathAtOrUnder(issue.path, read)),
   );
   for (const issue of mine) ctx.claimed.add(issue);
   return mine;
@@ -198,13 +200,8 @@ const gateIssuesFor = (ctx: Ctx, reads: (string | undefined)[]): ValidationIssue
 const issuesAt = (ctx: Ctx, at: string, childPaths: string[]): ValidationIssue[] =>
   ctx.issues.filter(
     (issue) =>
-      (issue.path === at || issue.path.startsWith(`${at}.`) || issue.path.startsWith(`${at}[`)) &&
-      !childPaths.some(
-        (child) =>
-          issue.path === child ||
-          issue.path.startsWith(`${child}.`) ||
-          issue.path.startsWith(`${child}[`),
-      ),
+      isIssuePathAtOrUnder(issue.path, at) &&
+      !childPaths.some((child) => isIssuePathAtOrUnder(issue.path, child)),
   );
 
 // A value aggregate is an aggregate rule without its comparison: the condition builder edits it
@@ -216,7 +213,7 @@ const withoutComparison = (rule: Condition): ValueExpression => {
 };
 
 const build = (expr: ValueExpression, path: ValuePath, depth: number, ctx: Ctx): ValueNode => {
-  const shape = shapeOf(expr) ?? 'literal';
+  const shape = valueExpressionShape(expr) ?? 'literal';
   const at = issuePathOf(path);
   const write = (next: ValueExpression | undefined) => ctx.commit(setValueAt(ctx.root, path, next));
   const base = (childPaths: string[]): ValueNodeBase => ({

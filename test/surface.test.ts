@@ -1,6 +1,11 @@
 import { describe, expect, test } from 'bun:test';
-import type { FieldMap } from '@inixiative/json-rules';
-import { describeScopeFields, valueShapeForOperator, viewRoot } from '../src/schema/surface';
+import { createLens, type FieldMap } from '@inixiative/json-rules';
+import {
+  describeModelFields,
+  describeScopeFields,
+  valueShapeForOperator,
+  viewRoot,
+} from '../src/schema/surface';
 import { openView } from './setup/open';
 
 const map: FieldMap = {
@@ -105,6 +110,24 @@ describe('describeModelFields — pseudo-enums and unknown types', () => {
     const f = describeScopeFields(viewRoot(l))[0];
     expect(f.kind).toBe('String');
     expect(f.operators.field.length).toBeGreaterThan(0);
+  });
+
+  test('an enum field reads map-level enum values when entry.values is absent, while non-enum fields do not', () => {
+    const colliding: FieldMap = {
+      models: {
+        User: {
+          fields: {
+            role: { kind: 'enum', type: 'UserRole' },
+            tag: { kind: 'scalar', type: 'UserRole' },
+          },
+        },
+      },
+      enums: { UserRole: ['admin', 'member', 'guest'] },
+    };
+    const lens = createLens({ maps: { app: colliding }, mapName: 'app', model: 'User' });
+    const fields = describeModelFields(lens, 'app', 'User');
+    expect(fields.find((f) => f.name === 'role')?.enumValues).toEqual(['admin', 'member', 'guest']);
+    expect(fields.find((f) => f.name === 'tag')?.enumValues).toBeUndefined();
   });
 });
 

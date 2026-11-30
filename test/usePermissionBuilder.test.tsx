@@ -153,4 +153,14 @@ describe('usePermissionBuilder — a supplied map is not a resource', () => {
     act(() => result.current.addResource('app:User'));
     expect(result.current.resources).toEqual(['app:User']);
   });
+
+  test('actionRoot returns null for a pre-seeded entry on a model of a supplied map', () => {
+    const { result } = renderHook(() =>
+      useControlled({
+        ...schemaMap,
+        permissions: { 'actor:User': { actions: { read: true } } },
+      }),
+    );
+    expect(result.current.actionRoot('actor:User', 'read')).toBeNull();
+  });
 });

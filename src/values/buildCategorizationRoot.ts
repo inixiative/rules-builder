@@ -1,4 +1,5 @@
 import {
+  CATEGORIZATION_MATCHES,
   type Categorization,
   type CategorizationDescription,
   type CategorizationMatch,
@@ -10,6 +11,7 @@ import {
   type ValueType,
 } from '@inixiative/json-rules';
 import { type BuilderNode, buildRoot, type PickOption } from '../builder/buildNodes';
+import { isIssuePathAtOrUnder } from '../core/tree';
 import {
   buildValueExpressionRoot,
   type ValueBuilderOptions,
@@ -55,13 +57,15 @@ export type CategorizationBuilderOptions = Omit<ValueBuilderOptions, 'commit'> &
   commit: (next: Categorization) => void;
 };
 
-const MATCH_OPTIONS: PickOption[] = [
-  { value: 'first', label: 'first case that holds' },
-  { value: 'all', label: 'every case that holds' },
-];
+const MATCH_LABELS: Record<CategorizationMatch, string> = {
+  first: 'first case that holds',
+  all: 'every case that holds',
+};
 
-const under = (issue: ValidationIssue, at: string) =>
-  issue.path === at || issue.path.startsWith(`${at}.`) || issue.path.startsWith(`${at}[`);
+const MATCH_OPTIONS: PickOption[] = CATEGORIZATION_MATCHES.map((value) => ({
+  value,
+  label: MATCH_LABELS[value],
+}));
 
 const move = <T>(items: T[], from: number, to: number): T[] => {
   const next = items.slice();
@@ -99,7 +103,7 @@ export const buildCategorizationRoot = (
       ),
     );
     return description.errors.filter(
-      (issue) => under(issue, at) && !own.has(`${issue.path}|${issue.code}`),
+      (issue) => isIssuePathAtOrUnder(issue.path, at) && !own.has(`${issue.path}|${issue.code}`),
     );
   };
   const withCases = (cases: Categorization['cases']) => commit({ ...cat, cases });
@@ -163,7 +167,8 @@ export const buildCategorizationRoot = (
     accepted: opts.acceptsType && description.type ? opts.acceptsType(description.type) : undefined,
     issues: [
       ...description.errors.filter(
-        (issue) => !issue.path.startsWith('$.cases[') && !under(issue, '$.default'),
+        (issue) =>
+          !issue.path.startsWith('$.cases[') && !isIssuePathAtOrUnder(issue.path, '$.default'),
       ),
       ...(cat.default !== undefined ? addedAt('$.default', cat.default) : []),
     ],

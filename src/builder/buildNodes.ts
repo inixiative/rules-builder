@@ -19,7 +19,17 @@ import {
   type WindowFields,
 } from '@inixiative/json-rules';
 import { switchGroupOperator } from '../core/decorate';
-import { addRule, asGroupRoot, getNode, type RulePath, removeNode, setNode } from '../core/tree';
+import {
+  addRule,
+  asGroupRoot,
+  getNode,
+  groupChildren,
+  groupOperator,
+  isIssuePathAtOrUnder,
+  type RulePath,
+  removeNode,
+  setNode,
+} from '../core/tree';
 import {
   consumedTopFields,
   type Decoration,
@@ -46,8 +56,8 @@ import {
   describeScopeFields,
   genericOperators,
   knownValueShape,
+  listRelationScopeAt,
   operandClass,
-  relationTarget,
   schemaOf,
   viewAt,
   viewRoot,
@@ -55,8 +65,6 @@ import {
 } from '../schema/surface';
 import {
   defaultRule,
-  groupChildrenOf,
-  groupOperatorOf,
   isAggregateNode,
   isArrayNode,
   isGroupNode,
@@ -455,7 +463,7 @@ const issuePathOf = (root: Condition, path: RulePath): string => {
       continue;
     }
     const parent = getNode(root, path.slice(0, d));
-    at += `.${parent !== undefined && isGroupNode(parent) ? groupOperatorOf(parent) : 'all'}[${segment}]`;
+    at += `.${parent !== undefined ? (groupOperator(parent) ?? 'all') : 'all'}[${segment}]`;
   }
   return at;
 };
@@ -466,7 +474,7 @@ const leafIssues = (scope: Scope, node: Condition, path: RulePath, ctx: Ctx): Va
   const at = issuePathOf(ctx.root, path);
   return [
     ...targetIssues(scope, node, ctx, false),
-    ...ctx.positiveIssues.filter((issue) => issue.path === at || issue.path.startsWith(`${at}.`)),
+    ...ctx.positiveIssues.filter((issue) => isIssuePathAtOrUnder(issue.path, at)),
   ];
 };
 
@@ -553,12 +561,12 @@ const axisSiblings = (root: Condition, path: RulePath): Condition[] => {
   const out: Condition[] = [];
   for (let d = path.length - 1; d >= 0; d--) {
     const parent = getNode(root, path.slice(0, d));
-    if (parent === undefined || !isGroupNode(parent)) break;
+    const op = parent !== undefined ? groupOperator(parent) : undefined;
+    if (!op || parent === undefined) break;
     // An `any` parent's own children are disjuncts — they never pin. But clauses
     // conjoined ABOVE the disjunction hold on every branch (e.g. a facet's locked
     // where over a nested any-group), so the walk continues through it.
-    if (groupOperatorOf(parent) === 'all')
-      out.push(...groupChildrenOf(parent).filter((_, i) => i !== path[d]));
+    if (op === 'all') out.push(...(groupChildren(parent) ?? []).filter((_, i) => i !== path[d]));
   }
   return out;
 };
@@ -662,9 +670,9 @@ const presetVariables = (facet: Facet, built: BuilderNode): VariableControl[] =>
 const selectableFields = (fields: BuilderField[]): BuilderField[] =>
   fields.filter((f) => f.selectable !== false && (f.isList || !f.relation));
 
-const idOf = (n: Condition, index: number): string => {
-  const r = n as Rec;
-  return (r.__groupId as string) ?? (r.__id as string) ?? String(index);
+const nodeId = (node: Condition, path: RulePath): string => {
+  const rec = node as Rec;
+  return (rec.__groupId as string) ?? (rec.__id as string) ?? String(path[path.length - 1] ?? 0);
 };
 
 // The constrained set a field's value is picked from: its sourced options, else its enum.
@@ -715,7 +723,7 @@ const buildLeaf = (
   ctx: Ctx,
   scope: Scope,
 ): LeafNode => {
-  const id = idOf(node, path.length ? (path[path.length - 1] as number) : 0);
+  const id = nodeId(node, path);
   // A root leaf has no parent array to splice out of — deleting it clears to a blank group.
   const remove = () => ctx.commit(path.length ? removeNode(ctx.root, path) : { all: [] });
   const setLeafKind = (k: 'field' | 'boolean') =>
@@ -926,24 +934,6 @@ const buildLeaf = (
   return leaf.atomic && leafMatch ? { ...leaf, variables: presetVariables(leafMatch, leaf) } : leaf;
 };
 
-/** The target of a (possibly dotted) list relation the lens shows from `at`. */
-const listRelationAt = (
-  at: ViewAt,
-  name: string,
-): { mapName: string; modelName: string } | undefined => {
-  const segments = name.split('.');
-  let scope = at;
-  for (const [i, seg] of segments.entries()) {
-    const visit = visitOf(scope);
-    const entry = visit && Object.hasOwn(visit.fields, seg) ? visit.fields[seg] : undefined;
-    const target = entry && visit ? relationTarget(entry, visit.mapName) : undefined;
-    if (!target || !entry) return undefined;
-    if (i === segments.length - 1) return entry.isList ? target : undefined;
-    scope = viewAt(scope, seg);
-  }
-  return undefined;
-};
-
 const buildArray = (
   node: Condition,
   path: RulePath,
@@ -959,8 +949,9 @@ const buildArray = (
   const cat = arrayCat(op);
   // A dotted list field no picker offers (`account.contracts`, authored outside a branch)
   // still resolves its relation through the visits, so its subtree is built, not hidden.
-  const rel =
-    field?.relation ?? (located ? listRelationAt(located.frame.at, located.name) : undefined);
+  const dottedRelationScope =
+    !field?.relation && located ? listRelationScopeAt(located.frame.at, located.name) : undefined;
+  const rel = field?.relation ?? dottedRelationScope?.target;
   const isAggregate = isAggregateNode(node);
   const agg = (rec.aggregate ?? {}) as { mode?: string; field?: string };
   const aggMode = aggregateModeOf(agg.mode);
@@ -983,7 +974,9 @@ const buildArray = (
   // Elements belong to the related model → author condition/filter against the visit the
   // lens shows at the relation's path: its own columns, and only the relations turned on
   // there (a relation's target is never re-anchored as a bare lens, which turns none on).
-  const relAt = located && rel ? viewAt(located.frame.at, located.name) : undefined;
+  const relAt =
+    dottedRelationScope?.at ??
+    (located && rel ? viewAt(located.frame.at, located.name) : undefined);
   const relScope: Scope =
     relAt && rel
       ? (() => {
@@ -1055,7 +1048,7 @@ const buildArray = (
               // An OR-block clause carries its field on its (uniform) children.
               const clauseField =
                 (clause as { field?: string }).field ??
-                (groupChildrenOf(clause)[0] as { field?: string } | undefined)?.field;
+                (groupChildren(clause)?.[0] as { field?: string } | undefined)?.field;
               return clauseField
                 ? {
                     ...built,
@@ -1180,7 +1173,7 @@ const buildArray = (
 
   const built: ArrayNode = {
     kind: 'array',
-    id: idOf(node, path.length ? (path[path.length - 1] as number) : 0),
+    id: nodeId(node, path),
     path,
     depth,
     relation: rel,
@@ -1442,7 +1435,7 @@ const buildGroup = (
   // bind — instead of silently absorbing a hidden clause.
   const identityLead =
     branchFacet && branch ? leadingIdentityCount(scope.at, branchFacet, node) : 0;
-  const kids = groupChildrenOf(node);
+  const kids = groupChildren(node) ?? [];
   const rowsTail = kids[identityLead];
   // Branch identity is conjoined at the top of the group itself, so the selector
   // write seam targets the group directly.
@@ -1481,7 +1474,7 @@ const buildGroup = (
               const built = buildNode(clause, [...path, whereLead + i], depth, ctx, groupScope);
               const clauseField =
                 (clause as { field?: string }).field ??
-                (groupChildrenOf(clause)[0] as { field?: string } | undefined)?.field;
+                (groupChildren(clause)?.[0] as { field?: string } | undefined)?.field;
               return clauseField
                 ? { ...built, remove: () => setGroupSelectorClause?.(clauseField, null) }
                 : built;
@@ -1496,17 +1489,15 @@ const buildGroup = (
 
   const built: GroupNode = {
     kind: 'group',
-    id: idOf(node, path.length ? (path[path.length - 1] as number) : 0),
+    id: nodeId(node, path),
     path,
     depth,
     label: groupLabel,
     operator: {
-      value: groupOperatorOf(node),
+      value: groupOperator(node) ?? 'all',
       set: (op) => ctx.commit(setNode(ctx.root, path, switchGroupOperator(node, op))),
     },
-    children: groupChildrenOf(node).map((child, i) =>
-      buildNode(child, [...path, i], depth + 1, ctx, groupScope),
-    ),
+    children: kids.map((child, i) => buildNode(child, [...path, i], depth + 1, ctx, groupScope)),
     addRule: () => ctx.commit(addRule(ctx.root, path, defaultRule(groupScope.fields))),
     addGroup: () => ctx.commit(addRule(ctx.root, path, { all: [] })),
     canAddGroup: depth < ctx.maxDepth,

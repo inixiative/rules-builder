@@ -1,14 +1,12 @@
-import type { FieldKind, FieldMapEntry, Lens, LensNarrowing } from '@inixiative/json-rules';
-import { useMemo } from 'react';
 import {
-  createView,
-  relationTarget,
-  toFieldKind,
-  type ViewAt,
-  viewAt,
-  viewRoot,
-  visitOf,
-} from './surface';
+  type FieldKind,
+  type FieldMapEntry,
+  type Lens,
+  type LensNarrowing,
+  relationTargetOf,
+} from '@inixiative/json-rules';
+import { useMemo } from 'react';
+import { createView, fieldKindOf, type ViewAt, viewAt, viewRoot, visitOf } from './surface';
 
 /** One pickable value-location in a lens. `path` is dotted from the start model
  *  (e.g. `tier`, `account.industry`). The shared atom behind a rule's `field`
@@ -36,8 +34,7 @@ export const leafOption = (
   path: string,
   labels?: Record<string, string>,
 ): LensValueOption => {
-  const isEnum = entry.kind === 'enum';
-  const kind: FieldKind = isEnum ? 'Enum' : toFieldKind(entry.type);
+  const kind = fieldKindOf(entry);
   return {
     path,
     field: name,
@@ -103,7 +100,7 @@ export const lensScopeSurface = (
 
     for (const [name, entry] of Object.entries(visit.fields)) {
       const path = prefix ? `${prefix}.${name}` : name;
-      const target = relationTarget(entry, visit.mapName);
+      const target = relationTargetOf(entry, visit.mapName);
       if (target) {
         const next = viewAt(scope, name);
         if (entry.isList === true) {

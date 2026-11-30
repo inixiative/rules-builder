@@ -7,9 +7,9 @@ import {
   type LensNarrowing,
   listItems,
   type ValueExpression,
+  valueExpressionShape,
 } from '@inixiative/json-rules';
 import { stripMeta, trimEmptyGroups } from '../core';
-import { shapeOf } from './valueTree';
 
 type Rec = Record<string, unknown>;
 
@@ -21,7 +21,7 @@ const cleanCondition = (condition: Condition, lens: Lens | LensNarrowing): Condi
 // relation's scope by coercing it as the aggregate rule it is, then dropping the comparison.
 const cleanAt = (expr: ValueExpression, lens: Lens | LensNarrowing): ValueExpression => {
   const rec = expr as Rec;
-  switch (shapeOf(expr)) {
+  switch (valueExpressionShape(expr)) {
     case 'if':
       return {
         ...rec,

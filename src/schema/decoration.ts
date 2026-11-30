@@ -6,17 +6,26 @@ import {
   type FieldMapEntry,
   getLensRoot,
   type RuleValue,
+  relationTargetOf,
   validateRuleInLens,
 } from '@inixiative/json-rules';
 import { useEffect, useMemo } from 'react';
 import { ruleForField } from '../builder/nodes';
-import { asGroupRoot, getNode, normalizeGroups, type RulePath, setNode } from '../core/tree';
+import {
+  asGroupRoot,
+  getNode,
+  groupChildren,
+  groupOperator,
+  normalizeGroups,
+  type RulePath,
+  setNode,
+} from '../core/tree';
 import {
   type BuilderField,
   describeScopeFields,
   type LensView,
+  listRelationScopeAt,
   operatorsForKind,
-  relationTarget,
   type SurfaceOptions,
   type ViewAt,
   type ViewVisit,
@@ -140,7 +149,7 @@ export const variableSlots = (template: FacetCondition): VariableSlot[] => {
     if (!node || typeof node !== 'object' || Array.isArray(node)) return;
     const rec = node as Record<string, unknown>;
     if (rec.variable !== undefined) out.push({ path, variable: rec.variable as Variable });
-    const kids = Array.isArray(rec.all) ? rec.all : Array.isArray(rec.any) ? rec.any : undefined;
+    const kids = groupChildren(node as Condition);
     if (kids) for (const [i, kid] of kids.entries()) walk(kid, [...path, i]);
     for (const key of ['condition', 'filter', 'if', 'then', 'else'] as const)
       if (rec[key] !== undefined) walk(rec[key], [...path, key]);
@@ -249,7 +258,7 @@ const hopAt = (scope: ViewAt, name: string): Hop | undefined => {
   const visit = visitOf(scope);
   if (!visit || !Object.hasOwn(visit.fields, name)) return undefined;
   const entry = visit.fields[name];
-  const target = relationTarget(entry, visit.mapName);
+  const target = relationTargetOf(entry, visit.mapName) ?? undefined;
   return {
     mapName: visit.mapName,
     modelName: visit.model,
@@ -884,11 +893,6 @@ const facetTarget = (scope: ViewAt, facet: Facet): string | undefined => {
  * equals the facet's fixed `where` (order/coercion-insensitive). Pure; `undefined`
  * when none matches.
  */
-const groupChildren = (node: Condition): Condition[] | undefined => {
-  const rec = node as { all?: Condition[]; any?: Condition[] };
-  return Array.isArray(rec.all) ? rec.all : Array.isArray(rec.any) ? rec.any : undefined;
-};
-
 export const matchFacet = (
   scope: ViewAt,
   decoration: Decoration,
@@ -1000,7 +1004,7 @@ export const matchFacet = (
       //    facet never marks the node.
       // A whole-collection facet (no leaf, no selectors) has nothing to require.
       const leafName = resolved.elementLeaf?.split('.').pop();
-      const conds = destRec?.all ?? destRec?.any ?? [];
+      const conds = rec.condition ? (groupChildren(rec.condition) ?? []) : [];
       const isLeafOn = (c: Condition) =>
         !!c && typeof c === 'object' && (c as { field?: string }).field === leafName;
       const tail = conds[conds.length - 1];
@@ -1042,9 +1046,12 @@ export const stampFacetIds = (
 ): Condition => {
   if (!condition || typeof condition !== 'object') return condition;
   let next = { ...(condition as Record<string, unknown>) };
-  const key = Array.isArray(next.all) ? 'all' : Array.isArray(next.any) ? 'any' : undefined;
-  if (key) next[key] = (next[key] as Condition[]).map((c) => stampFacetIds(c, scope, decoration));
-  if ((key !== undefined || 'arrayOperator' in next) && next.__facetId === undefined) {
+  const operator = groupOperator(condition);
+  if (operator)
+    next[operator] = (next[operator] as Condition[]).map((c) =>
+      stampFacetIds(c, scope, decoration),
+    );
+  if ((operator !== undefined || 'arrayOperator' in next) && next.__facetId === undefined) {
     const facet = matchFacet(scope, decoration, next as Condition);
     if (facet) {
       if (!isPreset(facet))
@@ -1054,29 +1061,13 @@ export const stampFacetIds = (
   }
   // Re-anchor after normalization so inner nodes stamp at final positions.
   if ('arrayOperator' in next && next.condition !== undefined) {
-    const rel = relationScopeOf(scope, next.field as string | undefined);
-    const scoped = rel ? scopedDecoration(decoration, rel.mapName, rel.modelName) : undefined;
+    const rel = listRelationScopeAt(scope, next.field as string | undefined);
+    const scoped = rel
+      ? scopedDecoration(decoration, rel.target.mapName, rel.target.modelName)
+      : undefined;
     if (rel && scoped) next.condition = stampFacetIds(next.condition as Condition, rel.at, scoped);
   }
   return next as Condition;
-};
-
-/** The list-relation target of an array rule's (possibly dotted) field, and its visit. */
-const relationScopeOf = (
-  scope: ViewAt,
-  field: string | undefined,
-): (Model & { at: ViewAt }) | undefined => {
-  if (!field) return undefined;
-  const segments = field.split('.');
-  let at = scope;
-  for (let i = 0; i < segments.length; i++) {
-    const hop = hopAt(at, segments[i]);
-    if (!hop?.target || !hop.next) return undefined;
-    if (i === segments.length - 1)
-      return hop.entry.isList ? { ...hop.target, at: hop.next } : undefined;
-    at = hop.next;
-  }
-  return undefined;
 };
 
 /**
@@ -1185,7 +1176,7 @@ export const writeSelectorClause = (
 ): Condition => {
   const cond = condition ?? ({ all: [] } as Condition);
   const rec = cond as Record<string, unknown>;
-  const key = Array.isArray(rec.all) ? 'all' : Array.isArray(rec.any) ? 'any' : undefined;
+  const key = groupOperator(cond);
   const children: Condition[] = key ? [...(rec[key] as Condition[])] : [];
   // The where prefix is off-limits: the selector's clause can only live after it.
   const whereLead = whereConditions(facet.where);
@@ -1325,7 +1316,7 @@ const shownVisits = (
     for (const [model, entry] of Object.entries(map.models)) {
       if (wanted(mapName, model)) reaches.add(`${mapName}:${model}`);
       for (const field of Object.values(entry.fields)) {
-        const target = relationTarget(field, mapName);
+        const target = relationTargetOf(field, mapName);
         if (target) edges.push([`${mapName}:${model}`, `${target.mapName}:${target.modelName}`]);
       }
     }
@@ -1343,7 +1334,7 @@ const shownVisits = (
     if (!visit || !reaches.has(`${visit.mapName}:${visit.model}`)) return;
     out.push({ scope, visit, throughList });
     for (const [name, entry] of Object.entries(visit.fields))
-      if (relationTarget(entry, visit.mapName)) walk(viewAt(scope, name), entry.isList === true);
+      if (relationTargetOf(entry, visit.mapName)) walk(viewAt(scope, name), entry.isList === true);
   };
   walk(viewRoot(view), false);
   return out;
@@ -1389,7 +1380,7 @@ const slotOffers = (
     const seg = path[i];
     if (seg !== 'condition' && seg !== 'filter') continue;
     const owner = getNode(template, path.slice(0, i)) as { field?: string } | undefined;
-    at = relationScopeOf(at, owner?.field)?.at;
+    at = listRelationScopeAt(at, owner?.field)?.at;
   }
   const field = (getNode(template, path) as { field?: string; aggregate?: unknown } | undefined)
     ?.field;

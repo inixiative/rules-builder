@@ -11,8 +11,15 @@ const isObj = (c: Condition): c is CondObject => typeof c === 'object' && c !== 
 const isAll = (c: Condition): c is AllNode => isObj(c) && 'all' in c && Array.isArray(c.all);
 const isAny = (c: Condition): c is AnyNode => isObj(c) && 'any' in c && Array.isArray(c.any);
 
-const childArray = (c: Condition): Condition[] | undefined =>
+export const groupOperator = (c: Condition): 'all' | 'any' | undefined =>
+  isAll(c) ? 'all' : isAny(c) ? 'any' : undefined;
+
+export const groupChildren = (c: Condition): Condition[] | undefined =>
   isAll(c) ? c.all : isAny(c) ? c.any : undefined;
+
+/** Matches JSONPath-style issue paths (`base`, `base.*`, `base[*]`), distinct from `RulePath`. */
+export const isIssuePathAtOrUnder = (issuePath: string, base: string): boolean =>
+  issuePath === base || issuePath.startsWith(`${base}.`) || issuePath.startsWith(`${base}[`);
 
 const withChildArray = (c: AllNode | AnyNode, next: Condition[]): Condition =>
   isAll(c) ? { ...c, all: next } : { ...(c as AnyNode), any: next };
@@ -22,7 +29,7 @@ export const getNode = (cond: Condition, path: RulePath): Condition | undefined 
   for (const seg of path) {
     if (cur === undefined || !isObj(cur)) return undefined;
     if (typeof seg === 'number') {
-      const arr = childArray(cur);
+      const arr = groupChildren(cur);
       cur = arr?.[seg];
     } else {
       cur = (cur as unknown as Record<string, Condition | undefined>)[seg];
@@ -37,7 +44,7 @@ export const setNode = (cond: Condition, path: RulePath, node: Condition): Condi
   if (!isObj(cond)) throw new Error(`setNode: path segment '${seg}' has no object to descend into`);
 
   if (typeof seg === 'number') {
-    const arr = childArray(cond);
+    const arr = groupChildren(cond);
     if (!arr) throw new Error(`setNode: numeric segment ${seg} but node is not all/any`);
     const next = arr.slice();
     next[seg] = setNode(arr[seg] as Condition, rest, node);
@@ -59,7 +66,7 @@ export const removeNode = (cond: Condition, path: RulePath): Condition => {
     throw new Error('removeNode: parent path does not resolve');
 
   if (typeof key === 'number') {
-    const arr = childArray(parent);
+    const arr = groupChildren(parent);
     if (!arr) throw new Error('removeNode: parent is not all/any');
     return setNode(
       cond,
@@ -92,7 +99,7 @@ export const asGroupRoot = (cond: Condition | undefined): Condition =>
 export const normalizeGroups = (cond: Condition): Condition => {
   if (!isObj(cond)) return cond;
   const rec = { ...(cond as unknown as Record<string, unknown>) };
-  const kids = childArray(cond);
+  const kids = groupChildren(cond);
   if (kids) rec[isAll(cond) ? 'all' : 'any'] = kids.map(normalizeGroups);
   for (const key of ['condition', 'filter'] as const)
     if (rec[key] !== undefined) rec[key] = normalizeGroups(asGroupRoot(rec[key] as Condition));
@@ -103,11 +110,9 @@ export const normalizeGroups = (cond: Condition): Condition => {
 
 export const addRule = (cond: Condition, parentPath: RulePath, node: Condition): Condition => {
   const parent = getNode(cond, parentPath);
-  if (parent === undefined || (!isAll(parent) && !isAny(parent))) {
-    throw new Error('addRule: parent must be an all/any compound');
-  }
-  const arr = childArray(parent) as Condition[];
-  return setNode(cond, parentPath, withChildArray(parent, [...arr, node]));
+  const arr = parent !== undefined ? groupChildren(parent) : undefined;
+  if (!arr || parent === undefined) throw new Error('addRule: parent must be an all/any compound');
+  return setNode(cond, parentPath, withChildArray(parent as AllNode | AnyNode, [...arr, node]));
 };
 
 export const wrapInCompound = (cond: Condition, path: RulePath, kind: 'all' | 'any'): Condition => {
@@ -126,10 +131,9 @@ export const groupSiblings = (
   kind: 'all' | 'any',
 ): Condition => {
   const parent = getNode(cond, parentPath);
-  if (parent === undefined || (!isAll(parent) && !isAny(parent))) {
+  const arr = parent !== undefined ? groupChildren(parent) : undefined;
+  if (!arr || parent === undefined)
     throw new Error('groupSiblings: parent must be an all/any compound');
-  }
-  const arr = childArray(parent) as Condition[];
   const sorted = [...new Set(indices)].sort((a, b) => a - b);
   if (sorted.length === 0) throw new Error('groupSiblings: no indices selected');
   if (sorted.some((i) => i < 0 || i >= arr.length))
@@ -153,7 +157,7 @@ export const groupSiblings = (
 export const unwrapCompound = (cond: Condition, path: RulePath): Condition => {
   const node = getNode(cond, path);
   if (node === undefined) throw new Error('unwrapCompound: path does not resolve');
-  const children = childArray(node);
+  const children = groupChildren(node);
   if (!children) throw new Error('unwrapCompound: node is not an all/any compound');
 
   if (path.length === 0) {
@@ -165,8 +169,8 @@ export const unwrapCompound = (cond: Condition, path: RulePath): Condition => {
   const parentPath = path.slice(0, -1);
   const key = path[path.length - 1];
   const parent = getNode(cond, parentPath);
-  if (typeof key === 'number' && parent !== undefined && (isAll(parent) || isAny(parent))) {
-    const arr = childArray(parent) as Condition[];
+  const arr = typeof key === 'number' && parent !== undefined ? groupChildren(parent) : undefined;
+  if (typeof key === 'number' && arr && parent !== undefined) {
     const next = [...arr.slice(0, key), ...children, ...arr.slice(key + 1)];
     return setNode(cond, parentPath, withChildArray(parent as AllNode | AnyNode, next));
   }

@@ -9,6 +9,7 @@ import {
   validateActionRule,
 } from '@inixiative/permissions';
 import { type BuilderNode, buildRoot, type PickOption } from '../builder/buildNodes';
+import { isIssuePathAtOrUnder } from '../core/tree';
 import { createView, describeScopeFields, viewRoot } from '../schema/surface';
 import {
   type ActionPath,
@@ -153,7 +154,6 @@ const build = (
       : condition
         ? [condition]
         : [];
-  const under = (path: string, parent: string) => path === parent || path.startsWith(`${parent}.`);
   const base: BaseNode = {
     id: path.length ? path.join('.') : 'root',
     path,
@@ -166,7 +166,8 @@ const build = (
     remove: path.length ? () => ctx.commit(removeActionNode(ctx.root, path)) : undefined,
     issues: ctx.issues.filter(
       (issue) =>
-        under(issue.path, issuePath) && !childPaths.some((child) => under(issue.path, child)),
+        isIssuePathAtOrUnder(issue.path, issuePath) &&
+        !childPaths.some((child) => isIssuePathAtOrUnder(issue.path, child)),
     ),
   };
 

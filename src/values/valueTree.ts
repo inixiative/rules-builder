@@ -1,9 +1,4 @@
-import {
-  listItems,
-  type ValueExpression,
-  type ValueExpressionShape,
-  valueExpressionShape,
-} from '@inixiative/json-rules';
+import { listItems, type ValueExpression } from '@inixiative/json-rules';
 
 /** A slot in a value expression: an `if`'s `then` / `else`, or a list item by index. The
  *  segments json-rules' value grammar has (`if` itself holds a condition, edited by the
@@ -60,7 +55,3 @@ export const setValueAt = (
   }
   return { ...rec, [seg]: setValueAt(rec[seg] as ValueExpression, rest, next) } as ValueExpression;
 };
-
-/** The shape a value is, json-rules' own reading (`literal` for a bare scalar, `source` for
- *  `{ value }` / `{ path }` / `{ bind }`). */
-export const shapeOf = (expr: unknown): ValueExpressionShape | null => valueExpressionShape(expr);
