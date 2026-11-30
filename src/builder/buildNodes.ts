@@ -1,12 +1,14 @@
 import {
   AGGREGATE_MODES,
   type AggregateMode,
-  ALL_KINDS,
   aggregateModesForKind,
+  aggregateResultType,
   type Condition,
   FieldKind,
   getAggregateOperators,
+  isCompiledAggregateMode,
   NUMERIC_KINDS,
+  picksOne,
   type RuleTarget,
   readScopeRef,
   type SortDir,
@@ -14,6 +16,7 @@ import {
   type ValueShape,
   validateRule,
   validateRuleInLens,
+  type WindowFields,
 } from '@inixiative/json-rules';
 import { switchGroupOperator } from '../core/decorate';
 import { addRule, asGroupRoot, getNode, type RulePath, removeNode, setNode } from '../core/tree';
@@ -66,8 +69,8 @@ export type PickOption = {
   label: string;
   icon?: string;
   groups?: string[];
-  /** Set on an aggregate numeric-target option: `false` marks a `Json` field, which
-   *  the in-memory `check()` aggregates but `toPrisma()` cannot compile. */
+  /** Set on a compiled-mode (`sum`/`avg`) aggregate target option: `false` marks a `Json` field,
+   *  which `check()` and `toSql()` aggregate but `toPrisma()` cannot compile. */
   compilesToPrisma?: boolean;
 };
 
@@ -242,26 +245,27 @@ export type AggregateControl = {
   /** The modes every declared target runs (json-rules `validateRule`: `pick` is `check()` only),
    *  and the authored one. */
   modeOptions: PickOption[];
-  /** Picker over the RELATED model's columns the mode reads (json-rules
-   *  `aggregateModesForKind`), and for `sum` / `avg` its `Json` columns. Each option carries
-   *  `compilesToPrisma`; `compilesToPrisma` here reflects the currently-selected target
-   *  (`false` = a `Json` target, check()-only). */
+  /** Picker over the RELATED model's columns the mode reads (json-rules `aggregateModesForKind`,
+   *  which includes `Json` for `sum` / `avg`). For `sum` / `avg`, each option carries
+   *  `compilesToPrisma` and `compilesToPrisma` here reflects the currently-selected target
+   *  (`false` = a `Json` target, not compiled by `toPrisma()`); absent for `pick`. */
   field: {
     value?: string;
     options: PickOption[];
     set: (name: string) => void;
     /** False when the selected target is missing or the mode does not read it. */
     valid: boolean;
-    /** False when the selected target is a `Json` column (check()-only). */
+    /** False when the selected `sum` / `avg` target does not compile to Prisma (e.g. a `Json`
+     *  column — supported by `check()` and `toSql()`). Absent for `pick`. */
     compilesToPrisma?: boolean;
   };
   /** The comparison, of json-rules `getAggregateOperators` for the mode: a pick of one value
    *  (`take: 1`) compares as a field does, a pick of several takes membership only. */
   operator: OperatorControl;
   /** What the aggregate is compared with, as a leaf's value control carries it. `kind` is what it
-   *  compares as (json-rules types the aggregate: a `sum` its column's numeric kind, an `avg` a
-   *  Float, a `pick` its column's kind or `coerceType`); `options` are a picked column's allowed
-   *  values; a list pick's `shape` is one member (`scalar`). */
+   *  compares as (json-rules `aggregateResultType`, falling back to `Float` while `sum` / `avg`
+   *  has no column selected); `options` are a picked column's allowed values; a list pick's
+   *  `shape` is one member (`scalar`). */
   value: Pick<ValueControl, 'current' | 'shape' | 'kind' | 'options' | 'set'>;
 };
 
@@ -677,31 +681,27 @@ const valueOptionsOf = (field: BuilderField | undefined): PickOption[] | undefin
 const modeReadsKind = (kind: FieldKind | undefined, mode: AggregateMode): boolean =>
   kind !== undefined && aggregateModesForKind(kind).includes(mode);
 
-// A column an aggregate mode reads: one of a kind the mode takes, and the `Json` columns the
-// surface marks aggregatable (`sum` / `avg` read those under check() only).
+// A column an aggregate mode reads: a non-relation, non-list column of a kind the mode takes.
 const modeReadsColumn = (field: BuilderField, mode: AggregateMode): boolean =>
-  !field.relation &&
-  !field.isList &&
-  (field.aggregatable === true || modeReadsKind(field.kind, mode));
+  !field.relation && !field.isList && modeReadsKind(field.kind, mode);
 
-// json-rules (`picksOne`): a pick of one value (`take: 1`) compares as a field holding it does;
-// any other pick is the list of what its window picks.
-const picksSeveral = (mode: AggregateMode, rec: Rec): boolean => mode === 'pick' && rec.take !== 1;
+// For compiled aggregate modes (`sum`/`avg`) over a readable column: whether toPrisma compiles it
+// (`true` for numeric scalars, `false` for `Json`, `undefined` for `pick` or non-readable columns).
+const columnCompilesToPrisma = (field: BuilderField, mode: AggregateMode): boolean | undefined =>
+  isCompiledAggregateMode(mode) && modeReadsColumn(field, mode)
+    ? aggregateModesForKind(field.kind, { compiled: true }).includes(mode)
+    : undefined;
 
-// The kind an aggregate rule's value is compared as, as json-rules types the aggregate
-// (`inferValueType`; a test holds the two together): a pick is its elements' kind, a `sum` their
-// numeric kind, an `avg` a Float (a Decimal of Decimals), and `coerceType` reads the elements as
-// another kind.
-const comparedKind = (
+// The kind an aggregate rule's value is compared as: json-rules' aggregateResultType, with a
+// Float fallback while a numeric aggregate (`sum` / `avg`) has no column picked yet.
+const aggregateComparedKind = (
   mode: AggregateMode,
   elementKind: FieldKind | undefined,
   coerceType: unknown,
-): FieldKind | undefined => {
-  const read = ALL_KINDS.find((kind) => kind === coerceType) ?? elementKind;
-  if (mode === 'pick') return read;
-  if (mode === 'avg') return read === FieldKind.Decimal ? FieldKind.Decimal : FieldKind.Float;
-  return read !== undefined && NUMERIC_KINDS.includes(read) ? read : FieldKind.Float;
-};
+): FieldKind | undefined =>
+  aggregateResultType(mode, elementKind, {
+    coerceType: coerceType as FieldKind | undefined,
+  })?.kind ?? (isCompiledAggregateMode(mode) ? FieldKind.Float : undefined);
 
 const aggregateModeOf = (mode: string | undefined): AggregateMode =>
   (AGGREGATE_MODES as readonly string[]).includes(mode ?? '')
@@ -1093,19 +1093,18 @@ const buildArray = (
     : agg.field === undefined && modeReadsKind(field?.kind, aggMode);
   const elementKindOf = (column: BuilderField | undefined): FieldKind | undefined =>
     rel ? column?.kind : field?.kind;
-  const aggSeveral = picksSeveral(aggMode, rec);
-  const aggComparedKind = comparedKind(aggMode, elementKindOf(aggTargetField), rec.coerceType);
+  const aggSeveral = aggMode === 'pick' && !picksOne(rec as WindowFields);
+  const aggComparedKind = aggregateComparedKind(
+    aggMode,
+    elementKindOf(aggTargetField),
+    rec.coerceType,
+  );
   // json-rules gives a mode's comparisons.
   const aggOperators = getAggregateOperators(aggMode, { list: aggSeveral });
   // The modes every declared target runs — json-rules decides (`pick` is check() only).
+  const needsCompiled = targetsOf(ctx).some((t) => t !== 'check');
   const aggModes = AGGREGATE_MODES.filter(
-    (m) =>
-      m === agg.mode ||
-      !targetIssues(
-        scope,
-        { ...rec, aggregate: { ...agg, mode: m } } as Rec as Condition,
-        ctx,
-      ).some((issue) => issue.code.endsWith('_aggregate_mode')),
+    (m) => m === agg.mode || !needsCompiled || isCompiledAggregateMode(m),
   );
   // A changed mode, column, list or `take` can leave what json-rules refuses there. A column the
   // mode does not read goes. `coerceType` stays only while the mode reads the same column. The
@@ -1121,13 +1120,13 @@ const buildArray = (
     const sameRead =
       columns === relScope.fields && mode === aggMode && column?.name === aggTargetField?.name;
     const { operator, value, path: comparedPath, bind, coerceType, ...rest } = next;
-    const several = picksSeveral(mode, next);
+    const several = mode === 'pick' && !picksOne(next as WindowFields);
     const keepsOperator =
       operator === undefined ||
       operandClass(String(operator), 'field') === undefined ||
       (several === aggSeveral &&
         getAggregateOperators(mode, { list: several }).includes(operator as never));
-    const kind = comparedKind(
+    const kind = aggregateComparedKind(
       mode,
       columns === relScope.fields ? elementKindOf(column) : undefined,
       sameRead ? coerceType : undefined,
@@ -1284,7 +1283,7 @@ const buildArray = (
               value: f.name,
               label: f.label,
               icon: f.icon,
-              compilesToPrisma: f.compilesToPrisma,
+              compilesToPrisma: columnCompilesToPrisma(f, aggMode),
             })),
             set: (name) =>
               ctx.commit(
@@ -1295,7 +1294,9 @@ const buildArray = (
                 ),
               ),
             valid: aggTargetReadable,
-            compilesToPrisma: aggTargetField?.compilesToPrisma,
+            compilesToPrisma: aggTargetField
+              ? columnCompilesToPrisma(aggTargetField, aggMode)
+              : undefined,
           },
           operator: {
             value: rec.operator as string | undefined,

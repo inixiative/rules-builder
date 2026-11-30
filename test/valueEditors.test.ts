@@ -79,6 +79,13 @@ describe('a literal', () => {
     (value('') as LiteralValueNode).set({ a: 1 });
     expect(committed).toEqual({ value: { a: 1 } });
   });
+
+  test('a DateExpr stays a date-shaped literal node rather than falling through to a list', () => {
+    const node = value({ this: 'month' } as ValueExpression) as LiteralValueNode;
+    expect(node.kind).toBe('literal');
+    expect(node.shape.value).toBe('date');
+    expect(node.type).toEqual({ kind: 'DateTime', isList: false, nullable: false });
+  });
 });
 
 describe('a source', () => {
@@ -153,6 +160,51 @@ describe('an aggregate', () => {
   test('a column that the mode cannot read resets it to count', () => {
     (value(sum) as AggregateValueNode).field?.set('stage');
     expect(committed).toEqual({ field: 'deals', aggregate: { mode: 'count', field: 'stage' } });
+  });
+
+  test('a Json column offers sum, avg, count and pick and keeps sum on column switch', () => {
+    const jsonView = resolve(
+      withAllRelations({
+        maps: {
+          app: {
+            models: {
+              Account: { fields: { deals: { kind: 'object', type: 'Deal', isList: true } } },
+              Deal: {
+                fields: {
+                  amount: { kind: 'scalar', type: 'Float' },
+                  metadata: { kind: 'scalar', type: 'Json' },
+                },
+              },
+            },
+          },
+        },
+        mapName: 'app',
+        model: 'Account',
+      }),
+    );
+    const jsonFields = describeScopeFields(viewRoot(jsonView));
+    const jsonNode = buildValueExpressionRoot(
+      { field: 'deals', aggregate: { mode: 'sum', field: 'metadata' } } as ValueExpression,
+      {
+        view: jsonView,
+        fields: jsonFields,
+        commit: (next) => {
+          committed = next;
+        },
+      },
+    ) as AggregateValueNode;
+    expect(jsonNode.mode.options.map((o) => o.value)).toEqual(['sum', 'avg', 'count', 'pick']);
+    expect(jsonNode.type).toEqual({ kind: 'Float', isList: false, nullable: false });
+
+    const fromAmount = buildValueExpressionRoot(sum, {
+      view: jsonView,
+      fields: jsonFields,
+      commit: (next) => {
+        committed = next;
+      },
+    }) as AggregateValueNode;
+    fromAmount.field?.set('metadata');
+    expect(committed).toEqual({ field: 'deals', aggregate: { mode: 'sum', field: 'metadata' } });
   });
 
   test('editing its element condition writes the aggregate without a comparison', () => {

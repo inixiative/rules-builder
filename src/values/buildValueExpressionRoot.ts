@@ -6,7 +6,6 @@ import {
   inferValueType,
   listItems,
   NUMERIC_KINDS,
-  VALUE_AGGREGATE_MODES,
   type ValidationIssue,
   type ValueAggregateMode,
   type ValueExpression,
@@ -158,6 +157,8 @@ const defaultForShape = (shape: ValueExpressionShape): ValueExpression => {
   switch (shape) {
     case 'literal':
       return '';
+    case 'date':
+      return { this: 'day' } as ValueExpression;
     case 'source':
       return { path: '' } as ValueExpression;
     case 'aggregate':
@@ -233,13 +234,13 @@ const build = (expr: ValueExpression, path: ValuePath, depth: number, ctx: Ctx):
     issues: issuesAt(ctx, at, childPaths),
   });
 
-  if (shape === 'literal' || (shape === 'source' && 'value' in (expr as Rec))) {
+  if (shape === 'literal' || shape === 'date' || (shape === 'source' && 'value' in (expr as Rec))) {
     const literal = literalOf(expr);
     const stamp =
       ctx.expectedKind && COERCED_KINDS.includes(ctx.expectedKind) ? ctx.expectedKind : undefined;
     return {
       ...base([]),
-      shape: { ...base([]).shape, value: 'literal' },
+      shape: { ...base([]).shape, value: shape === 'date' ? 'date' : 'literal' },
       kind: 'literal',
       value: literal.value,
       coerceType: literal.coerceType ?? stamp,
@@ -313,9 +314,9 @@ const build = (expr: ValueExpression, path: ValuePath, depth: number, ctx: Ctx):
         )
       : [];
     const itemField = itemFields.find((f) => f.name === agg.field);
-    const modes = (
-      itemField ? aggregateModesForKind(itemField.kind) : ['count']
-    ) as ValueAggregateMode[];
+    const modes: ValueAggregateMode[] = itemField
+      ? aggregateModesForKind(itemField.kind)
+      : ['count'];
     return {
       ...base([]),
       issues: [
@@ -329,7 +330,7 @@ const build = (expr: ValueExpression, path: ValuePath, depth: number, ctx: Ctx):
       list,
       mode: {
         value: agg.mode ?? 'count',
-        options: VALUE_AGGREGATE_MODES.filter((m) => modes.includes(m)).map((m) => opt(m)),
+        options: modes.map((m) => opt(m)),
         set: (m) => write({ ...rec, aggregate: { ...agg, mode: m } } as ValueExpression),
       },
       field: itemFields.length

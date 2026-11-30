@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.36.0 — delegate aggregate mode and result-type lookups to json-rules 4.9
+
+Requires `@inixiative/json-rules` ^4.9.0.
+
+- Delegated `AggregateControl` result typing and single-value `pick` detection in `buildRoot` to `aggregateResultType` and `picksOne` from `@inixiative/json-rules` (keeping the `Float` fallback while `sum`/`avg` has no column picked).
+- Delegated `AggregateControl.modeOptions`, `AggregateControl.field` column filtering, and per-mode `compilesToPrisma` flags to `aggregateModesForKind` and `isCompiledAggregateMode` from `@inixiative/json-rules` (fixing `pick` reporting `compilesToPrisma: true` on numeric columns and scalar lists reporting `compilesToPrisma: true`).
+- Removed unused `BuilderField.aggregatable` and mode-agnostic `BuilderField.compilesToPrisma` from `describeScopeFields` / `describeModelFields`.
+- Handled `json-rules@4.8`'s `'date'` `ValueExpressionShape` in `buildValueExpressionRoot` so `DateExpr` nodes are no longer misclassified as lists.
+
 ## 0.35.0 — the permission builder takes permissions' one schema map
 
 Breaking, with no compatibility path. Requires `@inixiative/permissions` ^0.29.0 and

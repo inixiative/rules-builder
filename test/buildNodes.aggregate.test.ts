@@ -25,7 +25,7 @@ const map: FieldMap = {
         total: { kind: 'scalar', type: 'Float' },
         quantity: { kind: 'scalar', type: 'Int' },
         label: { kind: 'scalar', type: 'String' }, // non-numeric scalar
-        metadata: { kind: 'scalar', type: 'Json' }, // check()-only aggregate target
+        metadata: { kind: 'scalar', type: 'Json' }, // non-Prisma aggregate target (check() and toSql())
         occurredAt: { kind: 'scalar', type: 'DateTime' },
         status: { kind: 'enum', type: 'OrderStatus' },
         userId: { kind: 'scalar', type: 'String' },
@@ -110,12 +110,19 @@ describe('buildRoot — aggregate nodes', () => {
     expect(a.aggregate?.field.compilesToPrisma).toBe(true);
   });
 
-  test('a Json target validates (runnable via check) but is flagged check()-only', () => {
+  test('a Json target validates (check/toSql) but is flagged compilesToPrisma: false', () => {
     const a = build(aggRule({ aggregate: { mode: 'sum', field: 'metadata' } }))
       .children[0] as ArrayNode;
     expect(a.valid).toBe(true); // not hard-blocked
     expect(a.aggregate?.field.valid).toBe(true);
     expect(a.aggregate?.field.compilesToPrisma).toBe(false);
+
+    const prisma = build(aggRule({ aggregate: { mode: 'sum', field: 'metadata' } }), {
+      targets: ['toPrisma'],
+    }).children[0] as ArrayNode;
+    expect(prisma.valid).toBe(false);
+    expect(prisma.aggregate?.field.valid).toBe(true);
+    expect(prisma.aggregate?.field.compilesToPrisma).toBe(false);
   });
 
   test('a non-numeric scalar target (String) fails validation', () => {
@@ -484,15 +491,18 @@ describe('buildRoot — a pick: the values the window of an aggregate rule picks
   });
 
   test('the kind compared is the type json-rules gives the aggregate', () => {
-    const columns = ['total', 'quantity', 'label', 'occurredAt', 'status'];
+    const columns = ['total', 'quantity', 'label', 'occurredAt', 'status', 'metadata'];
     const shapes: Record<string, unknown>[] = [
       ...columns.map((field) => ({ aggregate: { mode: 'pick', field }, take: 1 })),
       ...columns.map((field) => ({ aggregate: { mode: 'pick', field }, take: 3 })),
       { aggregate: { mode: 'sum', field: 'total' } },
       { aggregate: { mode: 'sum', field: 'quantity' } },
+      { aggregate: { mode: 'sum', field: 'metadata' } },
       { aggregate: { mode: 'avg', field: 'total' } },
       { aggregate: { mode: 'avg', field: 'quantity' } },
+      { aggregate: { mode: 'avg', field: 'metadata' } },
       { aggregate: { mode: 'pick', field: 'label' }, take: 1, coerceType: 'Int' },
+      { aggregate: { mode: 'sum', field: 'metadata' }, coerceType: 'Decimal' },
     ];
     for (const shape of shapes) {
       const expression = { field: 'orders', ...shape } as never;
@@ -605,5 +615,80 @@ describe('buildRoot — a pick: the values the window of an aggregate rule picks
     const round = parseSavedRule(stringifySavedRule(saved));
     expect(round.rule).toEqual(saved.rule);
     expect(agg(round.rule).mode).toBe('pick');
+  });
+
+  test('pick leaves compilesToPrisma undefined, and missing/invalid targets behave cleanly', () => {
+    const pickedNumeric = agg(pickRule({ aggregate: { mode: 'pick', field: 'total' } }));
+    expect(pickedNumeric.field.compilesToPrisma).toBeUndefined();
+    expect(pickedNumeric.field.options.every((o) => o.compilesToPrisma === undefined)).toBe(true);
+
+    // Missing column: sum/avg fall back to Float for numeric input; pick has undefined kind.
+    expect(agg(aggRule({ aggregate: { mode: 'sum' } })).value.kind).toBe('Float');
+    expect(agg(aggRule({ aggregate: { mode: 'avg' } })).value.kind).toBe('Float');
+    expect(agg(pickRule({ aggregate: { mode: 'pick' } })).value.kind).toBeUndefined();
+
+    // Invalid or incompatible coerceType: sum/avg fall back to Float; pick returns undefined.
+    expect(agg(aggRule({ coerceType: 'Bogus' })).value.kind).toBe('Float');
+    expect(agg(aggRule({ coerceType: 'String' })).value.kind).toBe('Float');
+    expect(
+      agg(pickRule({ aggregate: { mode: 'pick', field: 'status' }, coerceType: 'Int' })).value.kind,
+    ).toBeUndefined();
+  });
+
+  test('Json[] scalar lists support sum/avg and related-model list columns are rejected', () => {
+    const withLists = resolve(
+      withAllRelations({
+        maps: {
+          app: {
+            models: {
+              User: {
+                fields: {
+                  blobs: { kind: 'scalar', type: 'Json', isList: true },
+                  orders: { kind: 'object', type: 'Order', isList: true },
+                },
+              },
+              Order: {
+                fields: {
+                  itemScores: { kind: 'scalar', type: 'Int', isList: true },
+                  total: { kind: 'scalar', type: 'Float' },
+                },
+              },
+            },
+          },
+        },
+        mapName: 'app',
+        model: 'User',
+      }),
+    );
+    const over = (rule: Record<string, unknown>) =>
+      buildRoot(
+        { all: [rule] } as never,
+        withLists,
+        describeScopeFields(viewRoot(withLists)),
+        4,
+        () => {},
+      ).children[0] as ArrayNode;
+
+    for (const mode of ['sum', 'avg'] as const) {
+      const blobAgg = over({
+        field: 'blobs',
+        aggregate: { mode },
+        operator: 'greaterThan',
+        value: 1,
+      });
+      expect(blobAgg.valid).toBe(true);
+      expect(blobAgg.aggregate?.field.valid).toBe(true);
+      expect(blobAgg.aggregate?.value.kind).toBe('Float');
+    }
+
+    const nestedList = over({
+      field: 'orders',
+      aggregate: { mode: 'sum', field: 'itemScores' },
+      operator: 'greaterThan',
+      value: 1,
+    });
+    expect(nestedList.aggregate?.field.options.map((o) => o.value)).toEqual(['total']);
+    expect(nestedList.aggregate?.field.valid).toBe(false);
+    expect(nestedList.aggregate?.field.compilesToPrisma).toBeUndefined();
   });
 });
