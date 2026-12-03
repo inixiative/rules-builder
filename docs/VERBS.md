@@ -64,6 +64,7 @@ Paths address nodes on the builder's shape (`normalizeGroups`). Every edit retur
 | describe | `describeModelFields` | A model's selectable fields unioned over its visits (prefer `describeScopeFields`). |
 | describe | `lensScopeSurface`, `useLensScopeSurface` | What a lens shows at one scope, split into flat `values` and `loops`. |
 | describe | `valueShapeForOperator` | The value input an operator takes. |
+| describe | `OPERATOR_LABELS`, `AGGREGATE_MODE_LABELS` | The default English label of every operator and aggregate mode a builder offers. |
 
 ## Decorations (facets, labels, presets)
 

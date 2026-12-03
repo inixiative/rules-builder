@@ -28,6 +28,7 @@ import {
   type SourceValues,
   type ValueShape,
 } from '@inixiative/json-rules';
+import type { OPERATOR_LABELS } from './operatorLabels';
 
 export type RuleBuilderSource = {
   maps: Record<string, LensFieldMap>;
@@ -314,6 +315,10 @@ export type SurfaceOptions = {
   labels?: Record<string, string>;
   /** Enum/sourced value labels, keyed by `name` or `Model.name` → (value → label). */
   valueLabels?: Record<string, Record<string, string>>;
+  /** Field icons, keyed by `name` or `Model.name`. */
+  icons?: Record<string, string>;
+  /** Operator labels by operator name, over {@link OPERATOR_LABELS}. */
+  operatorLabels?: Partial<Record<keyof typeof OPERATOR_LABELS, string>>;
 };
 
 const KNOWN_KINDS = new Set<string>(ALL_KINDS);
@@ -452,6 +457,7 @@ const describeFieldEntries = (
     out.push({
       name,
       label: opts.labels?.[`${modelName}.${name}`] ?? opts.labels?.[name] ?? name,
+      icon: opts.icons?.[`${modelName}.${name}`] ?? opts.icons?.[name],
       kind,
       isList,
       isBridge: entry.kind === 'bridge',
