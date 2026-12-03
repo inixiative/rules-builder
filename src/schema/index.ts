@@ -1,4 +1,5 @@
 export type { SourceValues } from '@inixiative/json-rules';
+export { AGGREGATE_MODE_LABELS } from './aggregateModeLabels';
 export type {
   Decor,
   Decoration,
@@ -40,6 +41,7 @@ export type {
   LensValueOption,
 } from './lensScopeSurface';
 export { lensScopeSurface, useLensScopeSurface } from './lensScopeSurface';
+export { OPERATOR_LABELS } from './operatorLabels';
 export type {
   BuilderField,
   LensBuilderSource,

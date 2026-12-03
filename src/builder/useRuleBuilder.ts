@@ -23,6 +23,7 @@ import {
   type LensView,
   type RuleBuilderSource,
   resolve,
+  type SurfaceOptions,
   schemaOf,
   viewRoot,
 } from '../schema/surface';
@@ -47,6 +48,8 @@ export type UseRuleBuilderOptions = {
   onChange?: (clean: Condition) => void;
   labels?: Record<string, string>;
   valueLabels?: Record<string, Record<string, string>>;
+  /** Operator labels by operator name, over the library's English `OPERATOR_LABELS`. */
+  operatorLabels?: SurfaceOptions['operatorLabels'];
   /** A display decoration: hoists pre-traversed lens paths up to the root selector
    *  (additive) and relabels the surface. Purely presentational — the emitted
    *  rule and everything the engine runs are unchanged. */
@@ -86,8 +89,17 @@ export const useRuleBuilder = (opts: UseRuleBuilderOptions): UseRuleBuilder => {
       positive: opts.positive,
       labels: { ...fromDecoration.labels, ...opts.labels },
       valueLabels: { ...fromDecoration.valueLabels, ...opts.valueLabels },
+      icons: fromDecoration.icons,
+      operatorLabels: opts.operatorLabels,
     };
-  }, [opts.decoration, opts.targets, opts.positive, opts.labels, opts.valueLabels]);
+  }, [
+    opts.decoration,
+    opts.targets,
+    opts.positive,
+    opts.labels,
+    opts.valueLabels,
+    opts.operatorLabels,
+  ]);
   const anchorFields = useMemo(() => {
     const all = relabelRelations(describeScopeFields(viewRoot(view), surfaceOpts), opts.decoration);
     const consumed = consumedTopFields(opts.decoration);

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.37.0: readable operators, each listed once, and field icons
+
+- Operator options now carry plain-English labels (`OPERATOR_LABELS`, e.g. `notIn` → "is not one of") instead of the raw operator name, on leaf, list and aggregate operators. `operatorLabels` on `useRuleBuilder` (and `SurfaceOptions`) overrides any of them, beside `labels` and `valueLabels`. Aggregate modes carry `AGGREGATE_MODE_LABELS` ("total", "average", "value"). Why: every renderer was keeping its own operator table to avoid showing users `notIn` and `dayIn`.
+- A date field lists `between` and `notBetween` once. json-rules puts them in both the field and the date families, and the builder concatenated the two.
+- A field's decoration icon (`labels.fields['Model.field'].icon`) reaches its option: `decorationSurfaceOptions` now returns `icons` beside `labels`, and `SurfaceOptions.icons` sets `BuilderField.icon`. Before, only relation icons got through.
+
 ## 0.36.1 — remove remaining cross-package and internal helper duplicates
 
 - Replaced local `relationTarget` / `RELATION_KINDS` with `relationTargetOf`, raw `entry.values` reads in `describeFieldEntries` / `describeModelFields` with `declaredEnumValues` (guarded to `kind === 'enum'`), hardcoded match options in `buildCategorizationRoot` with `CATEGORIZATION_MATCHES`, and `shapeOf` with `valueExpressionShape` from `@inixiative/json-rules`.

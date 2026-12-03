@@ -74,6 +74,7 @@ export type {
   ViewVisit,
 } from './schema';
 export {
+  AGGREGATE_MODE_LABELS,
   branchFields,
   builderSource,
   composeNarrowed,
@@ -93,6 +94,7 @@ export {
   matchFacet,
   modelDecor,
   modelFacets,
+  OPERATOR_LABELS,
   presetSeed,
   rawView,
   relabelRelations,
