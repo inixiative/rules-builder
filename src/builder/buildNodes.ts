@@ -30,6 +30,7 @@ import {
   removeNode,
   setNode,
 } from '../core/tree';
+import { AGGREGATE_MODE_LABELS } from '../schema/aggregateModeLabels';
 import {
   consumedTopFields,
   type Decoration,
@@ -51,6 +52,7 @@ import {
   variableSlots,
   writeSelectorClause,
 } from '../schema/decoration';
+import { OPERATOR_LABELS } from '../schema/operatorLabels';
 import type { BuilderField, LensView, SurfaceOptions, ViewAt } from '../schema/surface';
 import {
   describeScopeFields,
@@ -379,6 +381,11 @@ export type IfNode = {
 export type BuilderNode = GroupNode | LeafNode | ArrayNode | IfNode;
 
 type Rec = Record<string, unknown>;
+
+const operatorLabel = (operator: string, ctx: Ctx): string =>
+  ctx.surfaceOpts.operatorLabels?.[operator as keyof typeof OPERATOR_LABELS] ??
+  OPERATOR_LABELS[operator as keyof typeof OPERATOR_LABELS] ??
+  operator;
 type Ctx = {
   root: Condition;
   maxDepth: number;
@@ -778,9 +785,9 @@ const buildLeaf = (
   const operator = (rec.dateOperator ?? rec.operator) as string | undefined;
   const family = rec.dateOperator !== undefined ? 'date' : 'field';
   const operatorOptions = operators
-    ? [...operators.field, ...operators.date].map((o) => ({
+    ? [...new Set([...operators.field, ...operators.date])].map((o) => ({
         value: o,
-        label: o,
+        label: operatorLabel(o, ctx),
       }))
     : [];
   const shape: ValueShape = (operator ? knownValueShape(operator, family) : undefined) ?? 'none';
@@ -1248,7 +1255,7 @@ const buildArray = (
           value: op,
           options: (field?.operators.array ?? []).map((o) => ({
             value: o,
-            label: o,
+            label: operatorLabel(o, ctx),
           })),
           hidden: matchedFacet ? true : undefined,
           set: (nextOp) => {
@@ -1265,7 +1272,7 @@ const buildArray = (
     aggregate: isAggregate
       ? {
           mode: aggMode,
-          modeOptions: aggModes.map((m) => ({ value: m, label: m })),
+          modeOptions: aggModes.map((m) => ({ value: m, label: AGGREGATE_MODE_LABELS[m] })),
           setMode: (m) =>
             ctx.commit(
               setNode(ctx.root, path, fitAggregate({ ...rec, aggregate: { ...agg, mode: m } })),
@@ -1293,7 +1300,7 @@ const buildArray = (
           },
           operator: {
             value: rec.operator as string | undefined,
-            options: aggOperators.map((o) => ({ value: o, label: o })),
+            options: aggOperators.map((o) => ({ value: o, label: operatorLabel(o, ctx) })),
             set: (nextOp) => {
               // A scalar ↔ range switch must not carry the old operand: `between`
               // over a bare number (or `equals` over a pair) is an invalid rule with

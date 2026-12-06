@@ -1503,12 +1503,15 @@ const validateFacetList = (scope: ViewAt, list: Facet[], prefix: string): string
   return violations.map((v) => `${prefix}${v}`);
 };
 
-/** Flatten a decoration's field/value decor into `SurfaceOptions` label maps so
+/** Flatten a decoration's field/value decor into `SurfaceOptions` label and icon maps so
  *  `describeModelFields` applies the same relabeling to the anchor surface. */
 export const decorationSurfaceOptions = (decoration: Decoration | undefined): SurfaceOptions => {
   const labels: Record<string, string> = {};
-  for (const [key, decor] of Object.entries(decoration?.labels?.fields ?? {}))
+  const icons: Record<string, string> = {};
+  for (const [key, decor] of Object.entries(decoration?.labels?.fields ?? {})) {
     if (decor.label !== undefined) labels[key] = decor.label;
+    if (decor.icon !== undefined) icons[key] = decor.icon;
+  }
 
   const valueLabels: Record<string, Record<string, string>> = {};
   for (const [field, values] of Object.entries(decoration?.labels?.values ?? {})) {
@@ -1518,7 +1521,7 @@ export const decorationSurfaceOptions = (decoration: Decoration | undefined): Su
     if (Object.keys(perValue).length) valueLabels[field] = perValue;
   }
 
-  return { labels, valueLabels };
+  return { labels, valueLabels, icons };
 };
 
 /** Memoized hook form of {@link describeFacets} at the view's anchor. In dev, surfaces
