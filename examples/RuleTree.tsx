@@ -87,17 +87,17 @@ const Picker = ({
 );
 
 type ValueInputProps = {
-  value: Pick<ValueControl, 'current' | 'set' | keyof ValueInputControl>;
+  value: Pick<ValueControl, 'current' | 'set' | 'options' | keyof ValueInputControl>;
 };
 
 const DateWindowInput = ({ value }: ValueInputProps) => {
-  const window = value.dateWindow;
-  if (!window) return null;
-  if (!window.editable || !window.anchor || !window.unit)
+  const dateWindow = value.dateWindow;
+  if (!dateWindow) return null;
+  if (!dateWindow.editable || !dateWindow.reference || !dateWindow.unit)
     return (
       <>
         <code>{JSON.stringify(value.current)}</code>
-        <button type="button" onClick={window.reset}>
+        <button type="button" onClick={dateWindow.reset}>
           reset
         </button>
       </>
@@ -105,26 +105,26 @@ const DateWindowInput = ({ value }: ValueInputProps) => {
   return (
     <>
       <Picker
-        ariaLabel="date window"
-        value={window.anchor.value}
-        options={window.anchor.options}
-        onChange={window.anchor.set}
+        ariaLabel="date reference"
+        value={dateWindow.reference.value ?? ''}
+        options={dateWindow.reference.options}
+        onChange={dateWindow.reference.set}
       />
-      {window.amount ? (
+      {dateWindow.amount ? (
         <input
           aria-label="amount"
           type="number"
           min={1}
           style={sel}
-          defaultValue={window.amount.value ?? ''}
-          onChange={(e) => window.amount?.set(Number(e.target.value))}
+          defaultValue={dateWindow.amount.value ?? ''}
+          onChange={(e) => dateWindow.amount?.set(Number(e.target.value))}
         />
       ) : null}
       <Picker
         ariaLabel="unit"
-        value={window.unit.value}
-        options={window.unit.options}
-        onChange={window.unit.set}
+        value={dateWindow.unit.value ?? ''}
+        options={dateWindow.unit.options}
+        onChange={dateWindow.unit.set}
       />
     </>
   );
@@ -173,8 +173,16 @@ const LiteralValue = ({ value }: ValueInputProps) => {
           ))}
         </select>
       );
-    case 'select':
     case 'boolean':
+      return (
+        <Picker
+          ariaLabel="value"
+          value={value.text}
+          options={value.booleanOptions ?? []}
+          onChange={setText}
+        />
+      );
+    case 'select':
       return (
         <Picker
           ariaLabel="value"
@@ -188,12 +196,12 @@ const LiteralValue = ({ value }: ValueInputProps) => {
     case 'dateValue':
       return (
         <>
-          {value.dateKind ? (
+          {value.dateForm ? (
             <Picker
-              ariaLabel="date kind"
-              value={value.dateKind.value}
-              options={value.dateKind.options}
-              onChange={value.dateKind.set}
+              ariaLabel="date form"
+              value={value.dateForm.value}
+              options={value.dateForm.options}
+              onChange={value.dateForm.set}
             />
           ) : null}
           {value.dateWindow ? (

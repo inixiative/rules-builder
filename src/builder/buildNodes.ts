@@ -66,7 +66,7 @@ import {
   viewRoot,
   visitOf,
 } from '../schema/surface';
-import { describeValueInput, type ValueInputControl } from './describeValueInput';
+import { buildValueInputControl, type ValueInputControl } from './buildValueInputControl';
 import { labelledOptions } from './labelledOptions';
 import {
   defaultRule,
@@ -392,13 +392,15 @@ export type BuilderNode = GroupNode | LeafNode | ArrayNode | IfNode;
 
 type Rec = Record<string, unknown>;
 
-const controlLabelsOf = (ctx: Ctx): ControlLabels => {
-  const overrides = ctx.surfaceOpts.controlLabels ?? {};
+const controlLabelsOf = (surfaceOpts: SurfaceOptions): ControlLabels => {
+  const overrides = surfaceOpts.controlLabels ?? {};
   return {
     groupOperator: { ...CONTROL_LABELS.groupOperator, ...overrides.groupOperator },
     valueMode: { ...CONTROL_LABELS.valueMode, ...overrides.valueMode },
-    dateKind: { ...CONTROL_LABELS.dateKind, ...overrides.dateKind },
-    dateAnchor: { ...CONTROL_LABELS.dateAnchor, ...overrides.dateAnchor },
+    dateForm: { ...CONTROL_LABELS.dateForm, ...overrides.dateForm },
+    dateReference: { ...CONTROL_LABELS.dateReference, ...overrides.dateReference },
+    rollingUnit: { ...CONTROL_LABELS.rollingUnit, ...overrides.rollingUnit },
+    periodUnit: { ...CONTROL_LABELS.periodUnit, ...overrides.periodUnit },
     sortDirection: { ...CONTROL_LABELS.sortDirection, ...overrides.sortDirection },
     literal: { ...CONTROL_LABELS.literal, ...overrides.literal },
     boolean: { ...CONTROL_LABELS.boolean, ...overrides.boolean },
@@ -418,6 +420,8 @@ type Ctx = {
   view: LensView;
   decoration?: Decoration;
   surfaceOpts: SurfaceOptions;
+  /** {@link CONTROL_LABELS} under the caller's `controlLabels`, merged once per build. */
+  controlLabels: ControlLabels;
   /** The schema `validateRule` compiles each target against — the lens root. */
   schema: ReturnType<typeof schemaOf>;
   /** Under `positive`: json-rules' refusals of the whole root, each at its path. A comparison
@@ -770,7 +774,7 @@ const buildLeaf = (
       literal: {
         value: node,
         set: (v) => ctx.commit(setNode(ctx.root, path, v)),
-        options: labelledOptions(controlLabelsOf(ctx).literal),
+        options: labelledOptions(ctx.controlLabels.literal),
       },
       valid: true,
       remove,
@@ -915,16 +919,16 @@ const buildLeaf = (
       options: valueOptions,
       valid: valueValid,
       set: setLeafValue,
-      ...describeValueInput({
+      ...buildValueInputControl({
         current: rec.value,
         shape,
         kind: declared?.kind,
         options: valueOptions,
         set: setLeafValue,
-        labels: controlLabelsOf(ctx),
+        labels: ctx.controlLabels,
       }),
       mode: valueMode,
-      modeOptions: labelledOptions(controlLabelsOf(ctx).valueMode),
+      modeOptions: labelledOptions(ctx.controlLabels.valueMode),
       setMode: (m) => {
         if (m === valueMode) return;
         const { value: _v, path: _p, bind: _b, ...rest } = rec;
@@ -1377,13 +1381,13 @@ const buildArray = (
             kind: aggComparedKind,
             options: aggValueOptions,
             set: setAggregateValue,
-            ...describeValueInput({
+            ...buildValueInputControl({
               current: rec.value,
               shape: aggValueShape,
               kind: aggComparedKind,
               options: aggValueOptions,
               set: setAggregateValue,
-              labels: controlLabelsOf(ctx),
+              labels: ctx.controlLabels,
             }),
           },
         }
@@ -1407,7 +1411,7 @@ const buildArray = (
             orderByOptions: relScope.fields
               .filter((f) => !f.relation && !f.isList)
               .map((f) => ({ value: f.name, label: f.label })),
-            directionOptions: labelledOptions(controlLabelsOf(ctx).sortDirection),
+            directionOptions: labelledOptions(ctx.controlLabels.sortDirection),
             setOrderBy: (orderBy) =>
               ctx.commit(
                 setNode(
@@ -1554,7 +1558,7 @@ const buildGroup = (
     operator: {
       value: groupOperator(node) ?? 'all',
       set: (op) => ctx.commit(setNode(ctx.root, path, switchGroupOperator(node, op))),
-      options: labelledOptions(controlLabelsOf(ctx).groupOperator),
+      options: labelledOptions(ctx.controlLabels.groupOperator),
     },
     children: kids.map((child, i) => buildNode(child, [...path, i], depth + 1, ctx, groupScope)),
     addRule: () => ctx.commit(addRule(ctx.root, path, defaultRule(groupScope.fields))),
@@ -1681,6 +1685,7 @@ export const buildRoot = (
     view,
     decoration: opts.decoration,
     surfaceOpts: opts.surfaceOpts ?? {},
+    controlLabels: controlLabelsOf(opts.surfaceOpts ?? {}),
     schema: schemaOf(view.lens),
   };
   if (ctx.surfaceOpts.positive)

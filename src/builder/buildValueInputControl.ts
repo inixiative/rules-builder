@@ -1,7 +1,7 @@
 import { type FieldKind, isDateExpr, NUMERIC_KINDS, type ValueShape } from '@inixiative/json-rules';
 import type { ControlLabels } from '../schema/controlLabels';
+import { buildDateWindowControl, type DateWindowControl } from './buildDateWindowControl';
 import type { PickOption } from './buildNodes';
-import { type DateWindowControl, describeDateWindow } from './describeDateWindow';
 import { labelledOptions } from './labelledOptions';
 
 /** The input a renderer draws for a value, decided from the operator's value shape, the field's
@@ -27,24 +27,25 @@ export type RangeEndControl = { text: string; set: (text: string) => void };
 
 export type ValueInputControl = {
   input: ValueInput;
-  /** The current value as an input shows it: a date as `yyyy-mm-dd`, a list joined with `, `,
-   *  nothing as `''`. */
+  /** The current value as an input shows it: an ISO date as `yyyy-mm-dd`, a list joined with
+   *  `, `, nothing as `''`. */
   text: string;
   /** Typed text as the value to `set`: `''` is no value; a number that does not parse is no
-   *  value; a list splits on commas, dropping blanks (and, for numbers, what does not parse);
-   *  `boolean` reads `'true'` / `'false'`. */
+   *  value; a list splits on commas, dropping blanks (numbers that do not parse are dropped,
+   *  booleans read `'true'` / `'false'`); `boolean` reads `'true'` / `'false'`. */
   parseText: (text: string) => unknown;
-  /** `true` / `false` with their labels, for `boolean`. */
-  options?: PickOption[];
+  /** For `boolean`: `true` and `false` with their labels, valued `'true'` / `'false'` for
+   *  `parseText`. Kept apart from `options`, which is the field's allowed values. */
+  booleanOptions?: PickOption[];
   /** For `range`: the two ends and what they are typed as. */
   range?: { input: TextInput; from: RangeEndControl; to: RangeEndControl };
   /** For `dateValue`: a fixed date, or one relative to now (then `dateWindow` edits it). */
-  dateKind?: { value: 'fixed' | 'relative'; options: PickOption[]; set: (kind: string) => void };
+  dateForm?: { value: 'fixed' | 'relative'; options: PickOption[]; set: (form: string) => void };
   /** For `dateWindow`, and a relative `dateValue`. */
   dateWindow?: DateWindowControl;
 };
 
-type DescribeValueInputArgs = {
+type BuildValueInputControlArgs = {
   current: unknown;
   shape: ValueShape;
   kind?: FieldKind;
@@ -52,6 +53,8 @@ type DescribeValueInputArgs = {
   set: (value: unknown) => void;
   labels: ControlLabels;
 };
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}/;
 
 const isNumericKind = (kind?: FieldKind) => kind !== undefined && NUMERIC_KINDS.includes(kind);
 
@@ -81,6 +84,12 @@ const numberOfText = (text: string): number | undefined => {
   return Number.isFinite(number) ? number : undefined;
 };
 
+const booleanOfText = (text: string): boolean | undefined => {
+  if (text === 'true') return true;
+  if (text === 'false') return false;
+  return undefined;
+};
+
 const parseScalarText = (text: string, input: TextInput): unknown => {
   if (input === 'number') return numberOfText(text);
   return text === '' ? undefined : text;
@@ -91,19 +100,20 @@ const parseListText = (text: string, kind?: FieldKind): unknown[] => {
     .split(',')
     .map((item) => item.trim())
     .filter(Boolean);
-  if (!isNumericKind(kind)) return items;
-  return items.flatMap((item) => numberOfText(item) ?? []);
+  if (isNumericKind(kind)) return items.flatMap((item) => numberOfText(item) ?? []);
+  if (kind === 'Boolean') return items.flatMap((item) => booleanOfText(item) ?? []);
+  return items;
 };
 
 const textOf = (current: unknown, asDate: boolean): string => {
   if (current == null) return '';
   if (Array.isArray(current)) return current.join(', ');
   if (typeof current === 'object') return '';
-  const text = String(current);
-  return asDate ? text.slice(0, 10) : text;
+  if (asDate && typeof current === 'string' && ISO_DATE.test(current)) return current.slice(0, 10);
+  return String(current);
 };
 
-const describeRange = (
+const buildRange = (
   current: unknown,
   input: TextInput,
   set: (value: unknown) => void,
@@ -117,35 +127,34 @@ const describeRange = (
   };
 };
 
-const describeDateValue = (
+const buildDateValue = (
   current: unknown,
   set: (value: unknown) => void,
   labels: ControlLabels,
-): Pick<ValueInputControl, 'dateKind' | 'dateWindow'> => {
+): Pick<ValueInputControl, 'dateForm' | 'dateWindow'> => {
   const relative = isDateExpr(current);
-  const dateKind: ValueInputControl['dateKind'] = {
+  const dateForm: ValueInputControl['dateForm'] = {
     value: relative ? 'relative' : 'fixed',
-    options: labelledOptions(labels.dateKind),
-    set: (kind) => {
-      if (kind === 'relative' && !relative)
-        describeDateWindow(undefined, set, labels.dateAnchor).reset();
-      if (kind === 'fixed' && relative) set(undefined);
+    options: labelledOptions(labels.dateForm),
+    set: (form) => {
+      if (form === 'relative' && !relative) buildDateWindowControl(undefined, set, labels).reset();
+      if (form === 'fixed' && relative) set(undefined);
     },
   };
-  if (!relative) return { dateKind };
-  return { dateKind, dateWindow: describeDateWindow(current, set, labels.dateAnchor) };
+  if (!relative) return { dateForm };
+  return { dateForm, dateWindow: buildDateWindowControl(current, set, labels) };
 };
 
 /** What a renderer needs to draw and write a value: the input, its text, and the parsing,
- *  range ends, date kind and date window that input takes. */
-export const describeValueInput = ({
+ *  range ends, date form and date window that input takes. */
+export const buildValueInputControl = ({
   current,
   shape,
   kind,
   options,
   set,
   labels,
-}: DescribeValueInputArgs): ValueInputControl => {
+}: BuildValueInputControlArgs): ValueInputControl => {
   const input = inputOf(shape, kind, options);
   const asDate = input === 'date' || input === 'dateValue';
   const control: ValueInputControl = {
@@ -157,13 +166,13 @@ export const describeValueInput = ({
   if (input === 'boolean')
     return {
       ...control,
-      options: labelledOptions(labels.boolean),
-      parseText: (text) => (text === '' ? undefined : text === 'true'),
+      booleanOptions: labelledOptions(labels.boolean),
+      parseText: booleanOfText,
     };
   if (input === 'range')
-    return { ...control, range: describeRange(current, rangeInputOf(shape, kind), set) };
-  if (input === 'dateValue') return { ...control, ...describeDateValue(current, set, labels) };
+    return { ...control, range: buildRange(current, rangeInputOf(shape, kind), set) };
+  if (input === 'dateValue') return { ...control, ...buildDateValue(current, set, labels) };
   if (input === 'dateWindow')
-    return { ...control, dateWindow: describeDateWindow(current, set, labels.dateAnchor) };
+    return { ...control, dateWindow: buildDateWindowControl(current, set, labels) };
   return control;
 };

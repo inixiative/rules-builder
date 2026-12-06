@@ -1,4 +1,5 @@
 export { asGroupRoot } from '../core/tree';
+export type { DateReference, DateWindowControl } from './buildDateWindowControl';
 export type {
   AggregateControl,
   ArrayNode,
@@ -16,13 +17,12 @@ export type {
   WindowControl,
 } from './buildNodes';
 export { asRoot, buildRoot } from './buildNodes';
-export type { DateAnchor, DateWindowControl } from './describeDateWindow';
 export type {
   RangeEndControl,
   TextInput,
   ValueInput,
   ValueInputControl,
-} from './describeValueInput';
+} from './buildValueInputControl';
 export { isAggregateNode, isArrayNode, isGroupNode, isIfNode } from './nodes';
 export type { UseFilteredCollection, UseFilteredCollectionOptions } from './useFilteredCollection';
 export { useFilteredCollection } from './useFilteredCollection';

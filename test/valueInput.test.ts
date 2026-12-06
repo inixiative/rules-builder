@@ -75,9 +75,25 @@ describe('the input a value takes', () => {
     expect(numbers.parseText('1, x, 3')).toEqual([1, 3]);
   });
 
+  test('keeps the allowed values of a boolean field apart from its labelled choices', () => {
+    const boolean = valueControlOf({ field: 'active', operator: 'equals', value: true }).value;
+    expect(boolean.options).toBeUndefined();
+  });
+
+  test('shows only an ISO date as a date, and reads a boolean list', () => {
+    const date = valueControlOf({
+      field: 'joinedAt',
+      operator: 'equals',
+      value: 1709251200000,
+    }).value;
+    expect(date.text).toBe('1709251200000');
+    const booleans = valueControlOf({ field: 'active', operator: 'in', value: [] }).value;
+    expect(booleans.parseText('true, x, false')).toEqual([true, false]);
+  });
+
   test('gives a boolean its labelled true and false', () => {
     const boolean = valueControlOf({ field: 'active', operator: 'equals', value: true }).value;
-    expect(boolean.options?.map((option) => option.label)).toEqual(['true', 'false']);
+    expect(boolean.booleanOptions?.map((option) => option.label)).toEqual(['true', 'false']);
     expect([boolean.text, boolean.parseText('false')]).toEqual(['true', false]);
   });
 
@@ -104,12 +120,12 @@ describe('a date value', () => {
       dateOperator: 'before',
       value: '2026-01-01T10:00:00Z',
     });
-    expect([value.dateKind?.value, value.text, value.dateWindow]).toEqual([
+    expect([value.dateForm?.value, value.text, value.dateWindow]).toEqual([
       'fixed',
       '2026-01-01',
       undefined,
     ]);
-    value.dateKind?.set('relative');
+    value.dateForm?.set('relative');
     expect(lastRule().value).toEqual({ ago: { days: 30 } });
   });
 
@@ -119,7 +135,10 @@ describe('a date value', () => {
       dateOperator: 'before',
       value: { last: 'month' },
     });
-    expect([value.dateKind?.value, value.dateWindow?.anchor?.value]).toEqual(['relative', 'last']);
+    expect([value.dateForm?.value, value.dateWindow?.reference?.value]).toEqual([
+      'relative',
+      'last',
+    ]);
   });
 });
 
@@ -131,22 +150,34 @@ describe('a date window', () => {
     return { ...built, window };
   };
 
-  test('keeps a rolling unit and writes only a whole amount above zero', () => {
+  test('keeps a rolling unit and writes any finite amount, leaving validity to json-rules', () => {
     const { window, commits, lastRule } = windowOf({ ago: { hours: 6 } });
     expect([window.unit?.value, window.amount?.value]).toEqual(['hours', 6]);
-    window.amount?.set(0);
-    window.amount?.set(1.5);
+    window.amount?.set(Number.NaN);
     expect(commits).toHaveLength(0);
-    window.amount?.set(8);
-    expect(lastRule().value).toEqual({ ago: { hours: 8 } });
+    window.amount?.set(1.5);
+    expect(lastRule().value).toEqual({ ago: { hours: 1.5 } });
+  });
+
+  test('shows no window it was not given, and the first pick writes a whole one', () => {
+    const { window, commits, lastRule } = windowOf(undefined);
+    expect([
+      window.editable,
+      window.reference?.value,
+      window.unit?.value,
+      window.amount?.value,
+    ]).toEqual([true, undefined, undefined, undefined]);
+    expect(commits).toHaveLength(0);
+    window.reference?.set('last');
+    expect(lastRule().value).toEqual({ last: 'day' });
   });
 
   test('carries the unit across anchors', () => {
     const rolling = windowOf({ ago: { months: 3 } });
-    rolling.window.anchor?.set('last');
+    rolling.window.reference?.set('last');
     expect(rolling.lastRule().value).toEqual({ last: 'month' });
     const period = windowOf({ last: 'isoWeek' });
-    period.window.anchor?.set('ahead');
+    period.window.reference?.set('ahead');
     expect(period.lastRule().value).toEqual({ ahead: { weeks: 1 } });
   });
 
@@ -154,15 +185,19 @@ describe('a date window', () => {
     const { window } = windowOf({ this: 'quarter' });
     expect(window.amount).toBeUndefined();
     expect(window.unit?.options.map((option) => option.value)).toContain('isoWeek');
-    expect(window.anchor?.options.find((option) => option.value === 'ago')?.label).toBe(
-      CONTROL_LABELS.dateAnchor.ago,
+    expect(window.reference?.options.find((option) => option.value === 'ago')?.label).toBe(
+      CONTROL_LABELS.dateReference.ago,
     );
   });
 
   test('is not editable where the pickers cannot write it back, and resets', () => {
-    for (const current of [{ ago: { months: 1, days: 2 } }, { start: { this: 'month' } }]) {
+    for (const current of [
+      { ago: { months: 1, days: 2 } },
+      { start: { this: 'month' } },
+      { ago: { days: 3 }, last: 'month' },
+    ]) {
       const { window, commits, lastRule } = windowOf(current);
-      expect([window.editable, window.anchor]).toEqual([false, undefined]);
+      expect([window.editable, window.reference]).toEqual([false, undefined]);
       expect(commits).toHaveLength(0);
       window.reset();
       expect(lastRule().value).toEqual({ ago: { days: 30 } });
@@ -192,9 +227,11 @@ describe('control labels', () => {
   test('take a caller override per table', () => {
     const { root, leaf } = build(
       { field: 'joinedAt', dateOperator: 'within', value: { ago: { days: 3 } } },
-      { controlLabels: { groupOperator: { any: 'Either' }, dateAnchor: { ago: 'les derniers' } } },
+      {
+        controlLabels: { groupOperator: { any: 'Either' }, dateReference: { ago: 'les derniers' } },
+      },
     );
     expect(root.operator.options.map((option) => option.label)).toEqual(['All of', 'Either']);
-    expect(leaf.value?.dateWindow?.anchor?.options[0]?.label).toBe('les derniers');
+    expect(leaf.value?.dateWindow?.reference?.options[0]?.label).toBe('les derniers');
   });
 });

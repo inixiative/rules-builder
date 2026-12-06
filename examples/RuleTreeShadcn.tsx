@@ -35,17 +35,17 @@ const scoped = (scopes?: ScopeOption[]) =>
  */
 
 type ValueInputProps = {
-  value: Pick<ValueControl, 'current' | 'set' | keyof ValueInputControl>;
+  value: Pick<ValueControl, 'current' | 'set' | 'options' | keyof ValueInputControl>;
 };
 
 const DateWindowInput = ({ value }: ValueInputProps) => {
-  const window = value.dateWindow;
-  if (!window) return null;
-  if (!window.editable || !window.anchor || !window.unit)
+  const dateWindow = value.dateWindow;
+  if (!dateWindow) return null;
+  if (!dateWindow.editable || !dateWindow.reference || !dateWindow.unit)
     return (
       <>
         <Badge>{JSON.stringify(value.current)}</Badge>
-        <Button type="button" variant="ghost" onClick={window.reset}>
+        <Button type="button" variant="ghost" onClick={dateWindow.reset}>
           reset
         </Button>
       </>
@@ -53,25 +53,25 @@ const DateWindowInput = ({ value }: ValueInputProps) => {
   return (
     <>
       <Select
-        aria-label="date window"
-        options={window.anchor.options}
-        value={window.anchor.value}
-        onChange={window.anchor.set}
+        aria-label="date reference"
+        options={dateWindow.reference.options}
+        value={dateWindow.reference.value ?? ''}
+        onChange={dateWindow.reference.set}
       />
-      {window.amount ? (
+      {dateWindow.amount ? (
         <Input
           aria-label="amount"
           type="number"
           min={1}
-          defaultValue={window.amount.value ?? ''}
-          onChange={(e) => window.amount?.set(Number(e.target.value))}
+          defaultValue={dateWindow.amount.value ?? ''}
+          onChange={(e) => dateWindow.amount?.set(Number(e.target.value))}
         />
       ) : null}
       <Select
         aria-label="unit"
-        options={window.unit.options}
-        value={window.unit.value}
-        onChange={window.unit.set}
+        options={dateWindow.unit.options}
+        value={dateWindow.unit.value ?? ''}
+        onChange={dateWindow.unit.set}
       />
     </>
   );
@@ -111,8 +111,17 @@ const LiteralValue = ({ value }: ValueInputProps) => {
           onChange={value.set}
         />
       );
-    case 'select':
     case 'boolean':
+      return (
+        <Select
+          aria-label="value"
+          placeholder="value"
+          options={value.booleanOptions ?? []}
+          value={value.text}
+          onChange={setText}
+        />
+      );
+    case 'select':
       return (
         <Select
           aria-label="value"
@@ -127,12 +136,12 @@ const LiteralValue = ({ value }: ValueInputProps) => {
     case 'dateValue':
       return (
         <>
-          {value.dateKind ? (
+          {value.dateForm ? (
             <Select
-              aria-label="date kind"
-              options={value.dateKind.options}
-              value={value.dateKind.value}
-              onChange={value.dateKind.set}
+              aria-label="date form"
+              options={value.dateForm.options}
+              value={value.dateForm.value}
+              onChange={value.dateForm.set}
             />
           ) : null}
           {value.dateWindow ? (

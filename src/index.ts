@@ -2,7 +2,7 @@ export type {
   AggregateControl,
   ArrayNode,
   BuilderNode,
-  DateAnchor,
+  DateReference,
   DateWindowControl,
   FacetModeControl,
   FieldControl,
