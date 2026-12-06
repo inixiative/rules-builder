@@ -1,4 +1,4 @@
-import { type AggregateMode, NUMERIC_KINDS } from '@inixiative/json-rules';
+import type { AggregateMode } from '@inixiative/json-rules';
 import { useState } from 'react';
 import {
   type ArrayNode,
@@ -11,6 +11,7 @@ import {
   type ScopeOption,
   useRuleBuilder,
   type ValueControl,
+  type ValueInputControl,
 } from '../src';
 
 /** Fold a picker option's icon into its label so a native <select> renders it
@@ -85,119 +86,160 @@ const Picker = ({
   </select>
 );
 
-const LiteralValue = ({
-  value,
-}: {
-  value: Pick<ValueControl, 'current' | 'shape' | 'kind' | 'options' | 'set'>;
-}) => {
-  if (value.shape === 'range' || value.shape === 'dateRange') {
-    const [min, max] = Array.isArray(value.current) ? value.current : [undefined, undefined];
-    const isDate = value.shape === 'dateRange' || value.kind === 'DateTime';
-    const numeric = value.kind !== undefined && NUMERIC_KINDS.includes(value.kind);
-    const type = isDate ? 'date' : numeric ? 'number' : 'text';
-    const toInput = (v: unknown) =>
-      v == null ? '' : isDate && typeof v === 'string' ? v.slice(0, 10) : String(v);
-    const fromInput = (raw: string) => (raw === '' ? undefined : numeric ? Number(raw) : raw);
+type ValueInputProps = {
+  value: Pick<ValueControl, 'current' | 'set' | keyof ValueInputControl>;
+};
+
+const DateWindowInput = ({ value }: ValueInputProps) => {
+  const window = value.dateWindow;
+  if (!window) return null;
+  if (!window.editable || !window.anchor || !window.unit)
     return (
       <>
-        <input
-          aria-label="value min"
-          type={type}
-          style={sel}
-          value={toInput(min)}
-          onChange={(e) => value.set([fromInput(e.target.value), max])}
-        />
-        <input
-          aria-label="value max"
-          type={type}
-          style={sel}
-          value={toInput(max)}
-          onChange={(e) => value.set([min, fromInput(e.target.value)])}
-        />
+        <code>{JSON.stringify(value.current)}</code>
+        <button type="button" onClick={window.reset}>
+          reset
+        </button>
       </>
     );
-  }
-  if (value.options) {
-    const multi = value.shape === 'array' || value.shape === 'dayList';
-    if (multi) {
-      const current = Array.isArray(value.current) ? (value.current as string[]) : [];
+  return (
+    <>
+      <Picker
+        ariaLabel="date window"
+        value={window.anchor.value}
+        options={window.anchor.options}
+        onChange={window.anchor.set}
+      />
+      {window.amount ? (
+        <input
+          aria-label="amount"
+          type="number"
+          min={1}
+          style={sel}
+          defaultValue={window.amount.value ?? ''}
+          onChange={(e) => window.amount?.set(Number(e.target.value))}
+        />
+      ) : null}
+      <Picker
+        ariaLabel="unit"
+        value={window.unit.value}
+        options={window.unit.options}
+        onChange={window.unit.set}
+      />
+    </>
+  );
+};
+
+const LiteralValue = ({ value }: ValueInputProps) => {
+  const setText = (text: string) => value.set(value.parseText(text));
+  switch (value.input) {
+    case 'none':
+      return null;
+    case 'range': {
+      const range = value.range;
+      if (!range) return null;
+      return (
+        <>
+          <input
+            aria-label="value min"
+            type={range.input}
+            style={sel}
+            value={range.from.text}
+            onChange={(e) => range.from.set(e.target.value)}
+          />
+          <input
+            aria-label="value max"
+            type={range.input}
+            style={sel}
+            value={range.to.text}
+            onChange={(e) => range.to.set(e.target.value)}
+          />
+        </>
+      );
+    }
+    case 'multiSelect':
       return (
         <select
           aria-label="value"
           multiple
           style={sel}
-          value={current}
+          value={Array.isArray(value.current) ? value.current.map(String) : []}
           onChange={(e) => value.set(Array.from(e.target.selectedOptions, (o) => o.value))}
         >
-          {value.options.map((o) => (
+          {(value.options ?? []).map((o) => (
             <option key={o.value} value={o.value}>
               {o.label}
             </option>
           ))}
         </select>
       );
-    }
-    return (
-      <Picker
-        ariaLabel="value"
-        value={value.current == null ? '' : String(value.current)}
-        options={value.options}
-        onChange={value.set}
-      />
-    );
+    case 'select':
+    case 'boolean':
+      return (
+        <Picker
+          ariaLabel="value"
+          value={value.text}
+          options={value.options ?? []}
+          onChange={setText}
+        />
+      );
+    case 'dateWindow':
+      return <DateWindowInput value={value} />;
+    case 'dateValue':
+      return (
+        <>
+          {value.dateKind ? (
+            <Picker
+              ariaLabel="date kind"
+              value={value.dateKind.value}
+              options={value.dateKind.options}
+              onChange={value.dateKind.set}
+            />
+          ) : null}
+          {value.dateWindow ? (
+            <DateWindowInput value={value} />
+          ) : (
+            <input
+              aria-label="value"
+              type="date"
+              style={sel}
+              value={value.text}
+              onChange={(e) => setText(e.target.value)}
+            />
+          )}
+        </>
+      );
+    case 'list':
+      return (
+        <input
+          aria-label="value"
+          style={sel}
+          placeholder="a, b, c"
+          defaultValue={value.text}
+          onChange={(e) => setText(e.target.value)}
+        />
+      );
+    default:
+      return (
+        <input
+          aria-label="value"
+          type={value.input}
+          style={sel}
+          value={value.text}
+          onChange={(e) => setText(e.target.value)}
+        />
+      );
   }
-  if (value.kind === 'Boolean') {
-    return (
-      <Picker
-        ariaLabel="value"
-        value={value.current === true ? 'true' : value.current === false ? 'false' : ''}
-        options={[
-          { value: 'true', label: 'true' },
-          { value: 'false', label: 'false' },
-        ]}
-        onChange={(v) => value.set(v === 'true')}
-      />
-    );
-  }
-  if (value.kind === 'DateTime') {
-    return (
-      <input
-        aria-label="value"
-        type="date"
-        style={sel}
-        value={typeof value.current === 'string' ? value.current.slice(0, 10) : ''}
-        onChange={(e) => value.set(e.target.value)}
-      />
-    );
-  }
-  const numeric = value.kind !== undefined && NUMERIC_KINDS.includes(value.kind);
-  return (
-    <input
-      aria-label="value"
-      type={numeric ? 'number' : 'text'}
-      style={sel}
-      value={value.current == null ? '' : String(value.current)}
-      onChange={(e) =>
-        value.set(
-          numeric ? (e.target.value === '' ? undefined : Number(e.target.value)) : e.target.value,
-        )
-      }
-    />
-  );
 };
 
 const ValueField = ({ value }: { value: ValueControl }) => {
-  if (value.shape === 'none') return null;
+  if (value.input === 'none') return null;
   return (
     <>
       <Picker
         ariaLabel="value mode"
         value={value.mode}
-        options={[
-          { value: 'value', label: '= value' },
-          { value: 'path', label: '→ field' },
-          { value: 'bind', label: '⟐ bind' },
-        ]}
+        options={value.modeOptions}
         onChange={(m) => value.setMode(m as 'value' | 'path' | 'bind')}
       />
       {value.mode === 'path' && value.path ? (
@@ -359,7 +401,7 @@ const ArrayRule = ({ node }: { node: ArrayNode }) => (
             options={node.aggregate.operator.options}
             onChange={node.aggregate.operator.set}
           />
-          {node.aggregate.value.shape !== 'none' && <LiteralValue value={node.aggregate.value} />}
+          {node.aggregate.value.input !== 'none' && <LiteralValue value={node.aggregate.value} />}
         </>
       )}
       {node.count && (
@@ -472,10 +514,7 @@ const Group = ({ node }: { node: GroupNode }) => {
         <Picker
           ariaLabel="match type"
           value={node.operator.value}
-          options={[
-            { value: 'all', label: 'All (AND)' },
-            { value: 'any', label: 'Any (OR)' },
-          ]}
+          options={node.operator.options}
           onChange={(v) => node.operator.set(v === 'any' ? 'any' : 'all')}
         />
         {node.remove && (

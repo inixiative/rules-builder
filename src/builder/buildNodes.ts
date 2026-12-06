@@ -31,6 +31,7 @@ import {
   setNode,
 } from '../core/tree';
 import { AGGREGATE_MODE_LABELS } from '../schema/aggregateModeLabels';
+import { CONTROL_LABELS, type ControlLabels } from '../schema/controlLabels';
 import {
   consumedTopFields,
   type Decoration,
@@ -65,6 +66,8 @@ import {
   viewRoot,
   visitOf,
 } from '../schema/surface';
+import { describeValueInput, type ValueInputControl } from './describeValueInput';
+import { labelledOptions } from './labelledOptions';
 import {
   defaultRule,
   isAggregateNode,
@@ -107,7 +110,7 @@ export type OperatorControl = {
   options: PickOption[];
   set: (op: string) => void;
 };
-export type ValueControl = {
+export type ValueControl = ValueInputControl & {
   current: unknown;
   shape: ValueShape;
   /** The field's kind (String/Int/Boolean/DateTime/Enum…) → pick number vs text vs date. */
@@ -121,6 +124,8 @@ export type ValueControl = {
    *  'bind' = a named binding supplied at execution time (`{ bind }`). */
   mode: 'value' | 'path' | 'bind';
   setMode: (mode: 'value' | 'path' | 'bind') => void;
+  /** The three modes with their labels ({@link CONTROL_LABELS}`.valueMode`). */
+  modeOptions: PickOption[];
   /** Present in 'path' mode — the RHS field-reference path (e.g. `user.email`). `scopes`
    *  lists the value locations a scope ref may name: the current row as `$.`, then each
    *  enclosing array element outward (`$$.`, `$$$.`, …). A bare path is a root-row column
@@ -140,7 +145,7 @@ export type LeafNode = {
   /** Flip the leaf between a field comparison and a true/false literal. */
   setLeafKind: (k: 'field' | 'boolean') => void;
   /** Present when `leafKind === 'boolean'` — the literal value. */
-  literal?: { value: boolean; set: (v: boolean) => void };
+  literal?: { value: boolean; set: (v: boolean) => void; options: PickOption[] };
   /** Present when `leafKind === 'field'`. */
   field?: FieldControl;
   operator?: OperatorControl;
@@ -192,7 +197,7 @@ export type GroupNode = {
   id: string;
   path: RulePath;
   depth: number;
-  operator: { value: 'all' | 'any'; set: (op: 'all' | 'any') => void };
+  operator: { value: 'all' | 'any'; set: (op: 'all' | 'any') => void; options: PickOption[] };
   children: BuilderNode[];
   addRule: () => void;
   addGroup: () => void;
@@ -276,13 +281,18 @@ export type AggregateControl = {
    *  compares as (json-rules `aggregateResultType`, falling back to `Float` while `sum` / `avg`
    *  has no column selected); `options` are a picked column's allowed values; a list pick's
    *  `shape` is one member (`scalar`). */
-  value: Pick<ValueControl, 'current' | 'shape' | 'kind' | 'options' | 'set'>;
+  value: Pick<
+    ValueControl,
+    'current' | 'shape' | 'kind' | 'options' | 'set' | keyof ValueInputControl
+  >;
 };
 
 /** An aggregate or array rule's ordered selection: order, then skip, then take. */
 export type WindowControl = {
   orderBy: { field: string; dir: SortDir }[];
   orderByOptions: PickOption[];
+  /** `asc` / `desc` with their labels ({@link CONTROL_LABELS}`.sortDirection`). */
+  directionOptions: PickOption[];
   setOrderBy: (orderBy: { field: string; dir: SortDir }[]) => void;
   take?: number;
   setTake: (n: number | undefined) => void;
@@ -381,6 +391,19 @@ export type IfNode = {
 export type BuilderNode = GroupNode | LeafNode | ArrayNode | IfNode;
 
 type Rec = Record<string, unknown>;
+
+const controlLabelsOf = (ctx: Ctx): ControlLabels => {
+  const overrides = ctx.surfaceOpts.controlLabels ?? {};
+  return {
+    groupOperator: { ...CONTROL_LABELS.groupOperator, ...overrides.groupOperator },
+    valueMode: { ...CONTROL_LABELS.valueMode, ...overrides.valueMode },
+    dateKind: { ...CONTROL_LABELS.dateKind, ...overrides.dateKind },
+    dateAnchor: { ...CONTROL_LABELS.dateAnchor, ...overrides.dateAnchor },
+    sortDirection: { ...CONTROL_LABELS.sortDirection, ...overrides.sortDirection },
+    literal: { ...CONTROL_LABELS.literal, ...overrides.literal },
+    boolean: { ...CONTROL_LABELS.boolean, ...overrides.boolean },
+  };
+};
 
 const operatorLabel = (operator: string, ctx: Ctx): string =>
   ctx.surfaceOpts.operatorLabels?.[operator as keyof typeof OPERATOR_LABELS] ??
@@ -744,7 +767,11 @@ const buildLeaf = (
       depth,
       leafKind: 'boolean',
       setLeafKind,
-      literal: { value: node, set: (v) => ctx.commit(setNode(ctx.root, path, v)) },
+      literal: {
+        value: node,
+        set: (v) => ctx.commit(setNode(ctx.root, path, v)),
+        options: labelledOptions(controlLabelsOf(ctx).literal),
+      },
       valid: true,
       remove,
     };
@@ -800,6 +827,8 @@ const buildLeaf = (
     const vals = Array.isArray(v) ? v : [v];
     return vals.every((x) => x == null || typeof x !== 'string' || allowed.includes(x));
   })();
+  const setLeafValue = (value: unknown) =>
+    ctx.commit(setNode(ctx.root, path, { ...rec, value } as Condition));
   const valueMode: 'value' | 'path' | 'bind' =
     rec.bind !== undefined ? 'bind' : rec.path !== undefined ? 'path' : 'value';
   const leafMatch = scope.decoration ? matchFacet(scope.at, scope.decoration, node) : undefined;
@@ -885,8 +914,17 @@ const buildLeaf = (
       kind: declared?.kind,
       options: valueOptions,
       valid: valueValid,
-      set: (value) => ctx.commit(setNode(ctx.root, path, { ...rec, value } as Condition)),
+      set: setLeafValue,
+      ...describeValueInput({
+        current: rec.value,
+        shape,
+        kind: declared?.kind,
+        options: valueOptions,
+        set: setLeafValue,
+        labels: controlLabelsOf(ctx),
+      }),
       mode: valueMode,
+      modeOptions: labelledOptions(controlLabelsOf(ctx).valueMode),
       setMode: (m) => {
         if (m === valueMode) return;
         const { value: _v, path: _p, bind: _b, ...rest } = rec;
@@ -1099,6 +1137,18 @@ const buildArray = (
     elementKindOf(aggTargetField),
     rec.coerceType,
   );
+  // A list pick's `contains` takes one member of the list, not a substring.
+  const aggValueShape = ((): ValueShape => {
+    if (!rec.operator) return 'none';
+    if (aggSeveral) return 'scalar';
+    return knownValueShape(String(rec.operator), 'field') ?? 'none';
+  })();
+  const aggValueOptions =
+    aggMode === 'pick' && rec.coerceType === undefined
+      ? valueOptionsOf(rel ? aggTargetField : field)
+      : undefined;
+  const setAggregateValue = (v: unknown) =>
+    ctx.commit(setNode(ctx.root, path, { ...rec, value: v } as Condition));
   // json-rules gives a mode's comparisons.
   const aggOperators = getAggregateOperators(aggMode, { list: aggSeveral });
   // The modes every declared target runs — json-rules decides (`pick` is check() only).
@@ -1323,18 +1373,18 @@ const buildArray = (
           },
           value: {
             current: rec.value,
-            // A list pick's `contains` takes one member of the list, not a substring.
-            shape: !rec.operator
-              ? 'none'
-              : aggSeveral
-                ? 'scalar'
-                : (knownValueShape(String(rec.operator), 'field') ?? 'none'),
+            shape: aggValueShape,
             kind: aggComparedKind,
-            options:
-              aggMode === 'pick' && rec.coerceType === undefined
-                ? valueOptionsOf(rel ? aggTargetField : field)
-                : undefined,
-            set: (v) => ctx.commit(setNode(ctx.root, path, { ...rec, value: v } as Condition)),
+            options: aggValueOptions,
+            set: setAggregateValue,
+            ...describeValueInput({
+              current: rec.value,
+              shape: aggValueShape,
+              kind: aggComparedKind,
+              options: aggValueOptions,
+              set: setAggregateValue,
+              labels: controlLabelsOf(ctx),
+            }),
           },
         }
       : undefined,
@@ -1357,6 +1407,7 @@ const buildArray = (
             orderByOptions: relScope.fields
               .filter((f) => !f.relation && !f.isList)
               .map((f) => ({ value: f.name, label: f.label })),
+            directionOptions: labelledOptions(controlLabelsOf(ctx).sortDirection),
             setOrderBy: (orderBy) =>
               ctx.commit(
                 setNode(
@@ -1503,6 +1554,7 @@ const buildGroup = (
     operator: {
       value: groupOperator(node) ?? 'all',
       set: (op) => ctx.commit(setNode(ctx.root, path, switchGroupOperator(node, op))),
+      options: labelledOptions(controlLabelsOf(ctx).groupOperator),
     },
     children: kids.map((child, i) => buildNode(child, [...path, i], depth + 1, ctx, groupScope)),
     addRule: () => ctx.commit(addRule(ctx.root, path, defaultRule(groupScope.fields))),

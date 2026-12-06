@@ -65,6 +65,7 @@ Paths address nodes on the builder's shape (`normalizeGroups`). Every edit retur
 | describe | `lensScopeSurface`, `useLensScopeSurface` | What a lens shows at one scope, split into flat `values` and `loops`. |
 | describe | `valueShapeForOperator` | The value input an operator takes. |
 | describe | `OPERATOR_LABELS`, `AGGREGATE_MODE_LABELS` | The default English label of every operator and aggregate mode a builder offers. |
+| describe | `CONTROL_LABELS` | The default English label of every other choice a control offers: a group's match, a value's mode, a date's kind and window anchor, a window's sort direction, a literal leaf, a boolean value. |
 
 ## Decorations (facets, labels, presets)
 

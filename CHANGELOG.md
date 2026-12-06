@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.38.0: every value says which input draws it
+
+- **`ValueControl.input`** names the input a renderer draws (`text`, `number`, `date`, `boolean`, `select`, `multiSelect`, `list`, `range`, `dateValue`, `dateWindow`, `none`), decided once from the operator's value shape, the field's kind and its fixed values. Beside it: `text` (the value as an input shows it), `parseText` (typed text back to the value: blank is none, a bad number is none, a list splits on commas), `options` for a boolean, `range` (both ends, typed as their kind), `dateKind` (a fixed or relative date for `before` / `after`) and `dateWindow`. The aggregate's value control carries the same. Why: each renderer was re-deriving this from `shape` + `kind` + `options` and parsing date expressions itself.
+- **`DateWindowControl`** edits a relative date as anchor (`ago`, `ahead`, `this`, `last`, `next`), amount and unit, over json-rules' own readers and unit lists (4.9.3). A window those pickers cannot write back exactly (two units, an edge, a bound amount) is `editable: false` with `reset`, never rewritten unasked. Switching anchor carries the unit (`3 months ago` → `last month`).
+- **Labelled choices:** a group's `operator.options` (All of / Any of), a value's `modeOptions` (a value / another field / a binding), a literal leaf's `literal.options` (Always / Never) and a window's `directionOptions` (ascending / descending), from `CONTROL_LABELS`; `controlLabels` on `useRuleBuilder` (and `SurfaceOptions`) overrides any of them per table.
+- Needs `@inixiative/json-rules` `^4.9.3`.
+
 ## 0.37.0: readable operators, each listed once, and field icons
 
 - Operator options now carry plain-English labels (`OPERATOR_LABELS`, e.g. `notIn` → "is not one of") instead of the raw operator name, on leaf, list and aggregate operators. `operatorLabels` on `useRuleBuilder` (and `SurfaceOptions`) overrides any of them, beside `labels` and `valueLabels`. Aggregate modes carry `AGGREGATE_MODE_LABELS` ("total", "average", "value"). Why: every renderer was keeping its own operator table to avoid showing users `notIn` and `dayIn`.

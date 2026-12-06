@@ -16,6 +16,13 @@ export type {
   WindowControl,
 } from './buildNodes';
 export { asRoot, buildRoot } from './buildNodes';
+export type { DateAnchor, DateWindowControl } from './describeDateWindow';
+export type {
+  RangeEndControl,
+  TextInput,
+  ValueInput,
+  ValueInputControl,
+} from './describeValueInput';
 export { isAggregateNode, isArrayNode, isGroupNode, isIfNode } from './nodes';
 export type { UseFilteredCollection, UseFilteredCollectionOptions } from './useFilteredCollection';
 export { useFilteredCollection } from './useFilteredCollection';

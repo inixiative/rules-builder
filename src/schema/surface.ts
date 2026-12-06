@@ -28,6 +28,7 @@ import {
   type SourceValues,
   type ValueShape,
 } from '@inixiative/json-rules';
+import type { ControlLabels } from './controlLabels';
 import type { OPERATOR_LABELS } from './operatorLabels';
 
 export type RuleBuilderSource = {
@@ -319,6 +320,8 @@ export type SurfaceOptions = {
   icons?: Record<string, string>;
   /** Operator labels by operator name, over {@link OPERATOR_LABELS}. */
   operatorLabels?: Partial<Record<keyof typeof OPERATOR_LABELS, string>>;
+  /** Control choice labels by table, over {@link CONTROL_LABELS}. */
+  controlLabels?: { [Table in keyof ControlLabels]?: Partial<ControlLabels[Table]> };
 };
 
 const KNOWN_KINDS = new Set<string>(ALL_KINDS);

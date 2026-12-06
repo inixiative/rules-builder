@@ -50,6 +50,7 @@ export type UseRuleBuilderOptions = {
   valueLabels?: Record<string, Record<string, string>>;
   /** Operator labels by operator name, over the library's English `OPERATOR_LABELS`. */
   operatorLabels?: SurfaceOptions['operatorLabels'];
+  controlLabels?: SurfaceOptions['controlLabels'];
   /** A display decoration: hoists pre-traversed lens paths up to the root selector
    *  (additive) and relabels the surface. Purely presentational — the emitted
    *  rule and everything the engine runs are unchanged. */
@@ -91,6 +92,7 @@ export const useRuleBuilder = (opts: UseRuleBuilderOptions): UseRuleBuilder => {
       valueLabels: { ...fromDecoration.valueLabels, ...opts.valueLabels },
       icons: fromDecoration.icons,
       operatorLabels: opts.operatorLabels,
+      controlLabels: opts.controlLabels,
     };
   }, [
     opts.decoration,
@@ -99,6 +101,7 @@ export const useRuleBuilder = (opts: UseRuleBuilderOptions): UseRuleBuilder => {
     opts.labels,
     opts.valueLabels,
     opts.operatorLabels,
+    opts.controlLabels,
   ]);
   const anchorFields = useMemo(() => {
     const all = relabelRelations(describeScopeFields(viewRoot(view), surfaceOpts), opts.decoration);

@@ -1,5 +1,7 @@
 export type { SourceValues } from '@inixiative/json-rules';
 export { AGGREGATE_MODE_LABELS } from './aggregateModeLabels';
+export type { ControlLabels } from './controlLabels';
+export { CONTROL_LABELS } from './controlLabels';
 export type {
   Decor,
   Decoration,
