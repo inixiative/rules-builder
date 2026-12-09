@@ -38,15 +38,19 @@ import {
   describeFacets,
   type Facet,
   type FacetCondition,
+  type FacetSelector,
   facetBranchScope,
   facetElementLeaf,
   facetId,
+  facetLeafFamily,
+  facetLeafFor,
   isPreset,
   leadingIdentityCount,
   leadingWhereCount,
   matchFacet,
   modelDecor,
   relabelRelations,
+  retargetLeafRows,
   scopedDecoration,
   selectorsApply,
   type Variable,
@@ -222,7 +226,7 @@ export type GroupNode = {
   facetMode?: FacetModeControl;
   /** The matched branch facet's declared inner selector rows (mirrors
    *  {@link ArrayNode.selectors}). */
-  selectors?: { field: string; label?: string; anyLabel?: string }[];
+  selectors?: FacetSelector[];
   /** The canonical selector clauses hoisted out of the rows surface (mirrors
    *  {@link ArrayNode.selectorClauses}); absent when the group isn't canonical. */
   selectorClauses?: BuilderNode[];
@@ -333,7 +337,7 @@ export type ArrayNode = {
   /** The matched facet's declared inner selector rows (e.g. the field picker
    *  inside a source container) — a renderer draws these generically instead of
    *  hardcoding field paths. */
-  selectors?: { field: string; label?: string; anyLabel?: string }[];
+  selectors?: FacetSelector[];
   /** The canonical selector clauses (at most one per declared selector field),
    *  hoisted OUT of `condition` so the rows toggle can never absorb them. A
    *  renderer's selector dropdowns read and edit through these nodes — usually a
@@ -1019,6 +1023,11 @@ const buildArray = (
   const overrideLeaf = matchedFacet
     ? facetElementLeaf(scope.at, matchedFacet, ctx.surfaceOpts)
     : undefined;
+  // The leaf a picked selector option chooses (`leafBy`) leads the element fields,
+  // so a row added to this node compares the column the picked field is typed for.
+  const chosenLeaf = matchedFacet
+    ? facetLeafFor(scope.at, matchedFacet, rec.condition as Condition | undefined, ctx.surfaceOpts)
+    : undefined;
 
   // Elements belong to the related model → author condition/filter against the visit the
   // lens shows at the relation's path: its own columns, and only the relations turned on
@@ -1033,9 +1042,16 @@ const buildArray = (
             describeScopeFields(relAt, ctx.surfaceOpts),
             ctx.decoration,
           );
-          const fields = overrideLeaf
+          const retyped = overrideLeaf
             ? relFields.map((f) => (f.name === overrideLeaf.name ? { ...f, ...overrideLeaf } : f))
             : relFields;
+          const fields =
+            chosenLeaf && chosenLeaf !== overrideLeaf?.name
+              ? [
+                  ...retyped.filter((f) => f.name === chosenLeaf),
+                  ...retyped.filter((f) => f.name !== chosenLeaf),
+                ]
+              : retyped;
           const relDecoration = scopedDecoration(ctx.decoration, rel.mapName, rel.modelName);
           const ancestors = [...scope.ancestors, scope];
           if (!relDecoration) return { at: relAt, fields, ancestors, via: fieldName };
@@ -1291,12 +1307,19 @@ const buildArray = (
     setSelectorClause: selectorFacet
       ? (selectorField, value) => {
           if (!selectorFacet.selectors?.some((s) => s.field === selectorField)) return;
-          const next = writeSelectorClause(
+          const written = writeSelectorClause(
             selectorFacet,
             rec.condition as Condition | undefined,
             selectorField,
             value,
           );
+          // A pick that changes the chosen leaf (`leafBy`) moves the rows onto it.
+          const family = facetLeafFamily(scope.at, selectorFacet);
+          const leaf = family.size
+            ? facetLeafFor(scope.at, selectorFacet, written, ctx.surfaceOpts)
+            : undefined;
+          const target = leaf ? relScope.fields.find((f) => f.name === leaf) : undefined;
+          const next = target ? retargetLeafRows(written, family, ruleForField(target)) : written;
           ctx.commit(setNode(ctx.root, path, { ...rec, condition: next } as Condition));
         }
       : undefined,

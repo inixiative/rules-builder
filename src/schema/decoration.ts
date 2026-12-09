@@ -37,6 +37,25 @@ import {
 export type Decor = { label?: string; icon?: string };
 
 /**
+ * A selector row of a path facet: a dropdown on `field` instead of a hardcoded path.
+ *
+ * `leafBy` lets the picked option choose which element leaf the facet's rows
+ * compare. The option's partition key on `axis` (one of the selector field's
+ * source `groupBy` axes) names a leaf in `leaves`. One column per type is the
+ * case it is for: an EAV row holding `value`, `valueNumber` and `valueDate`,
+ * where a field declared `number` must be compared on `valueNumber`. The
+ * declared type rides on the option, so picking the field writes the right
+ * column. No pick, a multi-pick or a key `leaves` doesn't list keeps the leaf
+ * the facet's path names. Single-hop collection facets only.
+ */
+export type FacetSelector = {
+  field: string;
+  label?: string;
+  anyLabel?: string;
+  leafBy?: { axis: string; leaves: Record<string, string> };
+};
+
+/**
  * A named entry moved up to the builder's root selector. Two forms:
  *
  * **Path facet** — a pre-traversed entry point. `path` is dotted from the lens
@@ -85,7 +104,7 @@ export type Facet = {
    *  paths. Surfaced verbatim on a matched node. Options for the row come from
    *  the field's own source; a grouped value leaf pins off these siblings.
    *  Path facets only — a preset's editable slots are its variables. */
-  selectors?: { field: string; label?: string; anyLabel?: string }[];
+  selectors?: FacetSelector[];
   /** A preset: the complete pre-authored condition this facet aliases, its value
    *  slots optionally marked with {@link Variable}. When set, `path` and the
    *  traversal fields are ignored. */
@@ -580,6 +599,87 @@ export const selectorsApply = (scope: ViewAt, facet: Facet): boolean => {
   if (!resolved) return false;
   if (resolved.kind === 'branch') return true;
   return resolved.kind === 'collection' && collectionSingleHop(resolved);
+};
+
+/** The descriptor of a (possibly dotted, to-one) field path from `scope`. */
+const fieldAtPath = (
+  scope: ViewAt,
+  path: string,
+  opts: SurfaceOptions,
+): BuilderField | undefined => {
+  const segments = path.split('.');
+  const name = segments.pop();
+  let at = scope;
+  for (const segment of segments) {
+    const next = hopAt(at, segment)?.next;
+    if (!next) return undefined;
+    at = next;
+  }
+  return describeScopeFields(at, opts).find((f) => f.name === name);
+};
+
+/** Every element leaf a collection facet's rows may compare: the path's own and
+ *  each selector's `leafBy` leaves. Empty when no selector carries `leafBy`. */
+export const facetLeafFamily = (scope: ViewAt, facet: Facet): ReadonlySet<string> => {
+  const leaves = (facet.selectors ?? []).flatMap((s) => Object.values(s.leafBy?.leaves ?? {}));
+  if (!leaves.length || !selectorsApply(scope, facet)) return new Set();
+  const resolved = resolvePath(scope, facet.path);
+  const own = resolved?.kind === 'collection' ? resolved.elementLeaf : undefined;
+  return new Set(own ? [own, ...leaves] : leaves);
+};
+
+/** The element leaf a collection facet's rows compare under `condition` (the
+ *  node's own block): the leaf a picked selector option chooses through
+ *  {@link FacetSelector.leafBy}, else the one the facet's path names. */
+export const facetLeafFor = (
+  scope: ViewAt,
+  facet: Facet,
+  condition: Condition | undefined,
+  opts: SurfaceOptions = {},
+): string | undefined => {
+  const resolved = resolvePath(scope, facet.path);
+  if (resolved?.kind !== 'collection') return undefined;
+  if (!facetLeafFamily(scope, facet).size) return resolved.elementLeaf;
+  const conds =
+    condition && groupOperator(condition) === 'all' ? (groupChildren(condition) ?? []) : [];
+  for (const selector of facet.selectors ?? []) {
+    if (!selector.leafBy) continue;
+    const clause = conds.find(
+      (c) => 'field' in (c as object) && selectorClauseField(facet, c) === selector.field,
+    ) as { operator?: string; value?: unknown } | undefined;
+    if (clause?.operator !== 'equals' || clause.value == null) continue;
+    const field = fieldAtPath(resolved.targetAt, selector.field, opts);
+    const axis = field?.groupBy?.indexOf(selector.leafBy.axis) ?? -1;
+    const option = field?.options?.find((o) => String(o.value) === String(clause.value));
+    const key = axis < 0 ? undefined : option?.groups?.[axis];
+    const leaf = key === undefined ? undefined : selector.leafBy.leaves[key];
+    if (leaf) return leaf;
+  }
+  return resolved.elementLeaf;
+};
+
+/** `condition` with every row on a `family` leaf other than `fresh`'s field
+ *  replaced by `fresh`: the old operator and value belonged to the other column.
+ *  Selector clauses and a fixed `where` name other fields and pass through. */
+export const retargetLeafRows = (
+  condition: Condition,
+  family: ReadonlySet<string>,
+  fresh: Condition,
+): Condition => {
+  const target = (fresh as { field?: unknown }).field;
+  const walk = (cond: Condition): Condition => {
+    const kids = groupChildren(cond);
+    const key = groupOperator(cond);
+    if (kids && key)
+      return { ...(cond as Record<string, unknown>), [key]: kids.map(walk) } as Condition;
+    const rec = cond as { field?: unknown; __id?: string };
+    if (typeof rec.field !== 'string' || !family.has(rec.field) || rec.field === target)
+      return cond;
+    return (
+      rec.__id ? { ...(fresh as Record<string, unknown>), __id: rec.__id } : fresh
+    ) as Condition;
+  };
+  return walk(condition);
 };
 
 /** {@link leadingWhereCount} generalized to the full identity block: the fixed
@@ -1467,6 +1567,15 @@ const validateFacetList = (scope: ViewAt, list: Facet[], prefix: string): string
       violations.push(
         `leaf facet '${facet.path}' cannot carry 'where'/'defaultWhere' — those are collection concepts`,
       );
+    for (const selector of facet.selectors ?? [])
+      for (const leaf of Object.values(selector.leafBy?.leaves ?? {}))
+        if (
+          resolved.kind !== 'collection' ||
+          !describeScopeFields(resolved.targetAt).some((f) => f.name === leaf && !f.relation)
+        )
+          violations.push(
+            `facet '${facet.path}' selector '${selector.field}' leafBy names '${leaf}', which is not a field of its elements`,
+          );
     if (facet.defaultWhere) {
       const need = arrayTraversalCount(scope, facet.path);
       if (facet.defaultWhere.length !== need)

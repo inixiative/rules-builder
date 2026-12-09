@@ -64,6 +64,7 @@ export type {
   Decoration,
   Facet,
   FacetCondition,
+  FacetSelector,
   LensBuilderSource,
   LensLoopOption,
   LensScope,

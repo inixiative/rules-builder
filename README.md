@@ -450,6 +450,14 @@ the sources is a separate problem) are in [docs/OPEN_QUESTIONS.md](./docs/OPEN_Q
   `setSelectorClause(field, value | null)`, which writes the clause after the fixed
   `where`. A grouped sourced field (`groupBy` axes) pins its options to the partition
   that conjoined sibling clauses on its axes select.
+- **`leafBy`** on a selector, `{ axis, leaves }`: the picked option chooses the column the
+  facet's rows compare. The option's partition key on `axis` (one of the selector field's
+  `groupBy` axes) names a leaf in `leaves`; no pick, a multi-pick or an unlisted key keeps
+  the path's own leaf. For an EAV row with one column per type (`value`, `valueNumber`,
+  `valueDate`), `{ axis: 'valueType', leaves: { number: 'valueNumber', date: 'valueDate' } }`
+  makes picking a number field write `valueNumber`. A pick that changes the leaf moves the
+  rows onto it as fresh rules, and a row added afterwards is seeded on it. Single-hop
+  collection facets only; `validateDecoration` rejects a leaf the elements don't have.
 - **`facetMode`**: on a node a facet governs, `{ value: 'faceted' | 'raw', set }`. `raw`
   suspends recognition for the session: the hoist and lock drop and the identity rows
   render as plain editable children. It is backed by `__facetId` meta, which is stripped

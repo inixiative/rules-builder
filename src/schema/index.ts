@@ -7,6 +7,7 @@ export type {
   Decoration,
   Facet,
   FacetCondition,
+  FacetSelector,
   Variable,
   VariableSlot,
 } from './decoration';

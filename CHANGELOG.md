@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.39.0: a picked selector option chooses the column its rows compare
+
+- **`FacetSelector.leafBy`** (`{ axis, leaves }`): the picked option's partition key on `axis`, one of the selector field's `groupBy` axes, names the element leaf the facet's rows compare. Why: an EAV row keeps one column per type (`value`, `valueNumber`, `valueDate`), and a facet whose path names `value` compared every picked field as text, so "amount greater than 50" matched 9. The declared type now rides on the option and the builder writes the typed column. `setSelectorClause` moves rows on another leaf of the family onto the chosen one as fresh rules (the old operator and value belonged to the other column), clearing the pick returns them to the path's leaf, and a row added afterwards is seeded on the chosen leaf. A multi-pick or a key `leaves` doesn't list keeps the path's leaf. Rows on other columns are left alone.
+- `validateDecoration` rejects a `leafBy` leaf that is not a field of the facet's elements.
+- `FacetSelector` is exported; `ArrayNode.selectors` and `GroupNode.selectors` carry it.
+
 ## 0.38.0: every value says which input draws it
 
 - **`ValueControl.input`** names the input a renderer draws (`text`, `number`, `date`, `boolean`, `select`, `multiSelect`, `list`, `range`, `dateValue`, `dateWindow`, `none`), decided once from the operator's value shape, the field's kind and its fixed values. Beside it: `text` (the value as an input shows it; only an ISO date string is cut to `yyyy-mm-dd`), `parseText` (typed text back to the value: blank is none, a bad number is none, a list splits on commas and reads numbers and booleans), `booleanOptions` for a boolean (kept apart from `options`, the allowed values), `range` (both ends, typed as their kind), `dateForm` (a fixed or relative date for `before` / `after`) and `dateWindow`. The aggregate's value control carries the same. Why: each renderer was re-deriving this from `shape` + `kind` + `options` and parsing date expressions itself.
