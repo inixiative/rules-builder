@@ -1,10 +1,10 @@
 # Changelog
 
-## 0.39.0: a picked selector option chooses the column its rows compare
+## 0.39.0: typed value fields on collection facets
 
-- **`FacetSelector.leafBy`** (`{ axis, leaves }`): the picked option's partition key on `axis`, one of the selector field's `groupBy` axes, names the element leaf the facet's rows compare. Why: an EAV row keeps one column per type (`value`, `valueNumber`, `valueDate`), and a facet whose path names `value` compared every picked field as text, so "amount greater than 50" matched 9. The declared type now rides on the option and the builder writes the typed column. `setSelectorClause` moves rows on another leaf of the family onto the chosen one as fresh rules (the old operator and value belonged to the other column), clearing the pick returns them to the path's leaf, and a row added afterwards is seeded on the chosen leaf. A multi-pick or a key `leaves` doesn't list keeps the path's leaf. Rows on other columns are left alone.
-- `validateDecoration` rejects a `leafBy` leaf that is not a field of the facet's elements.
-- `FacetSelector` is exported; `ArrayNode.selectors` and `GroupNode.selectors` carry it.
+- **`Facet.typedValue`** (`FacetTypedValue`: `{ keyBy, types }`): maps a picked selector option's value-type key on `keyBy` (one of the selector field's `groupBy` axes) to the element value field holding values of that type (e.g. `{ number: 'valueNumber', date: 'valueDate', json: 'valueJson' }`). Why: an EAV row stores one column per type (`value`, `valueNumber`, `valueDate`, `valueJson`), and a facet whose path names `value` compared every picked option as text, so "amount greater than 50" matched 9. Changing the picked option (through `setSelectorClause`, a hoisted `selectorClauses` edit, or `selectorClauses[i].remove()`) moves user rows on other value fields in the family (including dotted Json sub-paths and `if`/`then`/`else` branches) onto the active value field as fresh rules while preserving rows already on that value field, leading identity clauses, and unrelated fields; clearing the pick returns them to the path's own value field; new rows seed on the active value field regardless of model field order or nested model facets; and whereless facet recognition matches any value field in the family. A multi-pick or an unlisted key keeps the path's own value field.
+- `validateDecoration` rejects `'typedValue'` on presets, non-collection, multi-hop, or dotted-leaf facets, facets without selectors, and any mapped value field that is not a direct non-relation field of the facet's elements.
+- `FacetSelector` and `FacetTypedValue` are exported; `ArrayNode.selectors` and `GroupNode.selectors` carry `FacetSelector[]`.
 
 ## 0.38.0: every value says which input draws it
 
