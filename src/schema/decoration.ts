@@ -36,6 +36,26 @@ import {
 
 export type Decor = { label?: string; icon?: string };
 
+/** A selector row of a path facet: a dropdown on `field` instead of a hardcoded path. */
+export type FacetSelector = {
+  field: string;
+  label?: string;
+  anyLabel?: string;
+};
+
+/**
+ * Typed value field mapping for a single-hop collection facet: when a picked
+ * selector option carries a value-type key on `keyBy` (one of the selector
+ * field's `groupBy` axes), `types` maps that key to the element value field
+ * holding values of that type (e.g. `{ number: 'valueNumber', date: 'valueDate',
+ * json: 'valueJson' }`). No pick, a multi-pick, or an unlisted key keeps the
+ * facet path's own value field.
+ */
+export type FacetTypedValue = {
+  keyBy: string;
+  types: Record<string, string>;
+};
+
 /**
  * A named entry moved up to the builder's root selector. Two forms:
  *
@@ -85,7 +105,11 @@ export type Facet = {
    *  paths. Surfaced verbatim on a matched node. Options for the row come from
    *  the field's own source; a grouped value leaf pins off these siblings.
    *  Path facets only — a preset's editable slots are its variables. */
-  selectors?: { field: string; label?: string; anyLabel?: string }[];
+  selectors?: FacetSelector[];
+  /** Maps a picked selector option's value-type key to the typed element value
+   *  field holding values of that type (e.g. `value`, `valueNumber`, `valueDate`).
+   *  Single-hop collection facets with selectors only. */
+  typedValue?: FacetTypedValue;
   /** A preset: the complete pre-authored condition this facet aliases, its value
    *  slots optionally marked with {@link Variable}. When set, `path` and the
    *  traversal fields are ignored. */
@@ -582,6 +606,159 @@ export const selectorsApply = (scope: ViewAt, facet: Facet): boolean => {
   return resolved.kind === 'collection' && collectionSingleHop(resolved);
 };
 
+type ResolvedTypedValue = {
+  targetAt: ViewAt;
+  elementLeaf?: string;
+  keyBy: string;
+  types: Record<string, string>;
+};
+
+const resolveTypedValue = (scope: ViewAt, facet: Facet): ResolvedTypedValue | undefined => {
+  if (!facet.typedValue || !facet.selectors?.length || isPreset(facet)) return undefined;
+  if (!Object.keys(facet.typedValue.types).length) return undefined;
+  const resolved = resolvePath(scope, facet.path);
+  if (resolved?.kind !== 'collection' || !collectionSingleHop(resolved)) return undefined;
+  if (resolved.elementLeaf?.includes('.')) return undefined;
+  return {
+    targetAt: resolved.targetAt,
+    elementLeaf: resolved.elementLeaf,
+    keyBy: facet.typedValue.keyBy,
+    types: facet.typedValue.types,
+  };
+};
+
+const matchesValueField = (field: string, name: string): boolean =>
+  field === name || field.startsWith(`${name}.`);
+
+const pinEntryOptions = (
+  entry: FieldMapEntry,
+  selectorField: string,
+  siblings: Condition[],
+): NonNullable<FieldMapEntry['options']> => {
+  const options = entry.options ?? [];
+  if (!entry.groupBy?.length || !options.length) return options;
+  const prefix = selectorField.includes('.')
+    ? `${selectorField.slice(0, selectorField.lastIndexOf('.'))}.`
+    : '';
+  const constraints = new Map<number, Set<string>>();
+  for (const sibling of siblings) {
+    if (!sibling || typeof sibling !== 'object') continue;
+    const r = sibling as { field?: unknown; operator?: string; value?: unknown };
+    if (typeof r.field !== 'string' || r.value === undefined || r.value === '') continue;
+    let axis = entry.groupBy.indexOf(r.field);
+    if (axis < 0 && prefix && r.field.startsWith(prefix))
+      axis = entry.groupBy.indexOf(r.field.slice(prefix.length));
+    if (axis < 0) continue;
+    const keys =
+      r.operator === 'equals'
+        ? new Set([String(r.value)])
+        : r.operator === 'in' && Array.isArray(r.value)
+          ? new Set(r.value.map(String))
+          : undefined;
+    if (!keys) continue;
+    const prev = constraints.get(axis);
+    constraints.set(axis, prev ? new Set([...prev].filter((k) => keys.has(k))) : keys);
+  }
+  if (!constraints.size) return options;
+  return options.filter(
+    (o) =>
+      o.groups !== undefined &&
+      [...constraints].every(([i, keys]) => o.groups?.[i] !== undefined && keys.has(o.groups[i])),
+  );
+};
+
+const activeTypedValueField = (
+  tv: ResolvedTypedValue,
+  facet: Facet,
+  condition: Condition | undefined,
+): string | undefined => {
+  const conds =
+    condition && groupOperator(condition) === 'all' ? (groupChildren(condition) ?? []) : [];
+  const start = condition ? leadingWhereCount(facet, condition) : 0;
+  for (const selector of facet.selectors ?? []) {
+    const clause = conds.find(
+      (_c, i) => i >= start && selectorClauseAt(facet, conds, i) === selector.field,
+    ) as { operator?: string; value?: unknown } | undefined;
+    if (clause?.operator !== 'equals' || clause.value == null) continue;
+    const leaf = resolvePath(tv.targetAt, selector.field);
+    const entry = leaf?.kind === 'leaf' ? visitOf(leaf.owner)?.fields[leaf.field] : undefined;
+    const axis = entry?.groupBy?.indexOf(tv.keyBy) ?? -1;
+    if (axis < 0 || !entry) continue;
+    const siblings = conds.filter((c) => c !== clause);
+    const option = pinEntryOptions(entry, selector.field, siblings).find(
+      (o) => String(o.value) === String(clause.value),
+    );
+    const key = option?.groups?.[axis];
+    const mapped = key !== undefined && Object.hasOwn(tv.types, key) ? tv.types[key] : undefined;
+    if (mapped) return mapped;
+  }
+  return tv.elementLeaf;
+};
+
+/** The active element value field a collection facet compares under `condition`
+ *  (the node's own block): the typed value field chosen through
+ *  {@link Facet.typedValue} from the picked selector option, else the facet
+ *  path's own value field. `undefined` when `typedValue` is unset or does not
+ *  apply. */
+export const typedValueFieldFor = (
+  scope: ViewAt,
+  facet: Facet,
+  condition: Condition | undefined,
+): string | undefined => {
+  const tv = resolveTypedValue(scope, facet);
+  return tv ? activeTypedValueField(tv, facet, condition) : undefined;
+};
+
+/** `condition` with every user row on another value field of the facet's
+ *  `typedValue` family replaced by a fresh rule on the active value field.
+ *  Leading identity clauses (`where` and hoisted selector clauses) and rows on
+ *  unrelated fields pass through untouched. */
+export const retargetTypedValueRows = (
+  scope: ViewAt,
+  facet: Facet,
+  condition: Condition,
+  fields: BuilderField[],
+): Condition => {
+  const tv = resolveTypedValue(scope, facet);
+  if (!tv) return condition;
+  const targetName = activeTypedValueField(tv, facet, condition);
+  const target = targetName ? fields.find((f) => f.name === targetName) : undefined;
+  if (!target) return condition;
+  const family = new Set(
+    tv.elementLeaf ? [tv.elementLeaf, ...Object.values(tv.types)] : Object.values(tv.types),
+  );
+  const walk = (cond: Condition): Condition => {
+    const kids = groupChildren(cond);
+    const key = groupOperator(cond);
+    if (kids && key)
+      return { ...(cond as Record<string, unknown>), [key]: kids.map(walk) } as Condition;
+    const rec = cond as Record<string, unknown>;
+    if ('if' in rec && 'then' in rec) {
+      return {
+        ...rec,
+        if: walk(rec.if as Condition),
+        then: walk(rec.then as Condition),
+        ...(rec.else !== undefined ? { else: walk(rec.else as Condition) } : {}),
+      } as Condition;
+    }
+    if (typeof rec.field !== 'string') return cond;
+    if (matchesValueField(rec.field, target.name)) return cond;
+    const inFamily = [...family].some((name) => matchesValueField(rec.field as string, name));
+    if (!inFamily) return cond;
+    return ruleForField(target, typeof rec.__id === 'string' ? rec.__id : undefined);
+  };
+  // Preserve leading identity clauses (`where` + hoisted selectors) untouched.
+  const lead = leadingIdentityCount(scope, facet, condition);
+  if (lead > 0 && groupOperator(condition) === 'all') {
+    const kids = groupChildren(condition) ?? [];
+    return {
+      ...(condition as Record<string, unknown>),
+      all: [...kids.slice(0, lead), ...kids.slice(lead).map(walk)],
+    } as Condition;
+  }
+  return walk(condition);
+};
+
 /** {@link leadingWhereCount} generalized to the full identity block: the fixed
  *  `where` prefix plus — immediately after it — the first clause per declared
  *  selector field. A selector clause is identity the `where` machinery can't see
@@ -1004,9 +1181,17 @@ export const matchFacet = (
       //    facet never marks the node.
       // A whole-collection facet (no leaf, no selectors) has nothing to require.
       const leafName = resolved.elementLeaf?.split('.').pop();
+      const valueNames =
+        facet.typedValue && facet.selectors?.length
+          ? [leafName, ...Object.values(facet.typedValue.types)].filter((n): n is string => !!n)
+          : leafName
+            ? [leafName]
+            : [];
       const conds = rec.condition ? (groupChildren(rec.condition) ?? []) : [];
-      const isLeafOn = (c: Condition) =>
-        !!c && typeof c === 'object' && (c as { field?: string }).field === leafName;
+      const isLeafOn = (c: Condition) => {
+        const field = c && typeof c === 'object' ? (c as { field?: unknown }).field : undefined;
+        return typeof field === 'string' && valueNames.some((n) => matchesValueField(field, n));
+      };
       const tail = conds[conds.length - 1];
       const tailRows = tail && typeof tail === 'object' ? (groupChildren(tail) ?? []) : [];
       const applies =
@@ -1422,6 +1607,10 @@ const validateFacetList = (scope: ViewAt, list: Facet[], prefix: string): string
         violations.push(
           `preset '${name}' cannot carry 'selectors' — its editable slots are variables`,
         );
+      if (facet.typedValue)
+        violations.push(
+          `preset '${name}' cannot carry 'typedValue' — 'typedValue' applies only to single-hop collection facets`,
+        );
       if (!admittedAt(scope, presetSeed(facet)))
         violations.push(`preset '${name}' is not a valid rule against the lens`);
       const template = templateOf(facet);
@@ -1467,6 +1656,27 @@ const validateFacetList = (scope: ViewAt, list: Facet[], prefix: string): string
       violations.push(
         `leaf facet '${facet.path}' cannot carry 'where'/'defaultWhere' — those are collection concepts`,
       );
+    if (facet.typedValue) {
+      if (
+        resolved.kind !== 'collection' ||
+        !collectionSingleHop(resolved) ||
+        resolved.elementLeaf?.includes('.')
+      ) {
+        violations.push(
+          `facet '${facet.path}' 'typedValue' applies only to single-hop collection facets with a direct element value field`,
+        );
+      } else {
+        if (!facet.selectors?.length)
+          violations.push(`facet '${facet.path}' 'typedValue' requires at least one selector`);
+        for (const [typeKey, fieldName] of Object.entries(facet.typedValue.types)) {
+          const hop = hopAt(resolved.targetAt, fieldName);
+          if (!hop || hop.target)
+            violations.push(
+              `facet '${facet.path}' 'typedValue' maps '${typeKey}' to '${fieldName}', which is not a value field of its elements`,
+            );
+        }
+      }
+    }
     if (facet.defaultWhere) {
       const need = arrayTraversalCount(scope, facet.path);
       if (facet.defaultWhere.length !== need)

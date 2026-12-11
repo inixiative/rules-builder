@@ -450,6 +450,20 @@ the sources is a separate problem) are in [docs/OPEN_QUESTIONS.md](./docs/OPEN_Q
   `setSelectorClause(field, value | null)`, which writes the clause after the fixed
   `where`. A grouped sourced field (`groupBy` axes) pins its options to the partition
   that conjoined sibling clauses on its axes select.
+- **`typedValue`** on a single-hop collection facet (`FacetTypedValue`: `{ keyBy, types }`):
+  maps a picked selector option's value-type key on `keyBy` (one of the selector field's
+  `groupBy` axes) to the element value field holding values of that type. No pick, a
+  multi-pick, or an unlisted key keeps the facet path's own value field. For an EAV row
+  with one column per type (`value`, `valueNumber`, `valueDate`, `valueJson`),
+  `{ keyBy: 'valueType', types: { number: 'valueNumber', date: 'valueDate', json: 'valueJson' } }`
+  makes picking a number option write `valueNumber`. Changing the pick through
+  `setSelectorClause` or a hoisted `selectorClauses` node moves user rows on other value
+  fields in the family (including dotted Json sub-paths) onto the active value field as
+  fresh rules while keeping identity clauses and unrelated fields intact, new rows seed on
+  the active value field, and whereless facet rehydration recognizes any value field in the
+  family. `validateDecoration` rejects `'typedValue'` on non-collection, multi-hop,
+  dotted-leaf, preset, or selector-less facets, and any mapped value field the elements
+  don't have.
 - **`facetMode`**: on a node a facet governs, `{ value: 'faceted' | 'raw', set }`. `raw`
   suspends recognition for the session: the hoist and lock drop and the identity rows
   render as plain editable children. It is backed by `__facetId` meta, which is stripped

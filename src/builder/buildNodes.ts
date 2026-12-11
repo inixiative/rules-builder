@@ -38,6 +38,7 @@ import {
   describeFacets,
   type Facet,
   type FacetCondition,
+  type FacetSelector,
   facetBranchScope,
   facetElementLeaf,
   facetId,
@@ -47,8 +48,10 @@ import {
   matchFacet,
   modelDecor,
   relabelRelations,
+  retargetTypedValueRows,
   scopedDecoration,
   selectorsApply,
+  typedValueFieldFor,
   type Variable,
   variableSlots,
   writeSelectorClause,
@@ -222,7 +225,7 @@ export type GroupNode = {
   facetMode?: FacetModeControl;
   /** The matched branch facet's declared inner selector rows (mirrors
    *  {@link ArrayNode.selectors}). */
-  selectors?: { field: string; label?: string; anyLabel?: string }[];
+  selectors?: FacetSelector[];
   /** The canonical selector clauses hoisted out of the rows surface (mirrors
    *  {@link ArrayNode.selectorClauses}); absent when the group isn't canonical. */
   selectorClauses?: BuilderNode[];
@@ -333,7 +336,7 @@ export type ArrayNode = {
   /** The matched facet's declared inner selector rows (e.g. the field picker
    *  inside a source container) — a renderer draws these generically instead of
    *  hardcoding field paths. */
-  selectors?: { field: string; label?: string; anyLabel?: string }[];
+  selectors?: FacetSelector[];
   /** The canonical selector clauses (at most one per declared selector field),
    *  hoisted OUT of `condition` so the rows toggle can never absorb them. A
    *  renderer's selector dropdowns read and edit through these nodes — usually a
@@ -1019,6 +1022,12 @@ const buildArray = (
   const overrideLeaf = matchedFacet
     ? facetElementLeaf(scope.at, matchedFacet, ctx.surfaceOpts)
     : undefined;
+  // For a facet with `typedValue`, the active value field leads the element
+  // fields so a row added to this node compares the value field matching the
+  // picked option (or the path's own value field when unpicked/unlisted).
+  const activeValueField = matchedFacet
+    ? typedValueFieldFor(scope.at, matchedFacet, rec.condition as Condition | undefined)
+    : undefined;
 
   // Elements belong to the related model → author condition/filter against the visit the
   // lens shows at the relation's path: its own columns, and only the relations turned on
@@ -1033,21 +1042,30 @@ const buildArray = (
             describeScopeFields(relAt, ctx.surfaceOpts),
             ctx.decoration,
           );
-          const fields = overrideLeaf
+          const retyped = overrideLeaf
             ? relFields.map((f) => (f.name === overrideLeaf.name ? { ...f, ...overrideLeaf } : f))
             : relFields;
           const relDecoration = scopedDecoration(ctx.decoration, rel.mapName, rel.modelName);
           const ancestors = [...scope.ancestors, scope];
-          if (!relDecoration) return { at: relAt, fields, ancestors, via: fieldName };
-          // The scope's own facets lead its picker, exactly like the anchor root.
+          const promoteActive = (list: BuilderField[]): BuilderField[] =>
+            activeValueField
+              ? [
+                  ...list.filter((f) => f.name === activeValueField),
+                  ...list.filter((f) => f.name !== activeValueField),
+                ]
+              : list;
+          if (!relDecoration)
+            return { at: relAt, fields: promoteActive(retyped), ancestors, via: fieldName };
+          // The scope's own facets lead its picker, except an active `typedValue`
+          // field still leads so new rows seed on the active value field.
           const hoisted = describeFacets(relAt, relDecoration, ctx.surfaceOpts);
           const consumed = consumedTopFields(relDecoration);
           return {
             at: relAt,
-            fields: [
+            fields: promoteActive([
               ...hoisted,
-              ...(consumed.size ? fields.filter((f) => !consumed.has(f.name)) : fields),
-            ],
+              ...(consumed.size ? retyped.filter((f) => !consumed.has(f.name)) : retyped),
+            ]),
             decoration: relDecoration,
             ancestors,
             via: fieldName,
@@ -1091,9 +1109,18 @@ const buildArray = (
         // land on the same shape (unwrap included).
         const whereLead = leadingWhereCount(matchedFacet, node);
         const clauseSlice = kids.slice(whereLead, lead);
+        const selectorCtx: Ctx = matchedFacet.typedValue
+          ? {
+              ...subCtx,
+              commit: (next) =>
+                subCtx.commit(
+                  retargetTypedValueRows(scope.at, matchedFacet, next, relScope.fields),
+                ),
+            }
+          : subCtx;
         selectorClauseNodes = clauseSlice.length
           ? clauseSlice.map((clause, i) => {
-              const built = buildNode(clause, [whereLead + i], depth + 1, subCtx, subScope);
+              const built = buildNode(clause, [whereLead + i], depth + 1, selectorCtx, subScope);
               // An OR-block clause carries its field on its (uniform) children.
               const clauseField =
                 (clause as { field?: string }).field ??
@@ -1102,7 +1129,9 @@ const buildArray = (
                 ? {
                     ...built,
                     remove: () =>
-                      subCtx.commit(writeSelectorClause(matchedFacet, subRoot, clauseField, null)),
+                      selectorCtx.commit(
+                        writeSelectorClause(matchedFacet, subRoot, clauseField, null),
+                      ),
                   }
                 : built;
             })
@@ -1291,12 +1320,17 @@ const buildArray = (
     setSelectorClause: selectorFacet
       ? (selectorField, value) => {
           if (!selectorFacet.selectors?.some((s) => s.field === selectorField)) return;
-          const next = writeSelectorClause(
+          if (value === null && rec.condition === undefined) return;
+          const written = writeSelectorClause(
             selectorFacet,
             rec.condition as Condition | undefined,
             selectorField,
             value,
           );
+          if (written === rec.condition) return;
+          const next = selectorFacet.typedValue
+            ? retargetTypedValueRows(scope.at, selectorFacet, written, relScope.fields)
+            : written;
           ctx.commit(setNode(ctx.root, path, { ...rec, condition: next } as Condition));
         }
       : undefined,
