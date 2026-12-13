@@ -112,7 +112,7 @@ export const buildDateWindowControl = (
   const write = (next: EditableWindow | null) => {
     if (next) set(valueOfWindow(next));
   };
-  const referenceOptions = labelledOptions(labels.dateReference);
+  const referenceOptions = labelledOptions(labels, 'dateReference');
   if (current == null)
     return {
       editable: true,
