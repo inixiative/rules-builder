@@ -33,14 +33,16 @@ operator catalog directly, so it can only offer what the engine can run.
   that permissions and transitions gate), `viewRoot` / `viewAt`, `describeScopeFields`
   (which returns `BuilderField[]`: each field's kind, operators intersected across `targets`,
   enum or sourced values, `groupBy` axes, relation target, and resolved decor), and
-  `describeFieldPath` (hop-by-hop path description over json-rules' `walkLensPath`).
+  `describeFieldPath` (hop-by-hop path description over json-rules' `walkLensPath` with
+  right-to-left leaf-first span compaction).
   `valueShapeForOperator` gives the value slot to render.
 - **`src/schema/decoration.ts`**: the presentational `Decoration`. Path and preset facets
   hoisted to the root selector, per-model facets (`models`), relabeling (`labels`), preset
   variables, and inner `selectors`. Also the pure functions behind them:
   `describeFacets`, `matchFacet` (rehydration), `presetSeed`, `variableSlots`,
   `consumedTopFields`, and `validateDecoration`, which keeps facets collision-free and
-  validates `labels.paths` against the lens.
+  validates `labels.paths` against the lens and `labels.models` field chains against its
+  maps.
 - **`src/schema/lensScopeSurface.ts`**: lens walk for consumers outside the rule tree.
   Splits one scope into flat `values` (through to-one relations) and to-many `loops`,
   reading labels from `DecorationLabels`.

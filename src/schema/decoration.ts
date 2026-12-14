@@ -1404,13 +1404,14 @@ export const writeSelectorClause = (
 };
 
 /**
- * Reject a decoration whose facets could collide on rehydration or whose `labels.paths`
- * name paths the lens doesn't show. Returns human-readable violations (empty = valid):
- * unresolvable or non-canonical paths, duplicate ids, a `defaultWhere` whose length isn't
- * the path's array-traversal count, and — the important one — two facets on the same target
- * whose fixed `where`s are not prefix-free (a rule authored under the specific one would
- * also match the general one). Facets resolve against the visits the lens shows, and presets
- * are gated in situ against the narrowed lens (`view.lens`).
+ * Reject a decoration whose facets could collide on rehydration, whose `labels.paths`
+ * name paths the lens doesn't show, or whose `labels.models` keys name unknown field
+ * chains (or attach `values` to a 0-hop model key). Returns human-readable violations
+ * (empty = valid): unresolvable or non-canonical paths, duplicate ids, a `defaultWhere`
+ * whose length isn't the path's array-traversal count, and — the important one — two facets
+ * on the same target whose fixed `where`s are not prefix-free (a rule authored under the
+ * specific one would also match the general one). Facets resolve against the visits the
+ * lens shows, and presets are gated in situ against the narrowed lens (`view.lens`).
  */
 export const validateDecoration = (view: LensView, decoration: Decoration): string[] => {
   const root = viewRoot(view);
