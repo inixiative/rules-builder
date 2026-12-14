@@ -11,7 +11,6 @@ import {
 import { useRuleBuilder } from '../src/builder/useRuleBuilder';
 import {
   type Decoration,
-  decorationSurfaceOptions,
   describeFacets,
   type Facet,
   type FacetCondition,
@@ -515,8 +514,8 @@ describe("variables — labels come from the slot's own scope", () => {
         fields: {
           'Reward.createdAt': { label: 'Redeemed on' },
           'Reward.amount': { label: 'Amount (cents)' },
+          'Reward.status': { values: { paid: { label: 'Paid out' } } },
         },
-        values: { 'Reward.status': { paid: { label: 'Paid out' } } },
       },
     };
     const root = buildRoot(
@@ -525,7 +524,7 @@ describe("variables — labels come from the slot's own scope", () => {
       fields,
       4,
       () => {},
-      { decoration, surfaceOpts: decorationSurfaceOptions(decoration) },
+      { decoration },
     ) as GroupNode;
     const [agg, status] = root.children as ArrayNode[];
     expect(agg.variables?.map((v) => v.label)).toEqual(['Amount (cents)', 'Redeemed on']);

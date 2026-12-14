@@ -20,8 +20,11 @@ import {
   type RulePath,
   setNode,
 } from '../core/tree';
+import type { Decor, DecorationLabels } from './decor';
 import {
+  anchorPathOf,
   type BuilderField,
+  describeFieldPath,
   describeScopeFields,
   type LensView,
   listRelationScopeAt,
@@ -33,8 +36,6 @@ import {
   viewRoot,
   visitOf,
 } from './surface';
-
-export type Decor = { label?: string; icon?: string };
 
 /** A selector row of a path facet: a dropdown on `field` instead of a hardcoded path. */
 export type FacetSelector = {
@@ -136,7 +137,7 @@ export type FacetCondition = Templated<Condition>;
 /**
  * A value slot in a preset template — the value domain only. Everything else
  * lives where it already does: the control's label is the leaf's field decor,
- * option prose is `labels.values`, the value shape comes from the operator, the
+ * option prose is the field's `values`, the value shape comes from the operator, the
  * allowed set from the lens.
  */
 export type Variable = {
@@ -245,23 +246,11 @@ export type Decoration = {
    *  paths relative to the model, so every facet is single-hop at its level.
    *  Never at the anchor root, in `filter` subtrees, or aggregate windows. */
   models?: Record<string, Facet[]>;
-  labels?: {
-    /** map decor — `"salesforce"`. (Reserved.) */
-    maps?: Record<string, Decor>;
-    /** model decor, keyed `map:Model` or `Model` — retags the **root/anchor**
-     *  (`GroupNode.label`) and any relation field by its target model. */
-    models?: Record<string, Decor>;
-    /** field decor, keyed by full path from the anchor, or structurally
-     *  (`map:Model.field` / `Model.field`). Path key wins over structural, except
-     *  at the anchor: there a bare name is the catch-all, read after `Model.field`. */
-    fields?: Record<string, Decor>;
-    /** enum/sourced value decor, keyed like `fields` → (value → decor). */
-    values?: Record<string, Record<string, Decor>>;
-  };
+  labels?: DecorationLabels;
 };
 
 type Model = { mapName: string; modelName: string };
-type LeafResolved = Model & { kind: 'leaf'; field: string; owner: ViewAt };
+type LeafResolved = { kind: 'leaf'; field: string; owner: ViewAt };
 type CollectionResolved = {
   kind: 'collection';
   /** The visit the list relation sits on. */
@@ -273,20 +262,18 @@ type CollectionResolved = {
   targetAt: ViewAt;
   elementLeaf?: string;
 };
-type BranchResolved = { kind: 'branch'; prefix: string; target: Model; targetAt: ViewAt };
+type BranchResolved = { kind: 'branch'; prefix: string; targetAt: ViewAt };
 type Resolved = LeafResolved | CollectionResolved | BranchResolved;
 
 /** One field of a scope's visit, and — for a relation the lens shows there — the visit it
  *  leads to. `undefined` for a field the lens doesn't show on this path. */
-type Hop = Model & { entry: FieldMapEntry; target?: Model; next?: ViewAt };
+type Hop = { entry: FieldMapEntry; target?: Model; next?: ViewAt };
 const hopAt = (scope: ViewAt, name: string): Hop | undefined => {
   const visit = visitOf(scope);
   if (!visit || !Object.hasOwn(visit.fields, name)) return undefined;
   const entry = visit.fields[name];
   const target = relationTargetOf(entry, visit.mapName) ?? undefined;
   return {
-    mapName: visit.mapName,
-    modelName: visit.model,
     entry,
     target,
     next: target ? viewAt(scope, name) : undefined,
@@ -322,13 +309,9 @@ const resolvePath = (scope: ViewAt, path: string | undefined): Resolved | undefi
     if (i === segments.length - 1) {
       // a bare to-one relation → a branch (a scoped group of its `prefix.field` conditions).
       if (hop.target)
-        return hop.next
-          ? { kind: 'branch', prefix: path, target: hop.target, targetAt: hop.next }
-          : undefined;
+        return hop.next ? { kind: 'branch', prefix: path, targetAt: hop.next } : undefined;
       return {
         kind: 'leaf',
-        mapName: hop.mapName,
-        modelName: hop.modelName,
         field: segments[i],
         owner: at,
       };
@@ -345,34 +328,6 @@ export const whereConditions = (where: Condition | undefined): Condition[] => {
   if (!where) return [];
   const all = (where as { all?: Condition[] }).all;
   return Array.isArray(all) ? all : [where];
-};
-
-const pickDecor = (dict: Record<string, Decor> | undefined, ...keys: string[]): Decor => {
-  if (dict) for (const key of keys) if (dict[key]) return dict[key];
-  return {};
-};
-
-/** The label/icon for a model (or bridge target), keyed `map:Model` or `Model`.
- *  This is how the **root/anchor** and any relation get retagged — a to-one or
- *  list field reads as its target's friendly name. */
-export const modelDecor = (
-  decoration: Decoration | undefined,
-  mapName: string,
-  modelName: string,
-): Decor => pickDecor(decoration?.labels?.models, `${mapName}:${modelName}`, modelName);
-
-/** Retag relation fields (to-one and list) by their target model's `labels.models`
- *  entry, so a field surface reads in customer terms wherever it's shown. */
-export const relabelRelations = (
-  fields: BuilderField[],
-  decoration: Decoration | undefined,
-): BuilderField[] => {
-  if (!decoration?.labels?.models) return fields;
-  return fields.map((f) => {
-    if (!f.relation) return f;
-    const decor = modelDecor(decoration, f.relation.mapName, f.relation.modelName);
-    return decor.label ? { ...f, label: decor.label, icon: f.icon ?? decor.icon } : f;
-  });
 };
 
 /** The facets for a `mapName:modelName` scope — `map:Model` beats bare `Model`. */
@@ -470,23 +425,16 @@ const isSubset = (lead: Condition[], conds: Condition[]): boolean => {
 const buildLeafField = (
   facet: Facet,
   resolved: LeafResolved,
-  fieldDecor: Record<string, Decor> | undefined,
   opts: SurfaceOptions,
 ): BuilderField | undefined => {
   if (facet.path === undefined) return undefined;
   const base = describeScopeFields(resolved.owner, opts).find((f) => f.name === resolved.field);
   if (!base) return undefined;
-  const decor = pickDecor(
-    fieldDecor,
-    facet.path,
-    `${resolved.mapName}:${resolved.modelName}.${resolved.field}`,
-    `${resolved.modelName}.${resolved.field}`,
-  );
   return {
     ...base,
     name: facet.path,
-    label: facet.label ?? decor.label ?? base.label,
-    icon: facet.icon ?? decor.icon,
+    label: facet.label ?? base.label,
+    icon: facet.icon ?? base.icon,
   };
 };
 
@@ -970,6 +918,13 @@ const collectionSeed = (scope: ViewAt, facet: Facet, opts: SurfaceOptions): Cond
     condition: { all: [] },
   } as Condition);
 
+/** Attach `decoration.labels` onto `opts` when `opts.labels` is unset. */
+export const surfaceOptionsWithDecoration = (
+  decoration: Decoration | undefined,
+  opts: SurfaceOptions = {},
+): SurfaceOptions =>
+  opts.labels || !decoration?.labels ? opts : { ...opts, labels: decoration.labels };
+
 /**
  * Resolve a decoration's `facets` into `BuilderField`s to concat onto the anchor
  * surface. A leaf facet emits its real path as the rule `field`. A collection
@@ -983,7 +938,7 @@ export const describeFacets = (
   opts: SurfaceOptions = {},
 ): BuilderField[] => {
   const out: BuilderField[] = [];
-  const fieldDecor = decoration.labels?.fields;
+  const surfaceOpts = surfaceOptionsWithDecoration(decoration, opts);
   const resolverFor = new Set<string>();
   for (const facet of decoration.facets) {
     if (facet.condition !== undefined) {
@@ -1003,39 +958,43 @@ export const describeFacets = (
     const resolved = resolvePath(scope, facet.path);
     if (!resolved) continue;
     if (resolved.kind === 'leaf') {
-      const field = buildLeafField(facet, resolved, fieldDecor, opts);
+      const field = buildLeafField(facet, resolved, surfaceOpts);
       if (field) out.push(field);
       continue;
     }
     if (resolved.kind === 'branch') {
+      const branchHop = describeFieldPath(scope, resolved.prefix, surfaceOpts.labels)?.hops.at(-1);
       out.push({
         name: facetId(facet),
-        label: facet.label ?? resolved.prefix,
-        icon: facet.icon,
+        label: facet.label ?? branchHop?.label ?? resolved.prefix,
+        icon: facet.icon ?? branchHop?.icon,
         kind: 'String',
         isList: false,
         isBridge: false,
         operators: { field: [], date: [], array: [] },
-        seed: branchSeed(facet, resolved, opts),
+        seed: branchSeed(facet, resolved, surfaceOpts),
       });
       continue;
     }
     const id = facetId(facet);
     const isWhole = id === resolved.listPath;
+    const wholeHop = isWhole
+      ? describeFieldPath(scope, resolved.listPath, surfaceOpts.labels)?.hops.at(-1)
+      : undefined;
     out.push({
       name: id,
-      label: facet.label ?? resolved.elementLeaf ?? resolved.listField,
-      icon: facet.icon,
+      label: facet.label ?? wholeHop?.label ?? resolved.elementLeaf ?? resolved.listField,
+      icon: facet.icon ?? wholeHop?.icon,
       kind: facet.kind ?? 'String',
       isList: true,
       isBridge: false,
       relation: isWhole ? resolved.target : undefined,
       operators: { field: [], date: [], array: [] },
-      seed: collectionSeed(scope, facet, opts),
+      seed: collectionSeed(scope, facet, surfaceOpts),
     });
     if (!isWhole && !resolverFor.has(resolved.listPath)) {
       resolverFor.add(resolved.listPath);
-      const list = describeScopeFields(resolved.listOwner, opts).find(
+      const list = describeScopeFields(resolved.listOwner, surfaceOpts).find(
         (f) => f.name === resolved.listField,
       );
       if (list) out.push({ ...list, name: resolved.listPath, selectable: false, seed: undefined });
@@ -1433,17 +1392,31 @@ export const writeSelectorClause = (
 };
 
 /**
- * Reject a decoration whose facets could collide on rehydration — the guarantee
- * that reverse-matching is deterministic. Returns human-readable violations
- * (empty = valid): unresolvable paths, duplicate ids, a `defaultWhere` whose
- * length isn't the path's array-traversal count, and — the important one — two
- * facets on the same target whose fixed `where`s are not prefix-free (a rule
- * authored under the specific one would also match the general one). Facets
- * resolve against the visits the lens shows, and presets are gated in situ
- * against the narrowed lens (`view.lens`).
+ * Reject a decoration whose facets could collide on rehydration or whose `labels.paths`
+ * name paths the lens doesn't show. Returns human-readable violations (empty = valid):
+ * unresolvable or non-canonical paths, duplicate ids, a `defaultWhere` whose length isn't
+ * the path's array-traversal count, and — the important one — two facets on the same target
+ * whose fixed `where`s are not prefix-free (a rule authored under the specific one would
+ * also match the general one). Facets resolve against the visits the lens shows, and presets
+ * are gated in situ against the narrowed lens (`view.lens`).
  */
 export const validateDecoration = (view: LensView, decoration: Decoration): string[] => {
-  const violations = validateFacetList(viewRoot(view), decoration.facets, '');
+  const root = viewRoot(view);
+  const violations = validateFacetList(root, decoration.facets, '');
+  for (const pathKey of Object.keys(decoration.labels?.paths ?? {})) {
+    const described = describeFieldPath(root, pathKey);
+    if (!described) {
+      violations.push(`labels.paths['${pathKey}'] does not resolve against the lens`);
+    } else if (described.jsonSubPath.length > 0) {
+      violations.push(
+        `labels.paths['${pathKey}'] points below a Json column ('${described.hops.at(-1)?.field}') — decorate the column instead`,
+      );
+    } else if (described.hops.at(-1)?.anchorPath !== pathKey) {
+      violations.push(
+        `labels.paths['${pathKey}'] is not in canonical dotted form ('${described.hops.at(-1)?.anchorPath}')`,
+      );
+    }
+  }
   // models[...] lists validate at every element scope the runtime builds them in: each
   // visit of the model the lens reaches through a list relation.
   const models = Object.keys(decoration.models ?? {});
@@ -1530,7 +1503,8 @@ const shownVisits = (
  *  scope's visit from the anchor (to-one hops fold into the array rule's dotted field).
  *  `undefined` for a scope not reached through a list (no array rule opens it). */
 const encloseAt = (scope: ViewAt, node: Condition): Condition | undefined => {
-  const hops = scope.at.split('.').slice(1);
+  const scopeAnchorPath = anchorPathOf(scope);
+  const hops = scopeAnchorPath ? scopeAnchorPath.split('.') : [];
   let at = viewRoot(scope.view);
   let pending: string[] = [];
   const arrays: string[] = [];
@@ -1714,27 +1688,6 @@ const validateFacetList = (scope: ViewAt, list: Facet[], prefix: string): string
   return violations.map((v) => `${prefix}${v}`);
 };
 
-/** Flatten a decoration's field/value decor into `SurfaceOptions` label and icon maps so
- *  `describeModelFields` applies the same relabeling to the anchor surface. */
-export const decorationSurfaceOptions = (decoration: Decoration | undefined): SurfaceOptions => {
-  const labels: Record<string, string> = {};
-  const icons: Record<string, string> = {};
-  for (const [key, decor] of Object.entries(decoration?.labels?.fields ?? {})) {
-    if (decor.label !== undefined) labels[key] = decor.label;
-    if (decor.icon !== undefined) icons[key] = decor.icon;
-  }
-
-  const valueLabels: Record<string, Record<string, string>> = {};
-  for (const [field, values] of Object.entries(decoration?.labels?.values ?? {})) {
-    const perValue: Record<string, string> = {};
-    for (const [value, decor] of Object.entries(values))
-      if (decor.label !== undefined) perValue[value] = decor.label;
-    if (Object.keys(perValue).length) valueLabels[field] = perValue;
-  }
-
-  return { labels, valueLabels, icons };
-};
-
 /** Memoized hook form of {@link describeFacets} at the view's anchor. In dev, surfaces
  *  {@link validateDecoration} violations as a `console.warn` so the collision-free
  *  invariant is enforced by the API, not just the docs. */
@@ -1746,7 +1699,7 @@ export const useFacetFields = (
   // biome-ignore lint/correctness/useExhaustiveDependencies: depend on option fields, not opts identity, so inline literals don't re-run the walk
   const fields = useMemo(
     () => (decoration ? describeFacets(viewRoot(view), decoration, opts) : []),
-    [view, decoration, opts.targets, opts.labels, opts.valueLabels],
+    [view, decoration, opts.targets, opts.positive, opts.labels],
   );
   useEffect(() => {
     if (!decoration || process.env.NODE_ENV === 'production') return;

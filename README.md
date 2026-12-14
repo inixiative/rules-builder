@@ -236,11 +236,17 @@ const decoration: Decoration = {
     { path: 'salesforce:Contact.arr', label: 'Annual Revenue', icon: '💰' },
     { path: 'account.industry', label: 'Industry' },
   ],
-  // relabel keyed structurally (`Model.field`) or by path — path wins on conflict
-  // (an anchor field's bare name is the catch-all, read after `Model.field`).
+  // relabel structurally (`fields`, keyed `map:Model.field` / `Model.field`),
+  // by anchor-relative position (`paths`, wins over `fields`), or by model (`models`).
+  // Value labels live on the field entry (`values`).
   labels: {
-    fields: { 'account.industry': { label: 'Industry' } },
-    values: { tier: { gold: { label: 'Gold tier' } } },
+    models: { Account: { label: 'Company' } },
+    fields: {
+      'User.tier': { values: { gold: { label: 'Gold tier' } } },
+    },
+    paths: {
+      'account.industry': { label: 'Industry' },
+    },
   },
 };
 
@@ -293,7 +299,7 @@ value can be any JSON, so a marker inside it is indistinguishable from data):
 ```
 
 `Variable` is the **value domain only**: `{ default?, options?, range? }`. The
-control's label is the slot's field decor, option prose is `labels.values`, the value
+control's label is the slot's field decor, option prose is the field's `values`, the value
 shape comes from the operator, the allowed set from the lens. A default is a literal
 `RuleValue` / `DateExpr`, never a `bind` or `path`. `{ bind }` in a template is *not*
 a slot: the server fills it, the user never sees it.
@@ -383,8 +389,9 @@ must be collision-free. `validateDecoration(view, decoration)` returns violation
 facets on the same target whose fixed `where`s aren't prefix-free (a rule under the
 specific one would also match the general one). Validate at construction.
 
-`describeFacets` is the pure function behind hoisting; `decorationSurfaceOptions`
-folds labels into the plain surface; `consumedTopFields` is the move-not-copy set;
+`describeFacets` is the pure function behind hoisting; `Decoration.labels` feeds
+`describeScopeFields`, `describeFieldPath`, and `lensScopeSurface` directly without
+flattening; `consumedTopFields` is the move-not-copy set;
 `matchFacet` / `facetElementLeaf` drive rehydration. Absent
 `decoration`, behavior is unchanged.
 
@@ -470,35 +477,46 @@ the sources is a separate problem) are in [docs/OPEN_QUESTIONS.md](./docs/OPEN_Q
   render as plain editable children. It is backed by `__facetId` meta, which is stripped
   before `value` emits, so a saved rule always reloads faceted.
 
-### A field path's label
+### Describing a field path
 
-`fieldLabelAt(scope, path, opts?)` is the label a decoration gives the field at a dotted
-path, for showing a saved rule's fields outside the builder (a sentence, an email preview,
-a column header). The path may cross any relation the lens turns on and may end at one.
-It is `undefined` where the lens doesn't show the path: an unknown field, a relation the
-lens leaves off, a sub-path into a `Json` column.
+`describeFieldPath(scope, path, labels?)` walks a dotted path from `scope` through
+json-rules' `walkLensPath` and resolves every hop's decor from `DecorationLabels`, for
+showing a saved rule's or template's fields outside the builder (a segment sentence, an
+email preview, a column header, a breadcrumb). The path may cross any relation the lens
+turns on (to-one, list, or bridge) and may end at a relation or continue below a `Json`
+column (keeping the tail in `jsonSubPath`). It returns `undefined` where the path is
+malformed or the lens doesn't show it.
 
 ```ts
-import { createView, decorationSurfaceOptions, fieldLabelAt, viewRoot } from '@inixiative/rules-builder';
+import { createView, describeFieldPath, viewAt, viewRoot } from '@inixiative/rules-builder';
 
 const root = viewRoot(createView(lens));
-const opts = decorationSurfaceOptions(decoration);
-fieldLabelAt(root, 'account.industry', opts); // 'Industry'
-fieldLabelAt(root, 'account', opts);          // the relation field's own decor, else 'account'
-fieldLabelAt(root, 'account.nope', opts);     // undefined
-fieldLabelAt(root, 'tier', { ...opts, fallback: humanize }); // humanize('tier') when undecorated
+const description = describeFieldPath(root, 'orders.account.name', decoration.labels);
+// description.hops        → [orders, account, name] (each with scope, anchorPath, entry, relation?, label?, icon?)
+// description.labels      → ['Purchases', 'Company', 'Billed account']
+// description.jsonSubPath → []
+
+// From a nested scope, hops start at that scope while still matching anchor-rooted `paths`:
+describeFieldPath(viewAt(root, 'orders'), 'account.name', decoration.labels)?.labels;
+// ['Company', 'Billed account']
+
+// Json sub-paths stop at the column and carry the tail:
+describeFieldPath(root, 'meta.plan', decoration.labels);
+// { hops: [meta], jsonSubPath: ['plan'], labels: ['Metadata', 'plan'] }
 ```
 
-Decor is read in the order `labels.fields` documents: the full path from the anchor (also
-from a scope below it, `viewAt(root, 'orders')`), then `map:Model.field`, then
-`Model.field`, then the bare name. An undecorated field is its name, or `fallback(name)`.
-On the anchor the path is the bare name, read last, so `User.name` beats a catch-all
-`name`. `useRuleBuilder` merges its `labels` / `valueLabels` over the decoration's into one
-dictionary, so to override a decoration path key a caller passes the same path key.
-`describeScopeFields` reads labels, icons and value labels by the same keys, so the
-picker and `fieldLabelAt` always agree. It reads field decor only: a relation's
-target-model label (`labels.models`, which `relabelRelations` applies) and a facet's own
-`label` are the caller's to prefer.
+Field decor (`label`, `icon`, and per-value `values`) resolves independently through one
+precedence order everywhere (`describeScopeFields`, `describeFacets`, `lensScopeSurface`,
+and `describeFieldPath`, where each `FieldPathHop` carries `label` and `icon`):
+1. `labels.paths[anchorPath]` (exact position from the lens anchor, e.g. `'name'`, `'orders.account.name'`)
+2. `labels.fields['map:Model.field']`
+3. `labels.fields['Model.field']`
+4. `labels.models` for the target model (`'map:Model'`, then `'Model'`, relation hops only)
+
+On each `FieldPathHop`, `label` is `undefined` when undecorated (so a caller can humanize
+only undecorated hops), while `labels` gives the full breadcrumb chain (`hop.label ?? hop.field`,
+followed by `jsonSubPath`). `validateDecoration` checks every key in `labels.paths`
+against the lens. Facet inline `label`s stay local to the facet (`matchFacet`).
 
 ## Computation and evaluation
 
@@ -601,8 +619,8 @@ with a registry stores its own by-name reference.
 - `createView(lensOrNarrowing, { sourceValues })`: the same over a lens in hand. `rawView(source)`: a raw record, every relation on (a transition predicate with no lens)
 - `composeNarrowed(source)`: the source's narrowed lens. `withAllRelations(source)`: every relation turned on in its first layer
 - `builderSource(lens, { sourceValues })`: a lens in hand as a serializable source (its model-keyed surface plus one layer spelling, path by path, exactly what the lens shows; no clamp, no bridge). This is what a server ships a builder
-- `describeScopeFields(viewAt(viewRoot(view), path), { labels, valueLabels, icons, operatorLabels, controlLabels, targets })`: the selectable fields + operator sets at one scope, decor keyed by path from the anchor, `map:Model.field`, `Model.field` or name; `describeModelFields(lens, map, model, …)` reads a model-keyed Lens
-- `fieldLabelAt(scope, path, { labels, fallback })`: the label of the field at a dotted path from a scope, `undefined` where the lens doesn't show it (see [A field path's label](#a-field-paths-label))
+- `describeScopeFields(viewAt(viewRoot(view), path), { labels, operatorLabels, controlLabels, targets })`: the selectable fields + operator sets at one scope, with `DecorationLabels` (`paths` → `fields` → `models` for relations) applied directly
+- `describeFieldPath(scope, path, labels?)`: resolves a dotted path from `scope` via `walkLensPath` into `{ hops, jsonSubPath, labels }`, `undefined` where the lens doesn't show it (see [Describing a field path](#describing-a-field-path))
 - `lensScopeSurface` / `useLensScopeSurface`: one scope's `{ values, loops }` (each value a `LensValueOption`, the field/path picker atom): leaves flattened through the to-one relations the lens turns on (the lens decides how deep), to-many relations emitted as loop portals instead of being walked; a loop's own scope is `{ at: loop.at }`
 - `parseSavedRule` / `stringifySavedRule`: validated rule serialization
 - Tree edits, pure and path-addressed (`RulePath` segments: child index, `if` / `then` / `else`, `condition`, `filter`): `getNode`, `setNode`, `addRule`, `removeNode`, `wrapInCompound`, `groupSiblings`, `unwrapCompound`, `normalizeGroups`, `asGroupRoot`; editor metadata: `withIds`, `stripMeta`, `trimEmptyGroups`, `switchGroupOperator`

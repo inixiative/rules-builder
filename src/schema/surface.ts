@@ -4,7 +4,6 @@ import {
   type Bridge,
   createLens,
   type DateOperator,
-  declaredEnumValues,
   type FieldKind,
   type FieldMapEntry,
   getArrayOperators,
@@ -21,14 +20,17 @@ import {
   type OperatorFamily,
   type PathProjection,
   type ProjectLensOptions,
+  pathSegments,
   projectLens,
   type RuleTarget,
   relationTargetOf,
   type SourceOption,
   type SourceValues,
   type ValueShape,
+  walkLensPath,
 } from '@inixiative/json-rules';
 import type { ControlLabels } from './controlLabels';
+import { type DecorationLabels, decorOfField } from './decor';
 import type { OPERATOR_LABELS } from './operatorLabels';
 
 export type RuleBuilderSource = {
@@ -312,12 +314,8 @@ export type SurfaceOptions = {
   /** With `positive`: the key column of a row (json-rules `validateRule({ rowKey })`), beside
    *  whose `exists` a null check on that row is positive (`id`, `org.id` for `org.deletedAt`). */
   rowKey?: string;
-  /** Field labels, keyed by `name` or `Model.name`. */
-  labels?: Record<string, string>;
-  /** Enum/sourced value labels, keyed by `name` or `Model.name` → (value → label). */
-  valueLabels?: Record<string, Record<string, string>>;
-  /** Field icons, keyed by `name` or `Model.name`. */
-  icons?: Record<string, string>;
+  /** Structured field, path, model, and value decor ({@link DecorationLabels}). */
+  labels?: DecorationLabels;
   /** Operator labels by operator name, over {@link OPERATOR_LABELS}. */
   operatorLabels?: Partial<Record<keyof typeof OPERATOR_LABELS, string>>;
   /** Control choice labels by table, over {@link CONTROL_LABELS}. */
@@ -388,7 +386,7 @@ const arrayOperators = (targets: RuleTarget[] | undefined, positive = false): Ar
       );
 
 // Prefer labels from the surface's `options` (json-rules folds a sourced field's
-// value→label there); a caller-supplied `valueLabels` entry overrides (e.g. human
+// value→label there); explicit `FieldDecor.values` overrides win (e.g. human
 // labels for enum values, which json-rules surfaces as label === value).
 const mergeOptionLabels = (
   options: readonly { value: string; label?: string }[] | undefined,
@@ -433,59 +431,30 @@ export const genericOperators = (
   return { field: [...field], date: [...date], array: [] as ArrayOperator[] };
 };
 
-/** The scope's path below the anchor (`''` at the anchor): `User.orders` → `orders`. */
-const pathBelowAnchor = (scope: ViewAt): string =>
+/** The scope's dotted path below the lens anchor (`''` at the anchor): `User.orders` → `orders`. */
+export const anchorPathOf = (scope: ViewAt): string =>
   scope.at === scope.view.model ? '' : scope.at.slice(scope.view.model.length + 1);
 
-/**
- * The key a field's decor is read by in a label/icon/value-label dictionary, in the order a
- * {@link Decoration}'s `labels.fields` documents: the full path from the anchor, then
- * `map:Model.field`, then `Model.field`, then the bare name. `below` is the owning scope's
- * path below the anchor. At the anchor (`''`) the path is the bare name, read last; with no
- * anchor (`undefined`, a model-keyed Lens) there is no path key.
- * The one key resolution behind {@link describeScopeFields} and {@link fieldLabelAt}.
- */
-const decorKey = (
-  dict: Record<string, unknown> | undefined,
-  below: string | undefined,
-  mapName: string,
-  modelName: string,
-  field: string,
-): string | undefined => {
-  if (!dict) return undefined;
-  const keys = [`${mapName}:${modelName}.${field}`, `${modelName}.${field}`, field];
-  // At the anchor the path is the bare name: kept last, so a catch-all `name` never
-  // outranks the anchor's own `Model.name`.
-  if (below) keys.unshift(`${below}.${field}`);
-  return keys.find((key) => Object.hasOwn(dict, key) && dict[key] !== undefined);
-};
+// Rejects empty paths, leading/trailing dots, consecutive dots, unquoted brackets, and
+// newlines inside quotes while accepting dotted names, bridge segments, and Json bracket keys.
+const VALID_FIELD_PATH = /^[^.[\]]+(?:\.[^.[\]]+|\[(?:\d+|"[^"\r\n]*"|'[^'\r\n]*')\])*$/;
+const isValidFieldPath = (path: string): boolean =>
+  typeof path === 'string' && VALID_FIELD_PATH.test(path);
 
-const decorAt = <T>(
-  dict: Record<string, T> | undefined,
-  below: string | undefined,
-  mapName: string,
-  modelName: string,
-  field: string,
-): T | undefined => {
-  const key = decorKey(dict, below, mapName, modelName, field);
-  return key === undefined ? undefined : dict?.[key];
-};
-
-const describeFieldEntries = (
-  entries: Record<string, FieldMapEntry>,
-  mapName: string,
-  modelName: string,
-  opts: SurfaceOptions,
-  enums?: Record<string, readonly string[]>,
-  below?: string,
-): BuilderField[] => {
+/** The selectable fields at one scope of a view — exactly what the lens shows on that path.
+ *  Field, relation, icon, and value decor resolve through {@link DecorationLabels}:
+ *  `paths[anchorPath]` → `fields[map:Model.field]` → `fields[Model.field]` → `models[target]` (relations). */
+export const describeScopeFields = (scope: ViewAt, opts: SurfaceOptions = {}): BuilderField[] => {
+  const visit = visitOf(scope);
+  if (!visit) return [];
+  const scopeAnchorPath = anchorPathOf(scope);
   const out: BuilderField[] = [];
-  for (const [name, entry] of Object.entries(entries)) {
-    const decor = <T>(dict: Record<string, T> | undefined) =>
-      decorAt(dict, below, mapName, modelName, name);
-    const relation = relationTargetOf(entry, mapName) ?? undefined;
+  for (const [name, entry] of Object.entries(visit.fields)) {
+    const anchorPath = scopeAnchorPath ? `${scopeAnchorPath}.${name}` : name;
+    const relation = relationTargetOf(entry, visit.mapName) ?? undefined;
     const isList = entry.isList === true;
     const kind = fieldKindOf(entry);
+    const decor = decorOfField(opts.labels, anchorPath, visit.mapName, visit.model, name, relation);
 
     const operators = relation
       ? {
@@ -500,8 +469,8 @@ const describeFieldEntries = (
 
     out.push({
       name,
-      label: decor(opts.labels) ?? name,
-      icon: decor(opts.icons),
+      label: decor.label ?? name,
+      icon: decor.icon,
       kind,
       isList,
       isBridge: entry.kind === 'bridge',
@@ -509,83 +478,89 @@ const describeFieldEntries = (
       operators,
       options: entry.options,
       groupBy: entry.groupBy,
-      enumValues:
-        entry.options?.map((o) => o.value) ??
-        (entry.kind === 'enum' ? declaredEnumValues(entry, enums) : entry.values),
-      enumLabels: mergeOptionLabels(entry.options, decor(opts.valueLabels)),
+      enumValues: entry.options?.map((o) => o.value) ?? entry.values,
+      enumLabels: mergeOptionLabels(entry.options, decor.valueLabels),
       acceptsSubPath: kind === 'Json',
     });
   }
   return out;
 };
 
-/** The selectable fields of a model in a model-keyed Lens (a `projectLens(…, { by: 'model' })`
- *  surface, or raw maps): every field it carries, unioned over its visits. Prefer
- *  {@link describeScopeFields}, which reads one visit exactly. */
-export const describeModelFields = (
-  lens: Lens,
-  mapName: string,
-  modelName: string,
-  opts: SurfaceOptions = {},
-): BuilderField[] => {
-  const map = lens.maps[mapName];
-  const model = map?.models[modelName];
-  return model ? describeFieldEntries(model.fields, mapName, modelName, opts, map.enums) : [];
+export type FieldPathHop = {
+  /** The scope this hop reads from. */
+  scope: ViewAt;
+  mapName: string;
+  model: string;
+  field: string;
+  /** Canonical dotted path from the lens anchor (`'orders'`, `'orders.account'`, `'orders.account.name'`). */
+  anchorPath: string;
+  entry: FieldMapEntry;
+  /** Relation target for relation/bridge hops; absent for scalar/enum/Json columns. */
+  relation?: { mapName: string; modelName: string };
+  /** Display label from `DecorationLabels`, or `undefined` when undecorated. */
+  label?: string;
+  icon?: string;
 };
 
-/** The selectable fields at one scope of a view — exactly what the lens shows on that path.
- *  Labels, icons and value labels are read by {@link fieldLabelAt}'s key order. */
-export const describeScopeFields = (scope: ViewAt, opts: SurfaceOptions = {}): BuilderField[] => {
-  const visit = visitOf(scope);
-  return visit
-    ? describeFieldEntries(
-        visit.fields,
-        visit.mapName,
-        visit.model,
-        opts,
-        undefined,
-        pathBelowAnchor(scope),
-      )
-    : [];
-};
-
-export type FieldLabelOptions = Pick<SurfaceOptions, 'labels'> & {
-  /** The label of a field the lens shows but `labels` doesn't name. Default: the field's
-   *  own name, as {@link describeScopeFields} gives it. */
-  fallback?: (field: string) => string;
+export type FieldPathDescription = {
+  /** Resolved hops starting from `scope` along `path`. Each hop carries its canonical `anchorPath`. */
+  hops: readonly FieldPathHop[];
+  /** Tail segments below a `Json` column (`[]` for non-Json paths or a bare Json column). */
+  jsonSubPath: readonly string[];
+  /** Breadcrumb label chain: each hop's `label ?? field`, followed by `jsonSubPath`. */
+  labels: readonly string[];
 };
 
 /**
- * The label of the field at `path` (dotted, from `scope`), or `undefined` where the lens
- * doesn't show it there: an unknown field, a relation the lens doesn't turn on, or a
- * sub-path into a `Json` column. The path may cross any relation, list or to-one, and may
- * end at one. `labels` is read the way a {@link Decoration}'s field decor is keyed (pass
- * `decorationSurfaceOptions(decoration)`): the full path from the anchor first, then
- * `map:Model.field`, then `Model.field`, then the bare field name.
+ * Resolve `path` (dotted, from `scope`) through the lens via json-rules' `walkLensPath` and
+ * attach each hop's display decor from `labels` (`paths` → `fields` → `models` for relations).
+ *
+ * Returns `undefined` where the path is malformed or the lens doesn't show it (unknown field,
+ * relation left off, segment past a non-Json scalar). Paths below a `Json` column resolve at
+ * the column with the remaining keys in `jsonSubPath`. Hops start at `scope`, while each hop
+ * carries its canonical `anchorPath` from the lens anchor.
  */
-export const fieldLabelAt = (
+export const describeFieldPath = (
   scope: ViewAt,
   path: string,
-  opts: FieldLabelOptions = {},
-): string | undefined => {
-  if (!path) return undefined;
-  const segments = path.split('.');
-  const field = segments[segments.length - 1];
-  let owner = scope;
-  for (const segment of segments.slice(0, -1)) {
-    const visit = visitOf(owner);
-    if (!visit || !Object.hasOwn(visit.fields, segment)) return undefined;
-    if (!relationTargetOf(visit.fields[segment], visit.mapName)) return undefined;
-    owner = viewAt(owner, segment);
-  }
-  const visit = visitOf(owner);
-  if (!visit || !Object.hasOwn(visit.fields, field)) return undefined;
+  labels?: DecorationLabels,
+): FieldPathDescription | undefined => {
+  if (!isValidFieldPath(path)) return undefined;
+  if (!visitOf(scope)) return undefined;
+  const scopeAnchorPath = anchorPathOf(scope);
+  if (scopeAnchorPath && !isValidFieldPath(scopeAnchorPath)) return undefined;
+  const prefixHops = scopeAnchorPath ? pathSegments(scopeAnchorPath).length : 0;
+  const pathFromAnchor = scopeAnchorPath ? `${scopeAnchorPath}.${path}` : path;
+  const walked = walkLensPath(scope.view.lens, pathFromAnchor);
+  if (walked.outcome !== 'resolved') return undefined;
+  const scopedHops = walked.hops.slice(prefixHops);
+  if (scopedHops.length === 0) return undefined;
 
-  return (
-    decorAt(opts.labels, pathBelowAnchor(owner), visit.mapName, visit.model, field) ??
-    opts.fallback?.(field) ??
-    field
-  );
+  const root = viewRoot(scope.view);
+  const hops: FieldPathHop[] = scopedHops.map((hop) => {
+    const hopScopePath = hop.relPath.join('.');
+    const anchorPath = hopScopePath ? `${hopScopePath}.${hop.field}` : hop.field;
+    const hopScope = viewAt(root, hopScopePath);
+    const relation = relationTargetOf(hop.entry, hop.mapName) ?? undefined;
+    const decor = decorOfField(labels, anchorPath, hop.mapName, hop.model, hop.field, relation);
+    return {
+      scope: hopScope,
+      mapName: hop.mapName,
+      model: hop.model,
+      field: hop.field,
+      anchorPath,
+      entry: hop.entry,
+      ...(relation ? { relation } : {}),
+      ...(decor.label !== undefined ? { label: decor.label } : {}),
+      ...(decor.icon !== undefined ? { icon: decor.icon } : {}),
+    };
+  });
+
+  return {
+    hops,
+    jsonSubPath: walked.jsonSubPath,
+    labels: [...hops.map((h) => h.label ?? h.field), ...walked.jsonSubPath],
+  };
 };
 
 export const valueShapeForOperator = (

@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import type { Condition, FieldMap } from '@inixiative/json-rules';
 import { buildRoot, type LeafNode } from '../src/builder/buildNodes';
 import {
-  type describeModelFields,
+  type BuilderField,
   describeScopeFields,
   resolve,
   viewRoot,
@@ -25,13 +25,16 @@ const lens = resolve(withAllRelations({ maps: { app: map }, mapName: 'app', mode
 const build = (c: Condition, fields = describeScopeFields(viewRoot(lens))) =>
   buildRoot(c, lens, fields, 4, () => {});
 
-const leafOf = (c: Condition, fields?: ReturnType<typeof describeModelFields>) =>
-  build(c, fields).children[0] as LeafNode;
+const leafOf = (c: Condition, fields?: BuilderField[]) => build(c, fields).children[0] as LeafNode;
 
 describe('enum-option labels', () => {
-  test('describeModelFields carries value labels onto the field', () => {
+  test('describeScopeFields carries value labels onto the field', () => {
     const fields = describeScopeFields(viewRoot(lens), {
-      valueLabels: { role: { admin: 'Administrator', member: 'Member' } },
+      labels: {
+        paths: {
+          role: { values: { admin: { label: 'Administrator' }, member: { label: 'Member' } } },
+        },
+      },
     });
     expect(fields.find((f) => f.name === 'role')?.enumLabels).toEqual({
       admin: 'Administrator',
@@ -41,7 +44,7 @@ describe('enum-option labels', () => {
 
   test('the leaf value control renders labelled options (falling back to the raw value)', () => {
     const fields = describeScopeFields(viewRoot(lens), {
-      valueLabels: { 'User.role': { admin: 'Administrator' } },
+      labels: { fields: { 'User.role': { values: { admin: { label: 'Administrator' } } } } },
     });
     const leaf = leafOf({ all: [{ field: 'role', operator: 'equals', value: 'admin' }] }, fields);
     expect(leaf.value.options).toEqual([

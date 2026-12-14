@@ -13,8 +13,6 @@ import { stripMeta, trimEmptyGroups, withIds } from '../core/decorate';
 import {
   consumedTopFields,
   type Decoration,
-  decorationSurfaceOptions,
-  relabelRelations,
   stampFacetIds,
   useFacetFields,
 } from '../schema/decoration';
@@ -46,8 +44,6 @@ export type UseRuleBuilderOptions = {
    *  `setCondition(undefined)`. */
   empty?: Condition;
   onChange?: (clean: Condition) => void;
-  labels?: Record<string, string>;
-  valueLabels?: Record<string, Record<string, string>>;
   /** Operator labels by operator name, over the library's English `OPERATOR_LABELS`. */
   operatorLabels?: SurfaceOptions['operatorLabels'];
   controlLabels?: SurfaceOptions['controlLabels'];
@@ -83,28 +79,18 @@ export const useRuleBuilder = (opts: UseRuleBuilderOptions): UseRuleBuilder => {
     [opts.source, opts.sourceValues],
   );
   const lens = view.lens;
-  const surfaceOpts = useMemo(() => {
-    const fromDecoration = decorationSurfaceOptions(opts.decoration);
-    return {
+  const surfaceOpts = useMemo<SurfaceOptions>(
+    () => ({
       targets: opts.targets,
       positive: opts.positive,
-      labels: { ...fromDecoration.labels, ...opts.labels },
-      valueLabels: { ...fromDecoration.valueLabels, ...opts.valueLabels },
-      icons: fromDecoration.icons,
+      labels: opts.decoration?.labels,
       operatorLabels: opts.operatorLabels,
       controlLabels: opts.controlLabels,
-    };
-  }, [
-    opts.decoration,
-    opts.targets,
-    opts.positive,
-    opts.labels,
-    opts.valueLabels,
-    opts.operatorLabels,
-    opts.controlLabels,
-  ]);
+    }),
+    [opts.decoration, opts.targets, opts.positive, opts.operatorLabels, opts.controlLabels],
+  );
   const anchorFields = useMemo(() => {
-    const all = relabelRelations(describeScopeFields(viewRoot(view), surfaceOpts), opts.decoration);
+    const all = describeScopeFields(viewRoot(view), surfaceOpts);
     const consumed = consumedTopFields(opts.decoration);
     return consumed.size ? all.filter((f) => !consumed.has(f.name)) : all;
   }, [view, surfaceOpts, opts.decoration]);

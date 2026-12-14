@@ -257,7 +257,7 @@ const build = (expr: ValueExpression, path: ValuePath, depth: number, ctx: Ctx):
   if (shape === 'source') {
     const rec = expr as Rec;
     const mode: 'path' | 'bind' = typeof rec.bind === 'string' ? 'bind' : 'path';
-    const values = lensScopeSurface(ctx.view.lens).values;
+    const values = lensScopeSurface(ctx.view.lens, { labels: ctx.surfaceOpts.labels }).values;
     return {
       ...base([]),
       issues: [...base([]).issues, ...gateIssuesFor(ctx, [rec.path as string | undefined])],

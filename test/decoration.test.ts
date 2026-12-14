@@ -88,10 +88,8 @@ describe('describeFacets — leaf facets', () => {
     const path = byName({
       facets: [{ path: 'account.industry' }],
       labels: {
-        fields: {
-          'Account.industry': { label: 'Structural' },
-          'account.industry': { label: 'Path' },
-        },
+        fields: { 'Account.industry': { label: 'Structural' } },
+        paths: { 'account.industry': { label: 'Path' } },
       },
     })['account.industry'];
     expect(path.label).toBe('Path');

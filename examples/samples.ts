@@ -278,17 +278,18 @@ export const segmentDecoration: Decoration = {
     fields: {
       'User.tier': { label: 'Plan', icon: '⭐' },
       'User.email': { label: 'Email', icon: '⭐' },
-      'User.role': { label: 'Role', icon: '⭐' },
+      'User.role': {
+        label: 'Role',
+        icon: '⭐',
+        values: {
+          admin: { label: 'Administrator' },
+          member: { label: 'Member' },
+          guest: { label: 'Guest' },
+        },
+      },
       'User.active': { label: 'Active', icon: '⭐' },
       'User.createdAt': { label: 'Signup Date', icon: '⭐' },
       'User.enrichments': { label: 'Custom Fields (raw)' },
-    },
-    values: {
-      'User.role': {
-        admin: { label: 'Administrator' },
-        member: { label: 'Member' },
-        guest: { label: 'Guest' },
-      },
     },
   },
 };
