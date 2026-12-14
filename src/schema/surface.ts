@@ -433,15 +433,56 @@ export const genericOperators = (
   return { field: [...field], date: [...date], array: [] as ArrayOperator[] };
 };
 
+/** The scope's path below the anchor (`''` at the anchor): `User.orders` → `orders`. */
+const pathBelowAnchor = (scope: ViewAt): string =>
+  scope.at === scope.view.model ? '' : scope.at.slice(scope.view.model.length + 1);
+
+/**
+ * The key a field's decor is read by in a label/icon/value-label dictionary, in the order a
+ * {@link Decoration}'s `labels.fields` documents: the full path from the anchor, then
+ * `map:Model.field`, then `Model.field`, then the bare name. `below` is the owning scope's
+ * path below the anchor. At the anchor (`''`) the path is the bare name, read last; with no
+ * anchor (`undefined`, a model-keyed Lens) there is no path key.
+ * The one key resolution behind {@link describeScopeFields} and {@link fieldLabelAt}.
+ */
+const decorKey = (
+  dict: Record<string, unknown> | undefined,
+  below: string | undefined,
+  mapName: string,
+  modelName: string,
+  field: string,
+): string | undefined => {
+  if (!dict) return undefined;
+  const keys = [`${mapName}:${modelName}.${field}`, `${modelName}.${field}`, field];
+  // At the anchor the path is the bare name: kept last, so a catch-all `name` never
+  // outranks the anchor's own `Model.name`.
+  if (below) keys.unshift(`${below}.${field}`);
+  return keys.find((key) => Object.hasOwn(dict, key) && dict[key] !== undefined);
+};
+
+const decorAt = <T>(
+  dict: Record<string, T> | undefined,
+  below: string | undefined,
+  mapName: string,
+  modelName: string,
+  field: string,
+): T | undefined => {
+  const key = decorKey(dict, below, mapName, modelName, field);
+  return key === undefined ? undefined : dict?.[key];
+};
+
 const describeFieldEntries = (
   entries: Record<string, FieldMapEntry>,
   mapName: string,
   modelName: string,
   opts: SurfaceOptions,
   enums?: Record<string, readonly string[]>,
+  below?: string,
 ): BuilderField[] => {
   const out: BuilderField[] = [];
   for (const [name, entry] of Object.entries(entries)) {
+    const decor = <T>(dict: Record<string, T> | undefined) =>
+      decorAt(dict, below, mapName, modelName, name);
     const relation = relationTargetOf(entry, mapName) ?? undefined;
     const isList = entry.isList === true;
     const kind = fieldKindOf(entry);
@@ -459,8 +500,8 @@ const describeFieldEntries = (
 
     out.push({
       name,
-      label: opts.labels?.[`${modelName}.${name}`] ?? opts.labels?.[name] ?? name,
-      icon: opts.icons?.[`${modelName}.${name}`] ?? opts.icons?.[name],
+      label: decor(opts.labels) ?? name,
+      icon: decor(opts.icons),
       kind,
       isList,
       isBridge: entry.kind === 'bridge',
@@ -471,10 +512,7 @@ const describeFieldEntries = (
       enumValues:
         entry.options?.map((o) => o.value) ??
         (entry.kind === 'enum' ? declaredEnumValues(entry, enums) : entry.values),
-      enumLabels: mergeOptionLabels(
-        entry.options,
-        opts.valueLabels?.[`${modelName}.${name}`] ?? opts.valueLabels?.[name],
-      ),
+      enumLabels: mergeOptionLabels(entry.options, decor(opts.valueLabels)),
       acceptsSubPath: kind === 'Json',
     });
   }
@@ -495,10 +533,20 @@ export const describeModelFields = (
   return model ? describeFieldEntries(model.fields, mapName, modelName, opts, map.enums) : [];
 };
 
-/** The selectable fields at one scope of a view — exactly what the lens shows on that path. */
+/** The selectable fields at one scope of a view — exactly what the lens shows on that path.
+ *  Labels, icons and value labels are read by {@link fieldLabelAt}'s key order. */
 export const describeScopeFields = (scope: ViewAt, opts: SurfaceOptions = {}): BuilderField[] => {
   const visit = visitOf(scope);
-  return visit ? describeFieldEntries(visit.fields, visit.mapName, visit.model, opts) : [];
+  return visit
+    ? describeFieldEntries(
+        visit.fields,
+        visit.mapName,
+        visit.model,
+        opts,
+        undefined,
+        pathBelowAnchor(scope),
+      )
+    : [];
 };
 
 export type FieldLabelOptions = Pick<SurfaceOptions, 'labels'> & {
@@ -533,16 +581,11 @@ export const fieldLabelAt = (
   const visit = visitOf(owner);
   if (!visit || !Object.hasOwn(visit.fields, field)) return undefined;
 
-  const { model } = scope.view;
-  const below = scope.at === model ? '' : scope.at.slice(model.length + 1);
-  const labels = opts.labels ?? {};
-  const key = [
-    below ? `${below}.${path}` : path,
-    `${visit.mapName}:${visit.model}.${field}`,
-    `${visit.model}.${field}`,
-    field,
-  ].find((each) => Object.hasOwn(labels, each));
-  return key !== undefined ? labels[key] : (opts.fallback?.(field) ?? field);
+  return (
+    decorAt(opts.labels, pathBelowAnchor(owner), visit.mapName, visit.model, field) ??
+    opts.fallback?.(field) ??
+    field
+  );
 };
 
 export const valueShapeForOperator = (

@@ -236,7 +236,8 @@ const decoration: Decoration = {
     { path: 'salesforce:Contact.arr', label: 'Annual Revenue', icon: '💰' },
     { path: 'account.industry', label: 'Industry' },
   ],
-  // relabel keyed structurally (`Model.field`) or by path — path wins on conflict.
+  // relabel keyed structurally (`Model.field`) or by path — path wins on conflict
+  // (an anchor field's bare name is the catch-all, read after `Model.field`).
   labels: {
     fields: { 'account.industry': { label: 'Industry' } },
     values: { tier: { gold: { label: 'Gold tier' } } },
@@ -491,10 +492,13 @@ fieldLabelAt(root, 'tier', { ...opts, fallback: humanize }); // humanize('tier')
 Decor is read in the order `labels.fields` documents: the full path from the anchor (also
 from a scope below it, `viewAt(root, 'orders')`), then `map:Model.field`, then
 `Model.field`, then the bare name. An undecorated field is its name, or `fallback(name)`.
-It reads field decor only: a relation's target-model label (`labels.models`, which
-`relabelRelations` applies) and a facet's own `label` are the caller's to prefer. Note that
-`describeScopeFields` reads only `Model.field` and the bare name, so where a decoration uses
-a path or `map:Model.field` key the two can differ.
+On the anchor the path is the bare name, read last, so `User.name` beats a catch-all
+`name`. `useRuleBuilder` merges its `labels` / `valueLabels` over the decoration's into one
+dictionary, so to override a decoration path key a caller passes the same path key.
+`describeScopeFields` reads labels, icons and value labels by the same keys, so the
+picker and `fieldLabelAt` always agree. It reads field decor only: a relation's
+target-model label (`labels.models`, which `relabelRelations` applies) and a facet's own
+`label` are the caller's to prefer.
 
 ## Computation and evaluation
 
@@ -597,7 +601,7 @@ with a registry stores its own by-name reference.
 - `createView(lensOrNarrowing, { sourceValues })`: the same over a lens in hand. `rawView(source)`: a raw record, every relation on (a transition predicate with no lens)
 - `composeNarrowed(source)`: the source's narrowed lens. `withAllRelations(source)`: every relation turned on in its first layer
 - `builderSource(lens, { sourceValues })`: a lens in hand as a serializable source (its model-keyed surface plus one layer spelling, path by path, exactly what the lens shows; no clamp, no bridge). This is what a server ships a builder
-- `describeScopeFields(viewAt(viewRoot(view), path), { labels, valueLabels, icons, operatorLabels, controlLabels, targets })`: the selectable fields + operator sets at one scope; `describeModelFields(lens, map, model, …)` reads a model-keyed Lens
+- `describeScopeFields(viewAt(viewRoot(view), path), { labels, valueLabels, icons, operatorLabels, controlLabels, targets })`: the selectable fields + operator sets at one scope, decor keyed by path from the anchor, `map:Model.field`, `Model.field` or name; `describeModelFields(lens, map, model, …)` reads a model-keyed Lens
 - `fieldLabelAt(scope, path, { labels, fallback })`: the label of the field at a dotted path from a scope, `undefined` where the lens doesn't show it (see [A field path's label](#a-field-paths-label))
 - `lensScopeSurface` / `useLensScopeSurface`: one scope's `{ values, loops }` (each value a `LensValueOption`, the field/path picker atom): leaves flattened through the to-one relations the lens turns on (the lens decides how deep), to-many relations emitted as loop portals instead of being walked; a loop's own scope is `{ at: loop.at }`
 - `parseSavedRule` / `stringifySavedRule`: validated rule serialization

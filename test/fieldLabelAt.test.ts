@@ -112,12 +112,47 @@ describe('fieldLabelAt', () => {
     expect(fieldLabelAt(root, 'nope', { ...opts, fallback: humanize })).toBeUndefined();
   });
 
-  test('agrees with describeScopeFields where that reads the same key', () => {
-    // `industry` is decorated by its anchor path, a key describeScopeFields doesn't read.
-    for (const { name, label } of describeScopeFields(root, opts))
-      expect(fieldLabelAt(root, name, opts)).toBe(label);
-    for (const { name, label } of describeScopeFields(viewAt(root, 'account'), opts))
-      if (name !== 'industry') expect(fieldLabelAt(root, `account.${name}`, opts)).toBe(label);
+  test('describeScopeFields reads the same keys: path and map:Model.field included', () => {
+    const scopes = ['', 'account', 'orders', 'orders.account'];
+    for (const at of scopes) {
+      const scope = viewAt(root, at);
+      for (const { name, label } of describeScopeFields(scope, opts))
+        expect(fieldLabelAt(root, at ? `${at}.${name}` : name, opts)).toBe(label);
+    }
+    const label = (at: string, name: string) =>
+      describeScopeFields(viewAt(root, at), opts).find((f) => f.name === name)?.label;
+    expect(label('account', 'industry')).toBe('Industry');
+    expect(label('orders', 'total')).toBe('Order total');
+    expect(label('orders.account', 'name')).toBe('Billed account');
+    expect(label('account', 'name')).toBe('Account name');
+  });
+
+  test('at the anchor the bare name stays last, under Model.field', () => {
+    const labels = { meta: 'Any meta', 'User.meta': 'User meta' };
+    expect(fieldLabelAt(root, 'meta', { labels })).toBe('User meta');
+    expect(describeScopeFields(root, { labels }).find((f) => f.name === 'meta')?.label).toBe(
+      'User meta',
+    );
+    expect(fieldLabelAt(root, 'account.name', { labels: { name: 'Any name' } })).toBe('Any name');
+  });
+
+  test('an undefined entry falls through to the next key', () => {
+    const labels = { 'Account.industry': undefined, industry: 'Sector' } as unknown as Record<
+      string,
+      string
+    >;
+    expect(fieldLabelAt(root, 'account.industry', { labels })).toBe('Sector');
+    const at = describeScopeFields(viewAt(root, 'account'), { labels });
+    expect(at.find((f) => f.name === 'industry')?.label).toBe('Sector');
+  });
+
+  test('describeScopeFields reads icons and value labels by the same keys', () => {
+    const [industry] = describeScopeFields(viewAt(root, 'account'), {
+      icons: { 'account.industry': '🏭', 'Account.industry': '🏢' },
+      valueLabels: { 'app:Account.industry': { tech: 'Technology' } },
+    }).filter((f) => f.name === 'industry');
+    expect(industry.icon).toBe('🏭');
+    expect(industry.enumLabels).toEqual({ tech: 'Technology' });
   });
 
   test('an Object.prototype name is neither a field nor a label', () => {

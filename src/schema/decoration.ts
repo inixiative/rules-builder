@@ -252,7 +252,8 @@ export type Decoration = {
      *  (`GroupNode.label`) and any relation field by its target model. */
     models?: Record<string, Decor>;
     /** field decor, keyed by full path from the anchor, or structurally
-     *  (`map:Model.field` / `Model.field`). Path key wins over structural. */
+     *  (`map:Model.field` / `Model.field`). Path key wins over structural, except
+     *  at the anchor: there a bare name is the catch-all, read after `Model.field`. */
     fields?: Record<string, Decor>;
     /** enum/sourced value decor, keyed like `fields` → (value → decor). */
     values?: Record<string, Record<string, Decor>>;
