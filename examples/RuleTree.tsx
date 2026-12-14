@@ -1,4 +1,3 @@
-import type { AggregateMode } from '@inixiative/json-rules';
 import { useState } from 'react';
 import {
   type ArrayNode,
@@ -40,14 +39,14 @@ const row: React.CSSProperties = {
   flexWrap: 'wrap',
 };
 
-type Group = { label: string; options: { value: string; label: string }[] };
+type Group<T extends string = string> = { label: string; options: { value: T; label: string }[] };
 
 /** Each enclosing element scope as an `<optgroup>` — `$$.` is the element this
  *  node's array sits in, `$$$.` the one outside that, up to the root row. */
 const scopeGroups = (scopes?: ScopeOption[]): Group[] =>
   (scopes ?? []).map((s) => ({ label: `${s.prefix} ${s.label}`, options: iconize(s.options) }));
 
-const Picker = ({
+const Picker = <T extends string>({
   ariaLabel,
   value,
   options,
@@ -55,16 +54,16 @@ const Picker = ({
   onChange,
 }: {
   ariaLabel: string;
-  value?: string;
-  options: { value: string; label: string }[];
-  groups?: Group[];
-  onChange: (v: string) => void;
+  value?: T;
+  options: { value: T; label: string }[];
+  groups?: Group<T>[];
+  onChange: (v: T) => void;
 }) => (
   <select
     aria-label={ariaLabel}
     style={sel}
     value={value ?? ''}
-    onChange={(e) => onChange(e.target.value)}
+    onChange={(e) => onChange(e.target.value as T)}
   >
     <option value="" disabled>
       {ariaLabel}…
@@ -248,20 +247,13 @@ const ValueField = ({ value }: { value: ValueControl }) => {
         ariaLabel="value mode"
         value={value.mode}
         options={value.modeOptions}
-        onChange={(m) => value.setMode(m as 'value' | 'path' | 'bind')}
+        onChange={value.setMode}
       />
       {value.mode === 'path' && value.path ? (
-        // `$.` is this row, `$$.` the enclosing element, … A saved bare path (a root-row
-        // column) or any other spelling not offered is kept selectable as itself.
         <Picker
           ariaLabel="path"
           value={value.path.value}
-          options={
-            value.path.value &&
-            !value.path.scopes.some((s) => s.options.some((o) => o.value === value.path?.value))
-              ? [{ value: value.path.value, label: value.path.value }]
-              : []
-          }
+          options={value.path.options}
           groups={scopeGroups(value.path.scopes)}
           onChange={value.path.set}
         />
@@ -289,7 +281,7 @@ const Leaf = ({ node }: { node: LeafNode }) => (
         { value: 'field', label: 'field' },
         { value: 'boolean', label: 'true/false' },
       ]}
-      onChange={(k) => node.setLeafKind(k as 'field' | 'boolean')}
+      onChange={node.setLeafKind}
     />
     {node.leafKind === 'boolean' && node.literal ? (
       <Picker
@@ -390,7 +382,7 @@ const ArrayRule = ({ node }: { node: ArrayNode }) => (
             ariaLabel="aggregate mode"
             value={node.aggregate.mode}
             options={node.aggregate.modeOptions}
-            onChange={(m) => node.aggregate?.setMode(m as AggregateMode)}
+            onChange={node.aggregate.setMode}
           />
           <Picker
             ariaLabel="aggregate field"
@@ -523,7 +515,7 @@ const Group = ({ node }: { node: GroupNode }) => {
           ariaLabel="match type"
           value={node.operator.value}
           options={node.operator.options}
-          onChange={(v) => node.operator.set(v === 'any' ? 'any' : 'all')}
+          onChange={node.operator.set}
         />
         {node.remove && (
           <button

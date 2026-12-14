@@ -11,7 +11,6 @@ import {
   picksOne,
   type RuleTarget,
   readScopeRef,
-  type SortDir,
   type ValidationIssue,
   type ValueShape,
   validateRule,
@@ -69,6 +68,7 @@ import {
   viewRoot,
   visitOf,
 } from '../schema/surface';
+import { buildSortControl } from './buildSortControl';
 import { buildValueInputControl, type ValueInputControl } from './buildValueInputControl';
 import { labelledOptions } from './labelledOptions';
 import {
@@ -80,8 +80,8 @@ import {
   ruleForField,
 } from './nodes';
 
-export type PickOption = {
-  value: string;
+export type PickOption<TValue extends string = string> = {
+  value: TValue;
   label: string;
   icon?: string;
   groups?: string[];
@@ -128,12 +128,12 @@ export type ValueControl = ValueInputControl & {
   mode: 'value' | 'path' | 'bind';
   setMode: (mode: 'value' | 'path' | 'bind') => void;
   /** The three modes with their labels ({@link CONTROL_LABELS}`.valueMode`). */
-  modeOptions: PickOption[];
+  modeOptions: PickOption<ValueControl['mode']>[];
   /** Present in 'path' mode — the RHS field-reference path (e.g. `user.email`). `scopes`
    *  lists the value locations a scope ref may name: the current row as `$.`, then each
    *  enclosing array element outward (`$$.`, `$$$.`, …). A bare path is a root-row column
-   *  (json-rules 3.4) — the outermost scope, offered here under its prefix. */
-  path?: { value?: string; set: (p: string) => void; scopes: ScopeOption[] };
+   *  (json-rules 3.4) — the outermost scope, offered here under its prefix. `options` keeps an authored path outside those groups visible. */
+  path?: { value?: string; set: (p: string) => void; options: PickOption[]; scopes: ScopeOption[] };
   /** Present in 'bind' mode — the binding name resolved at execution time. */
   bind?: { value?: string; set: (name: string) => void };
 };
@@ -200,7 +200,11 @@ export type GroupNode = {
   id: string;
   path: RulePath;
   depth: number;
-  operator: { value: 'all' | 'any'; set: (op: 'all' | 'any') => void; options: PickOption[] };
+  operator: {
+    value: 'all' | 'any';
+    set: (op: 'all' | 'any') => void;
+    options: PickOption<'all' | 'any'>[];
+  };
   children: BuilderNode[];
   addRule: () => void;
   addGroup: () => void;
@@ -262,7 +266,7 @@ export type AggregateControl = {
   setMode: (mode: AggregateMode) => void;
   /** The modes every declared target runs (json-rules `validateRule`: `pick` is `check()` only),
    *  and the authored one. */
-  modeOptions: PickOption[];
+  modeOptions: PickOption<AggregateMode>[];
   /** Picker over the RELATED model's columns the mode reads (json-rules `aggregateModesForKind`,
    *  which includes `Json` for `sum` / `avg`). For `sum` / `avg`, each option carries
    *  `compilesToPrisma` and `compilesToPrisma` here reflects the currently-selected target
@@ -291,12 +295,7 @@ export type AggregateControl = {
 };
 
 /** An aggregate or array rule's ordered selection: order, then skip, then take. */
-export type WindowControl = {
-  orderBy: { field: string; dir: SortDir }[];
-  orderByOptions: PickOption[];
-  /** `asc` / `desc` with their labels ({@link CONTROL_LABELS}`.sortDirection`). */
-  directionOptions: PickOption[];
-  setOrderBy: (orderBy: { field: string; dir: SortDir }[]) => void;
+export type WindowControl = ReturnType<typeof buildSortControl> & {
   take?: number;
   setTake: (n: number | undefined) => void;
   skip?: number;
@@ -567,12 +566,12 @@ const entryType = (frame: Scope, name: string): string | undefined => {
  *  only where it is the field's own type (an enum: its own enum) and every target takes the
  *  comparison (json-rules `validateRule` — toPrisma reaches only the current row's
  *  columns). A scope with nothing to offer is left out. */
-const pathScopes = (
+const pathChoices = (
   scope: Scope,
   ctx: Ctx,
   rec: Rec,
   field: { frame: Scope; name: string; kind: FieldKind } | undefined,
-): ScopeOption[] => {
+) => {
   const { value: _v, bind: _b, ...rule } = rec;
   const fits = (frame: Scope, f: BuilderField, ref: string): boolean => {
     if (field) {
@@ -584,7 +583,7 @@ const pathScopes = (
       issue.path.endsWith('.path'),
     );
   };
-  return [scope, ...[...scope.ancestors].reverse()]
+  const scopes = [scope, ...[...scope.ancestors].reverse()]
     .map((frame, i) => {
       const prefix = `${'$'.repeat(i + 1)}.`;
       const fields = frame.fields.filter(
@@ -598,6 +597,12 @@ const pathScopes = (
       return { prefix, label: scopeLabel(frame, ctx), options: prefixedOptions(fields, prefix) };
     })
     .filter((s) => s.options.length > 0);
+  const value = rec.path as string | undefined;
+  const options: PickOption[] = [];
+  if (value && !scopes.some((group) => group.options.some((option) => option.value === value))) {
+    options.push({ value, label: value });
+  }
+  return { value, scopes, options };
 };
 
 /**
@@ -792,7 +797,7 @@ const buildLeaf = (
       literal: {
         value: node,
         set: (v) => ctx.commit(setNode(ctx.root, path, v)),
-        options: labelledOptions(ctx.controlLabels.literal),
+        options: labelledOptions(ctx.controlLabels, 'literal'),
       },
       valid: true,
       remove,
@@ -944,7 +949,7 @@ const buildLeaf = (
         labels: ctx.controlLabels,
       }),
       mode: valueMode,
-      modeOptions: labelledOptions(ctx.controlLabels.valueMode),
+      modeOptions: labelledOptions(ctx.controlLabels, 'valueMode'),
       setMode: (m) => {
         if (m === valueMode) return;
         const { value: _v, path: _p, bind: _b, ...rest } = rec;
@@ -959,12 +964,11 @@ const buildLeaf = (
       path:
         valueMode === 'path'
           ? {
-              value: rec.path as string | undefined,
               set: (p) => {
                 const { value: _v, bind: _b, ...rest } = rec;
                 ctx.commit(setNode(ctx.root, path, { ...rest, path: p } as Condition));
               },
-              scopes: pathScopes(
+              ...pathChoices(
                 scope,
                 ctx,
                 rec,
@@ -1445,19 +1449,21 @@ const buildArray = (
     window:
       filterNode !== undefined
         ? {
-            orderBy: (rec.orderBy as { field: string; dir: SortDir }[] | undefined) ?? [],
-            orderByOptions: relScope.fields
-              .filter((f) => !f.relation && !f.isList)
-              .map((f) => ({ value: f.name, label: f.label })),
-            directionOptions: labelledOptions(ctx.controlLabels.sortDirection),
-            setOrderBy: (orderBy) =>
-              ctx.commit(
-                setNode(
-                  ctx.root,
-                  path,
-                  withWindowKey(rec, 'orderBy', orderBy.length ? orderBy : undefined),
+            ...buildSortControl(
+              (rec.orderBy as WindowControl['orderBy'] | undefined) ?? [],
+              relScope.fields
+                .filter((f) => !f.relation && !f.isList)
+                .map((f) => ({ value: f.name, label: f.label })),
+              labelledOptions(ctx.controlLabels, 'sortDirection'),
+              (orderBy) =>
+                ctx.commit(
+                  setNode(
+                    ctx.root,
+                    path,
+                    withWindowKey(rec, 'orderBy', orderBy.length ? orderBy : undefined),
+                  ),
                 ),
-              ),
+            ),
             take: rec.take as number | undefined,
             // On an aggregate `take` decides whether a pick is one value or a list.
             setTake: (n) => {
@@ -1590,7 +1596,7 @@ const buildGroup = (
     operator: {
       value: groupOperator(node) ?? 'all',
       set: (op) => ctx.commit(setNode(ctx.root, path, switchGroupOperator(node, op))),
-      options: labelledOptions(ctx.controlLabels.groupOperator),
+      options: labelledOptions(ctx.controlLabels, 'groupOperator'),
     },
     children: kids.map((child, i) => buildNode(child, [...path, i], depth + 1, ctx, groupScope)),
     addRule: () => ctx.commit(addRule(ctx.root, path, defaultRule(groupScope.fields))),

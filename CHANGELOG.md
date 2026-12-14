@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.40.0: describeFieldPath and unified DecorationLabels
+## 0.41.0: describeFieldPath and unified DecorationLabels
 
 - **`describeFieldPath(scope, path, labels?)`** resolves a dotted path from `scope` through json-rules' `walkLensPath`, attaches display decor from `DecorationLabels` and the projected visit entry to every hop, and compacts multi-hop matches right-to-left (leaf-first) into `{ hops, spans, jsonSubPath, labels }` (or `undefined` where the path or scope is malformed or hidden by the lens). Hops and spans start from `scope` while each hop carries its canonical `anchorPath` from the lens anchor; paths below a `Json` column stop at the column with the tail in `jsonSubPath`; `labels` carries the compacted breadcrumb (`span.label ?? span.hops[0].field`, then `jsonSubPath`) while undecorated hops/spans keep `label: undefined` so callers can humanize undecorated hops.
 - **2-map `DecorationLabels` replaces flattened label dictionaries (breaking):**
@@ -8,6 +8,13 @@
   - One shared hop-decor resolver now drives `describeScopeFields`, `describeFieldPath`, `describeFacets` (leaf, unfiltered branch, and unfiltered whole-collection facets — filtered/projected facets keep their own `facet.label` rather than borrowing unfiltered relation decor), `lensScopeSurface`, and value expression source pickers: `paths[anchorPath]` → longest matching model-rooted suffix in `models` (`map:Model.suffix`, then `Model.suffix`) → target model in `models` (relations only), resolving `label`, `icon`, and per-value `values` (non-relations only) independently (only a matched `label` determines span compaction). Rehydrated facet badges in `buildRoot` now also inherit field decor when the facet omits an inline `label`/`icon` (without leaking field decor onto presets or filtered facets).
   - **Removed:** `decorationSurfaceOptions`, `relabelRelations`, `describeModelFields`, `labels.maps`, `labels.fields`, `labels.values`, and `SurfaceOptions` / `UseRuleBuilderOptions` flat `labels`, `valueLabels`, and `icons` maps. `SurfaceOptions.labels` and `LensScopeSurfaceOptions.labels` take `DecorationLabels` directly; `modelDecor` takes `DecorationLabels | undefined`; `useRuleBuilder` reads labels from `decoration.labels`.
   - **Exported types:** `DecorationLabels`, `FieldDecor`, `FieldPathHop`, `FieldPathSpan`, `FieldPathDescription`.
+- **Linting:** added `biome/no-object-from-entries.grit` to `biome.json` and migrated all `Object.fromEntries` calls to `lodash-es`.
+
+## 0.40.0 — Headless rule editing
+
+- `WindowControl.primarySort` edits one sort field through `setOrderBy` and preserves tie breakers. Clearing the field removes the order.
+- `ValueControl.path.options` exposes a saved path missing from the scope groups.
+- `PickOption<T>` keeps mode, group and sort choices typed. Translation overrides can only label declared choices.
 
 ## 0.39.0: typed value fields on collection facets
 

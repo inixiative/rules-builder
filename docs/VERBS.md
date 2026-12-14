@@ -13,7 +13,7 @@ the next value and hand it to `commit`; a `use*Builder` hook owns the value and 
 
 | Verb | Name | What it does |
 | --- | --- | --- |
-| build | `buildRoot` | The descriptor tree of a condition authored in a view: groups, field leaves, array and aggregate rules, implications, literals; json-rules' issues placed on the node that reads the path. |
+| build | `buildRoot` | The descriptor tree of a condition authored in a view: groups, field leaves, array and aggregate rules with primary sort controls, saved path options, typed mode pickers, implications, literals; json-rules' issues placed on the node that reads the path. |
 | build | `buildValueExpressionRoot` | The descriptor tree of a value expression (`evaluateValue`'s grammar): a node per value with its shape picker, inferred type and issues. |
 | build | `buildCategorizationRoot` | The descriptor tree of a categorization (`categorize`): ordered cases (a condition root and a value root each), `match`, `default`. |
 | build | `buildActionRoot` | The descriptor tree of a permissions action rule: allow, deny, delegate, `rel`, the list arm, groups and ABAC leaves. |
