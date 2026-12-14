@@ -7,6 +7,7 @@ import {
   type LensNarrowing,
 } from '@inixiative/json-rules';
 import type { SchemaMap } from '@inixiative/permissions';
+import { pickBy } from 'lodash-es';
 import type { Decoration, NarrowingLayer, RuleBuilderSource, SavedRule } from '../src';
 import type { TransitionMap } from '../src/permissions';
 
@@ -82,9 +83,7 @@ export const narrowingAncestors = (
  *  anchor), and bridges kept only when both endpoints' maps are included. */
 export const lensInput = (ws: Workspace, l: SavedLens) => {
   const include = l.maps?.length ? new Set([...l.maps, l.mapName]) : null;
-  const maps = include
-    ? Object.fromEntries(Object.entries(ws.maps).filter(([m]) => include.has(m)))
-    : ws.maps;
+  const maps = include ? pickBy(ws.maps, (_, m) => include.has(m)) : ws.maps;
   const bridges = (l.bridges ?? []).filter((b) =>
     b.endpoints.every((e) => !include || include.has(e.fieldMap)),
   );

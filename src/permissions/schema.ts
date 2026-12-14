@@ -1,14 +1,11 @@
 import type { SchemaMap } from '@inixiative/permissions';
-import type { ActionRule, ResourcePermission } from './types';
+import { mapValues } from 'lodash-es';
+import type { ActionRule } from './types';
 
 /** Every resource's action names, keyed by resource (`map:model`) — the awareness
  *  `useActionRuleBuilder` needs for `delegate` (same-resource) and `rel` (a target's actions). */
 export const actionNamesByResource = (schemaMap: SchemaMap): Record<string, string[]> =>
-  Object.fromEntries(
-    (Object.entries(schemaMap.permissions) as [string, ResourcePermission | undefined][]).map(
-      ([resource, mp]) => [resource, Object.keys(mp?.actions ?? {})],
-    ),
-  );
+  mapValues(schemaMap.permissions, (mp) => Object.keys(mp?.actions ?? {}));
 
 /** Immutably set one resource.action's rule, creating the resource entry if absent. */
 export const setSchemaAction = (

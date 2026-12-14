@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { type Bridge, type Condition, check, type FieldMap } from '@inixiative/json-rules';
+import { keyBy } from 'lodash-es';
 import {
   consumedTopFields,
   type Decoration,
@@ -54,7 +55,7 @@ const bridges: Bridge[] = [
 const lens = openView({ maps: { prisma, salesforce }, bridges, mapName: 'prisma', model: 'User' });
 
 const byName = (decoration: Decoration) =>
-  Object.fromEntries(describeFacets(viewRoot(lens), decoration).map((f) => [f.name, f]));
+  keyBy(describeFacets(viewRoot(lens), decoration), 'name');
 
 describe('describeFacets — leaf facets', () => {
   test('hoists a same-map relation leaf; name is the full path so emit is unchanged', () => {

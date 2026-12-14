@@ -1,3 +1,4 @@
+import { mapValues } from 'lodash-es';
 import type { Action, SideKey, ToSide, Transition, TransitionMap } from './types';
 
 export const emptyTransition = (): Transition => ({
@@ -10,7 +11,7 @@ export const emptyAction = (): Action => ({ paths: [emptyTransition()] });
 
 /** Every resource's action names, keyed by resource (`map:model`). */
 export const actionNamesByResource = (schema: TransitionMap): Record<string, string[]> =>
-  Object.fromEntries(Object.entries(schema).map(([r, actions]) => [r, Object.keys(actions ?? {})]));
+  mapValues(schema, (actions) => Object.keys(actions ?? {}));
 
 export const setTransitionAction = (
   schema: TransitionMap,
