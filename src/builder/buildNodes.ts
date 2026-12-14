@@ -50,7 +50,7 @@ import {
   retargetTypedValueRows,
   scopedDecoration,
   selectorsApply,
-  surfaceOptionsWithDecoration,
+  surfaceOptionsWithLabels,
   typedValueFieldFor,
   type Variable,
   variableSlots,
@@ -515,11 +515,13 @@ const leafIssues = (scope: Scope, node: Condition, path: RulePath, ctx: Ctx): Va
   ];
 };
 
-const scopeLabel = (scope: Scope, ctx: Ctx): string => {
+const rootLabel = (scope: Scope, ctx: Ctx): string | undefined => {
   const visit = visitOf(scope.at);
-  if (!visit) return scope.at.at;
-  return modelDecor(ctx.surfaceOpts.labels, visit.mapName, visit.model).label ?? visit.model;
+  return visit ? modelDecor(ctx.surfaceOpts.labels, visit.mapName, visit.model).label : undefined;
 };
+
+const scopeLabel = (scope: Scope, ctx: Ctx): string =>
+  rootLabel(scope, ctx) ?? visitOf(scope.at)?.model ?? scope.at.at;
 
 const hoistBadge = (
   facet: Facet | undefined,
@@ -529,19 +531,15 @@ const hoistBadge = (
 ): HoistBadge | undefined => {
   if (!facet) return undefined;
   const id = facetId(facet);
-  const option = scopeFields.find((f) => f.name === id);
-  const decorField = isPreset(facet) ? undefined : (option ?? fallbackField);
+  const needsDecor = !isPreset(facet) && (facet.label === undefined || facet.icon === undefined);
+  const decorField = needsDecor
+    ? (scopeFields.find((f) => f.name === id) ?? fallbackField)
+    : undefined;
   return {
     id,
     label: facet.label ?? decorField?.label ?? fallbackLabel,
     icon: facet.icon ?? decorField?.icon,
   };
-};
-
-/** The root/anchor group's retag (`labels.models`), if any. */
-const rootLabel = (scope: Scope, ctx: Ctx): string | undefined => {
-  const visit = visitOf(scope.at);
-  return visit ? modelDecor(ctx.surfaceOpts.labels, visit.mapName, visit.model).label : undefined;
 };
 
 const prefixedOptions = (fields: BuilderField[], prefix: string): PickOption[] =>
@@ -1712,7 +1710,7 @@ export const buildRoot = (
   opts: { decoration?: Decoration; surfaceOpts?: SurfaceOptions } = {},
 ): BuilderNode => {
   const normalized = asRoot(root);
-  const surfaceOpts = surfaceOptionsWithDecoration(opts.decoration, opts.surfaceOpts);
+  const surfaceOpts = surfaceOptionsWithLabels(opts.decoration?.labels, opts.surfaceOpts);
   const ctx: Ctx = {
     root: normalized,
     maxDepth,

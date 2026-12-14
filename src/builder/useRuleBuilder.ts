@@ -87,7 +87,7 @@ export const useRuleBuilder = (opts: UseRuleBuilderOptions): UseRuleBuilder => {
       operatorLabels: opts.operatorLabels,
       controlLabels: opts.controlLabels,
     }),
-    [opts.decoration, opts.targets, opts.positive, opts.operatorLabels, opts.controlLabels],
+    [opts.decoration?.labels, opts.targets, opts.positive, opts.operatorLabels, opts.controlLabels],
   );
   const anchorFields = useMemo(() => {
     const all = describeScopeFields(viewRoot(view), surfaceOpts);

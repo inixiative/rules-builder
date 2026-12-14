@@ -6,8 +6,9 @@ import {
   relationTargetOf,
 } from '@inixiative/json-rules';
 import { useMemo } from 'react';
-import { type DecorationLabels, decorOfField } from './decor';
+import { type DecorationLabels, hopDecor, type PathHop } from './decor';
 import {
+  anchorHopsOf,
   anchorPathOf,
   createView,
   fieldKindOf,
@@ -78,7 +79,7 @@ export type LensScopeSurfaceOptions = {
   /** Where the scope starts: a dotted relation path from the lens anchor — a loop's `at`.
    *  The anchor by default. */
   at?: string;
-  /** Structured decoration labels (`paths`, `fields`, `models`) — resolved by the same
+  /** Structured decoration labels (`paths` and `models`) — resolved by the same
    *  precedence as {@link describeScopeFields} and {@link describeFieldPath}. */
   labels?: DecorationLabels;
 };
@@ -101,26 +102,26 @@ export const lensScopeSurface = (
   const values: LensValueOption[] = [];
   const loops: LensLoopOption[] = [];
 
-  const walk = (scope: ViewAt, prefix: string): void => {
+  const anchorHops: PathHop[] | undefined = opts.labels ? [...anchorHopsOf(start)] : undefined;
+
+  const walk = (scope: ViewAt, relativePrefix: string): void => {
     const visit = visitOf(scope);
     if (!visit) return;
     const scopeAnchorPath = anchorPathOf(scope);
 
     for (const [name, entry] of Object.entries(visit.fields)) {
-      const path = prefix ? `${prefix}.${name}` : name;
-      const anchorPath = scopeAnchorPath ? `${scopeAnchorPath}.${name}` : name;
+      const path = relativePrefix ? `${relativePrefix}.${name}` : name;
       const relation = relationTargetOf(entry, visit.mapName) ?? undefined;
-      const { label } = decorOfField(
-        opts.labels,
-        anchorPath,
-        visit.mapName,
-        visit.model,
-        name,
-        relation,
-      );
+      if (anchorHops) {
+        anchorHops.push({ mapName: visit.mapName, model: visit.model, field: name });
+      }
       if (relation) {
-        const next = viewAt(scope, name);
         if (entry.isList === true) {
+          const anchorPath = scopeAnchorPath ? `${scopeAnchorPath}.${name}` : name;
+          const label =
+            anchorHops && opts.labels
+              ? hopDecor(opts.labels, anchorHops, anchorHops.length - 1, relation).label
+              : undefined;
           loops.push({
             path,
             at: anchorPath,
@@ -128,12 +129,17 @@ export const lensScopeSurface = (
             label: label ?? name,
             relation,
           });
-          continue;
+        } else {
+          walk(viewAt(scope, name), path);
         }
-        walk(next, path);
-        continue;
+      } else {
+        const label =
+          anchorHops && opts.labels
+            ? hopDecor(opts.labels, anchorHops, anchorHops.length - 1).label
+            : undefined;
+        values.push(leafOption(name, entry, path, label));
       }
-      values.push(leafOption(name, entry, path, label));
+      if (anchorHops) anchorHops.pop();
     }
   };
 

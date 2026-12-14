@@ -61,7 +61,7 @@ Paths address nodes on the builder's shape (`normalizeGroups`). Every edit retur
 | resolve | `createView`, `rawView` | A view over a lens or narrowing; the view of a raw record (every column and relation). |
 | scope | `viewRoot`, `viewAt`, `visitOf` | The anchor's scope; the scope at a relation path; the visit a scope sits on. |
 | describe | `describeScopeFields` | The selectable fields at one scope, exactly what the lens shows there. |
-| describe | `describeFieldPath` | The hops along a dotted path from a scope through json-rules' `walkLensPath`, each labeled from `DecorationLabels` (`paths` → `fields` → `models`), with any `jsonSubPath` tail and breadcrumb `labels`; `undefined` where the lens doesn't show the path. |
+| describe | `describeFieldPath` | The hops along a dotted path from a scope through json-rules' `walkLensPath`, labeled from `DecorationLabels` (`paths` → longest model-rooted suffix in `models` → target model in `models`), with right-to-left compacted `spans`, any `jsonSubPath` tail, and breadcrumb `labels`; `undefined` where the lens doesn't show the path. |
 | describe | `lensScopeSurface`, `useLensScopeSurface` | What a lens shows at one scope, split into flat `values` and `loops`. |
 | describe | `valueShapeForOperator` | The value input an operator takes. |
 | describe | `OPERATOR_LABELS`, `AGGREGATE_MODE_LABELS` | The default English label of every operator and aggregate mode a builder offers. |
@@ -79,7 +79,7 @@ Paths address nodes on the builder's shape (`normalizeGroups`). Every edit retur
 | count | `leadingWhereCount`, `leadingIdentityCount`, `consumedTopFields` | How many leading conditions are a facet's identity; the top fields a decoration consumes wholesale. |
 | read | `whereConditions`, `variableSlots`, `presetSeed` | A `where` as its leading conditions; a preset's variable slots; the condition a preset inserts. |
 | write | `writeSelectorClause` | Write a selector clause into a facet's block (the one write site). |
-| validate | `validateDecoration` | The violations that would let facets collide on rehydration or leave dead/non-canonical keys in `labels.paths`. |
+| validate | `validateDecoration` | The violations that would let facets collide on rehydration or leave dead/invalid keys in `labels.paths` or `labels.models`. |
 
 ## Saved rules
 

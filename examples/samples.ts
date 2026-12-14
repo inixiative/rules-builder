@@ -274,8 +274,6 @@ export const segmentDecoration: Decoration = {
     models: {
       'app:User': { label: 'Advocate', icon: '⭐' },
       'crm:Account': { label: 'Salesforce Account', icon: '💼' },
-    },
-    fields: {
       'User.tier': { label: 'Plan', icon: '⭐' },
       'User.email': { label: 'Email', icon: '⭐' },
       'User.role': {

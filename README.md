@@ -236,12 +236,12 @@ const decoration: Decoration = {
     { path: 'salesforce:Contact.arr', label: 'Annual Revenue', icon: '💰' },
     { path: 'account.industry', label: 'Industry' },
   ],
-  // relabel structurally (`fields`, keyed `map:Model.field` / `Model.field`),
-  // by anchor-relative position (`paths`, wins over `fields`), or by model (`models`).
-  // Value labels live on the field entry (`values`).
+  // relabel model-rooted (`models`: 0, 1, or N hops from any model, reusable across lenses)
+  // or anchor-rooted (`paths`: exact path from this lens's anchor, wins over `models`).
+  // Value labels live on the entry (`values`).
   labels: {
-    models: { Account: { label: 'Company' } },
-    fields: {
+    models: {
+      Account: { label: 'Company' },
       'User.tier': { values: { gold: { label: 'Gold tier' } } },
     },
     paths: {
@@ -480,43 +480,55 @@ the sources is a separate problem) are in [docs/OPEN_QUESTIONS.md](./docs/OPEN_Q
 ### Describing a field path
 
 `describeFieldPath(scope, path, labels?)` walks a dotted path from `scope` through
-json-rules' `walkLensPath` and resolves every hop's decor from `DecorationLabels`, for
-showing a saved rule's or template's fields outside the builder (a segment sentence, an
-email preview, a column header, a breadcrumb). The path may cross any relation the lens
-turns on (to-one, list, or bridge) and may end at a relation or continue below a `Json`
-column (keeping the tail in `jsonSubPath`). It returns `undefined` where the path is
-malformed or the lens doesn't show it.
+json-rules' `walkLensPath`, resolves decor from `DecorationLabels`, and compacts multi-hop
+matches right-to-left (leaf-first) into `spans` and `labels` — for showing a saved rule's
+or template's fields outside the builder (a segment sentence, an email preview, a column
+header, a breadcrumb). The path may cross any relation the lens turns on (to-one, list,
+or bridge) and may end at a relation or continue below a `Json` column (keeping the tail
+in `jsonSubPath`). It returns `undefined` where the path is malformed or the lens doesn't
+show it.
 
 ```ts
 import { createView, describeFieldPath, viewAt, viewRoot } from '@inixiative/rules-builder';
 
 const root = viewRoot(createView(lens));
-const description = describeFieldPath(root, 'orders.account.name', decoration.labels);
-// description.hops        → [orders, account, name] (each with scope, anchorPath, entry, relation?, label?, icon?)
-// description.labels      → ['Purchases', 'Company', 'Billed account']
+// With paths['data.submission'] = 'Submission', models['BrandMission'] = 'Mission',
+// models['BrandMission.missionName'] = 'Mission name':
+const description = describeFieldPath(root, 'data.submission.brandMission.missionName', decoration.labels);
+// description.hops        → [data, submission, brandMission, missionName]
+// description.spans       → [[data, submission] → 'Submission', [brandMission] → 'Mission', [missionName] → 'Mission name']
+// description.labels      → ['Submission', 'Mission', 'Mission name']
 // description.jsonSubPath → []
 
-// From a nested scope, hops start at that scope while still matching anchor-rooted `paths`:
+// A 2-hop model suffix (`models['Order.account.name'] = 'Billed account'`) compacts hops 1..2:
+describeFieldPath(root, 'orders.account.name', decoration.labels)?.labels;
+// ['Purchases', 'Billed account']
+
+// From a nested scope, hops and spans start at that scope while still matching anchor-rooted `paths`:
 describeFieldPath(viewAt(root, 'orders'), 'account.name', decoration.labels)?.labels;
-// ['Company', 'Billed account']
+// ['Billed account']
 
 // Json sub-paths stop at the column and carry the tail:
 describeFieldPath(root, 'meta.plan', decoration.labels);
-// { hops: [meta], jsonSubPath: ['plan'], labels: ['Metadata', 'plan'] }
+// { hops: [meta], spans: [[meta] → 'Metadata'], jsonSubPath: ['plan'], labels: ['Metadata', 'plan'] }
 ```
 
 Field decor (`label`, `icon`, and per-value `values`) resolves independently through one
 precedence order everywhere (`describeScopeFields`, `describeFacets`, `lensScopeSurface`,
-and `describeFieldPath`, where each `FieldPathHop` carries `label` and `icon`):
-1. `labels.paths[anchorPath]` (exact position from the lens anchor, e.g. `'name'`, `'orders.account.name'`)
-2. `labels.fields['map:Model.field']`
-3. `labels.fields['Model.field']`
-4. `labels.models` for the target model (`'map:Model'`, then `'Model'`, relation hops only)
+and `describeFieldPath`, where each `FieldPathHop` / `FieldPathSpan` carries `label` and `icon`):
+1. `labels.paths[anchorPath]` (exact position from the lens anchor, compacts hops `0..end`)
+2. Longest matching model-rooted suffix in `labels.models` (`map:Model.suffix`, then `Model.suffix`, compacts the matched hops `start..end`)
+3. Target model in `labels.models` (`map:Target`, then `Target`, relation hops only, 1-hop span)
 
-On each `FieldPathHop`, `label` is `undefined` when undecorated (so a caller can humanize
-only undecorated hops), while `labels` gives the full breadcrumb chain (`hop.label ?? hop.field`,
-followed by `jsonSubPath`). `validateDecoration` checks every key in `labels.paths`
-against the lens. Facet inline `label`s stay local to the facet (`matchFacet`).
+Span compaction runs right-to-left (preferring matches touching the leaf), and only a
+matched `label` compacts hops — an icon-only or values-only override inherits the label's
+span without compacting ancestors. On each `FieldPathHop` / `FieldPathSpan`, `label` is
+`undefined` when undecorated (so a caller can humanize only undecorated hops), while
+`labels` gives the compacted breadcrumb (`span.label ?? span.hops[0].field`, followed by
+`jsonSubPath`). Note that an interior hop's own `hop.label` may differ from its span's
+label when a longer leaf-first match compacts across it. `validateDecoration` checks
+`labels.paths` against the lens and `labels.models` field chains against the lens's maps.
+Facet inline `label`s stay local to the facet (`matchFacet`).
 
 ## Computation and evaluation
 
@@ -619,8 +631,8 @@ with a registry stores its own by-name reference.
 - `createView(lensOrNarrowing, { sourceValues })`: the same over a lens in hand. `rawView(source)`: a raw record, every relation on (a transition predicate with no lens)
 - `composeNarrowed(source)`: the source's narrowed lens. `withAllRelations(source)`: every relation turned on in its first layer
 - `builderSource(lens, { sourceValues })`: a lens in hand as a serializable source (its model-keyed surface plus one layer spelling, path by path, exactly what the lens shows; no clamp, no bridge). This is what a server ships a builder
-- `describeScopeFields(viewAt(viewRoot(view), path), { labels, operatorLabels, controlLabels, targets })`: the selectable fields + operator sets at one scope, with `DecorationLabels` (`paths` → `fields` → `models` for relations) applied directly
-- `describeFieldPath(scope, path, labels?)`: resolves a dotted path from `scope` via `walkLensPath` into `{ hops, jsonSubPath, labels }`, `undefined` where the lens doesn't show it (see [Describing a field path](#describing-a-field-path))
+- `describeScopeFields(viewAt(viewRoot(view), path), { labels, operatorLabels, controlLabels, targets })`: the selectable fields + operator sets at one scope, with `DecorationLabels` (`paths` → longest model-rooted suffix in `models` → target model in `models`) applied directly
+- `describeFieldPath(scope, path, labels?)`: resolves a dotted path from `scope` via `walkLensPath` into `{ hops, spans, jsonSubPath, labels }` with right-to-left leaf-first span compaction, `undefined` where the lens doesn't show it (see [Describing a field path](#describing-a-field-path))
 - `lensScopeSurface` / `useLensScopeSurface`: one scope's `{ values, loops }` (each value a `LensValueOption`, the field/path picker atom): leaves flattened through the to-one relations the lens turns on (the lens decides how deep), to-many relations emitted as loop portals instead of being walked; a loop's own scope is `{ at: loop.at }`
 - `parseSavedRule` / `stringifySavedRule`: validated rule serialization
 - Tree edits, pure and path-addressed (`RulePath` segments: child index, `if` / `then` / `else`, `condition`, `filter`): `getNode`, `setNode`, `addRule`, `removeNode`, `wrapInCompound`, `groupSiblings`, `unwrapCompound`, `normalizeGroups`, `asGroupRoot`; editor metadata: `withIds`, `stripMeta`, `trimEmptyGroups`, `switchGroupOperator`

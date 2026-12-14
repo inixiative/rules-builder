@@ -82,7 +82,7 @@ describe('describeScopeFields — target intersection', () => {
   });
 
   test('labels decorate field names', () => {
-    const f = fields({ labels: { fields: { 'User.email': { label: 'Email Address' } } } }).email;
+    const f = fields({ labels: { models: { 'User.email': { label: 'Email Address' } } } }).email;
     expect(f.label).toBe('Email Address');
   });
 });

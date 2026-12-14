@@ -24,10 +24,10 @@ operator catalog directly, so it can only offer what the engine can run.
 
 ## Layers
 
-- **`src/schema/decor.ts`**: shared, dependency-free presentation types (`Decor`,
-  `FieldDecor`, `DecorationLabels`) and the single field/model decor resolver
-  (`decorOfField`, `modelDecor`) consumed by `surface.ts`, `decoration.ts`, and
-  `lensScopeSurface.ts`.
+- **`src/schema/decor.ts`**: shared presentation types (`Decor`, `FieldDecor`,
+  `DecorationLabels`, `PathHop`) and the single hop/model decor resolver (`hopDecor`,
+  `modelDecor`, using `@inixiative/field-map`'s `own`) consumed by `surface.ts`,
+  `lensScopeSurface.ts`, and `buildNodes.ts`.
 - **`src/schema/surface.ts`**: sources and views. `composeNarrowed`, `builderSource`,
   `withAllRelations`, `resolve`, `createView`, `rawView` (every relation on, the raw record
   that permissions and transitions gate), `viewRoot` / `viewAt`, `describeScopeFields`

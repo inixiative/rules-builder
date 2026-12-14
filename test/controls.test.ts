@@ -44,7 +44,7 @@ describe('enum-option labels', () => {
 
   test('the leaf value control renders labelled options (falling back to the raw value)', () => {
     const fields = describeScopeFields(viewRoot(lens), {
-      labels: { fields: { 'User.role': { values: { admin: { label: 'Administrator' } } } } },
+      labels: { models: { 'User.role': { values: { admin: { label: 'Administrator' } } } } },
     });
     const leaf = leafOf({ all: [{ field: 'role', operator: 'equals', value: 'admin' }] }, fields);
     expect(leaf.value.options).toEqual([

@@ -511,7 +511,7 @@ describe("variables — labels come from the slot's own scope", () => {
     const decoration: Decoration = {
       facets: [rewards, statusPreset],
       labels: {
-        fields: {
+        models: {
           'Reward.createdAt': { label: 'Redeemed on' },
           'Reward.amount': { label: 'Amount (cents)' },
           'Reward.status': { values: { paid: { label: 'Paid out' } } },

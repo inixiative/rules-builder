@@ -198,19 +198,21 @@ describe('lensScopeSurface', () => {
     expect(values.email.isList).toBe(false);
   });
 
-  test('labels override by path, field, or model for values and loops alike', () => {
+  test('labels override by path or model-rooted suffix for values and loops alike', () => {
     const { values, loops } = surface({
       labels: {
-        models: { FanMission: { label: 'Missions' } },
-        fields: { 'Recipient.email': { label: 'Email address' } },
+        models: {
+          FanMission: { label: 'Missions' },
+          'Recipient.email': { label: 'Email address' },
+          'Account.owner.name': { label: 'Owner name' },
+        },
         paths: {
-          'account.owner.name': { label: 'Account owner' },
           'account.opportunities': { label: 'Opportunities' },
         },
       },
     });
     expect(values.email.label).toBe('Email address');
-    expect(values['account.owner.name'].label).toBe('Account owner');
+    expect(values['account.owner.name'].label).toBe('Owner name');
     expect(loops['account.opportunities'].label).toBe('Opportunities');
     expect(loops.fanMissions.label).toBe('Missions');
   });

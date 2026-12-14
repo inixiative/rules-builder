@@ -58,7 +58,7 @@ describe('operator options', () => {
 describe('field icons from a decoration', () => {
   test('reach the field options', () => {
     const surfaceOpts: SurfaceOptions = {
-      labels: { fields: { 'User.tier': { label: 'Plan', icon: 'lucide:star' } } },
+      labels: { models: { 'User.tier': { label: 'Plan', icon: 'lucide:star' } } },
     };
     const tier = describeScopeFields(viewRoot(lens), surfaceOpts).find((f) => f.name === 'tier');
     expect([tier?.label, tier?.icon]).toEqual(['Plan', 'lucide:star']);

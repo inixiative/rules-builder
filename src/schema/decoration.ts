@@ -1,3 +1,4 @@
+import { fieldOf, modelOf, own } from '@inixiative/field-map';
 import {
   type ArrayOperator,
   type Condition,
@@ -234,7 +235,7 @@ const fillVariables = (template: Condition, slots: VariableSlot[], node: Conditi
 };
 
 /**
- * A display decoration over a lens: hoisted facets plus structural/path
+ * A display decoration over a lens: hoisted facets plus model-rooted and anchor-rooted
  * relabeling. It renames and reorders what the builder *offers*; it never changes
  * what the lens admits or what the engine runs. Validate it with
  * {@link validateDecoration} so its facets can never collide on rehydration.
@@ -918,12 +919,11 @@ const collectionSeed = (scope: ViewAt, facet: Facet, opts: SurfaceOptions): Cond
     condition: { all: [] },
   } as Condition);
 
-/** Attach `decoration.labels` onto `opts` when `opts.labels` is unset. */
-export const surfaceOptionsWithDecoration = (
-  decoration: Decoration | undefined,
+/** Attach `labels` onto `opts` when `opts.labels` is unset. */
+export const surfaceOptionsWithLabels = (
+  labels: DecorationLabels | undefined,
   opts: SurfaceOptions = {},
-): SurfaceOptions =>
-  opts.labels || !decoration?.labels ? opts : { ...opts, labels: decoration.labels };
+): SurfaceOptions => (opts.labels || !labels ? opts : { ...opts, labels });
 
 /**
  * Resolve a decoration's `facets` into `BuilderField`s to concat onto the anchor
@@ -938,7 +938,7 @@ export const describeFacets = (
   opts: SurfaceOptions = {},
 ): BuilderField[] => {
   const out: BuilderField[] = [];
-  const surfaceOpts = surfaceOptionsWithDecoration(decoration, opts);
+  const surfaceOpts = surfaceOptionsWithLabels(decoration.labels, opts);
   const resolverFor = new Set<string>();
   for (const facet of decoration.facets) {
     if (facet.condition !== undefined) {
@@ -963,9 +963,17 @@ export const describeFacets = (
       continue;
     }
     if (resolved.kind === 'branch') {
-      const branchHop = describeFieldPath(scope, resolved.prefix, surfaceOpts.labels)?.hops.at(-1);
+      const id = facetId(facet);
+      const isWhole = id === resolved.prefix;
+      const needsDecor =
+        isWhole &&
+        surfaceOpts.labels !== undefined &&
+        (facet.label === undefined || facet.icon === undefined);
+      const branchHop = needsDecor
+        ? describeFieldPath(scope, resolved.prefix, surfaceOpts.labels)?.hops.at(-1)
+        : undefined;
       out.push({
-        name: facetId(facet),
+        name: id,
         label: facet.label ?? branchHop?.label ?? resolved.prefix,
         icon: facet.icon ?? branchHop?.icon,
         kind: 'String',
@@ -978,7 +986,11 @@ export const describeFacets = (
     }
     const id = facetId(facet);
     const isWhole = id === resolved.listPath;
-    const wholeHop = isWhole
+    const needsDecor =
+      isWhole &&
+      surfaceOpts.labels !== undefined &&
+      (facet.label === undefined || facet.icon === undefined);
+    const wholeHop = needsDecor
       ? describeFieldPath(scope, resolved.listPath, surfaceOpts.labels)?.hops.at(-1)
       : undefined;
     out.push({
@@ -1414,6 +1426,50 @@ export const validateDecoration = (view: LensView, decoration: Decoration): stri
     } else if (described.hops.at(-1)?.anchorPath !== pathKey) {
       violations.push(
         `labels.paths['${pathKey}'] is not in canonical dotted form ('${described.hops.at(-1)?.anchorPath}')`,
+      );
+    }
+  }
+  const { maps } = getLensRoot(view.lens);
+  for (const [modelKey, decor] of Object.entries(decoration.labels?.models ?? {})) {
+    const dot = modelKey.indexOf('.');
+    const head = dot < 0 ? modelKey : modelKey.slice(0, dot);
+    const colon = head.indexOf(':');
+    const explicitMap = colon < 0 ? undefined : head.slice(0, colon);
+    const modelName = colon < 0 ? head : head.slice(colon + 1);
+    const suffix = dot < 0 ? [] : modelKey.slice(dot + 1).split('.');
+    if (dot < 0) {
+      if (decor?.values && Object.keys(decor.values).length > 0)
+        violations.push(
+          `labels.models['${modelKey}'] sets 'values' on a 0-hop model key — put 'values' on a field key instead`,
+        );
+      continue;
+    }
+    const candidateMaps = explicitMap
+      ? own(maps, explicitMap)
+        ? [explicitMap]
+        : []
+      : Object.keys(maps).filter((m) => modelOf(own(maps, m), modelName) !== undefined);
+    if (candidateMaps.length === 0) continue;
+    const validOnAny = candidateMaps.some((startMap) => {
+      let curMap = startMap;
+      let curModel = modelName;
+      for (let i = 0; i < suffix.length; i++) {
+        const segment = suffix[i];
+        if (!segment) return false;
+        const entry = fieldOf(own(maps, curMap), curModel, segment);
+        if (!entry) return false;
+        if (i < suffix.length - 1) {
+          const target = relationTargetOf(entry, curMap);
+          if (!target) return false;
+          curMap = target.mapName;
+          curModel = target.modelName;
+        }
+      }
+      return true;
+    });
+    if (!validOnAny) {
+      violations.push(
+        `labels.models['${modelKey}'] does not match a field chain on model '${head}'`,
       );
     }
   }

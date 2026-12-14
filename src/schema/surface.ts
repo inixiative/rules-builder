@@ -30,7 +30,7 @@ import {
   walkLensPath,
 } from '@inixiative/json-rules';
 import type { ControlLabels } from './controlLabels';
-import { type DecorationLabels, decorOfField } from './decor';
+import { type DecorationLabels, hopDecor, type PathHop } from './decor';
 import type { OPERATOR_LABELS } from './operatorLabels';
 
 export type RuleBuilderSource = {
@@ -203,6 +203,15 @@ export type LensView = {
 /** A scope of a view: the visit at `at`, a key of `view.visit`. */
 export type ViewAt = { view: LensView; at: string };
 
+// Rejects empty paths, leading/trailing dots, consecutive dots, unquoted brackets, and
+// newlines inside quotes while accepting dotted names, bridge segments, and Json bracket keys.
+const VALID_FIELD_PATH = /^[^.[\]]+(?:\.[^.[\]]+|\[(?:\d+|"[^"\r\n]*"|'[^'\r\n]*')\])*$/;
+const isValidFieldPath = (path: string): boolean =>
+  typeof path === 'string' && VALID_FIELD_PATH.test(path);
+
+// Canonical dotted relation path (no brackets, no leading/trailing/double dots).
+const CANONICAL_DOTTED_PATH = /^[^.[\]]+(?:\.[^.[\]]+)*$/;
+
 /** A view over a lens or narrowing: each visit resolved on demand by json-rules' `lensVisit`
  *  (the gate's own rules, nothing enumerated) and kept. `sourceValues` attach each sourced
  *  field's fetched options at its path. */
@@ -211,12 +220,14 @@ export const createView = (lens: Lens | LensNarrowing, opts: ResolveOptions = {}
   const visits = new Map<string, ViewVisit | undefined>();
   const visit = (at: string): ViewVisit | undefined => {
     if (visits.has(at)) return visits.get(at);
-    const dot = at.indexOf('.');
-    const head = dot < 0 ? at : at.slice(0, dot);
-    const shown =
-      head === model
-        ? lensVisit(lens, dot < 0 ? '' : at.slice(dot + 1), { sourceValues: opts.sourceValues })
-        : null;
+    let shown: ReturnType<typeof lensVisit> = null;
+    if (at === model) {
+      shown = lensVisit(lens, '', { sourceValues: opts.sourceValues });
+    } else if (at.startsWith(`${model}.`)) {
+      const relationPath = at.slice(model.length + 1);
+      if (CANONICAL_DOTTED_PATH.test(relationPath))
+        shown = lensVisit(lens, relationPath, { sourceValues: opts.sourceValues });
+    }
     const out = shown
       ? { mapName: shown.mapName, model: shown.model, fields: shown.fields }
       : undefined;
@@ -435,26 +446,32 @@ export const genericOperators = (
 export const anchorPathOf = (scope: ViewAt): string =>
   scope.at === scope.view.model ? '' : scope.at.slice(scope.view.model.length + 1);
 
-// Rejects empty paths, leading/trailing dots, consecutive dots, unquoted brackets, and
-// newlines inside quotes while accepting dotted names, bridge segments, and Json bracket keys.
-const VALID_FIELD_PATH = /^[^.[\]]+(?:\.[^.[\]]+|\[(?:\d+|"[^"\r\n]*"|'[^'\r\n]*')\])*$/;
-const isValidFieldPath = (path: string): boolean =>
-  typeof path === 'string' && VALID_FIELD_PATH.test(path);
+/** The relation hops from the lens anchor down to `scope` (`[]` at the anchor). */
+export const anchorHopsOf = (scope: ViewAt): readonly PathHop[] => {
+  const scopeAnchorPath = anchorPathOf(scope);
+  if (!scopeAnchorPath || !CANONICAL_DOTTED_PATH.test(scopeAnchorPath)) return [];
+  const walked = walkLensPath(scope.view.lens, scopeAnchorPath);
+  return walked.outcome === 'resolved' ? walked.hops : [];
+};
 
 /** The selectable fields at one scope of a view — exactly what the lens shows on that path.
  *  Field, relation, icon, and value decor resolve through {@link DecorationLabels}:
- *  `paths[anchorPath]` → `fields[map:Model.field]` → `fields[Model.field]` → `models[target]` (relations). */
+ *  `paths[anchorPath]` → longest model-rooted suffix in `models` → target model in `models`. */
 export const describeScopeFields = (scope: ViewAt, opts: SurfaceOptions = {}): BuilderField[] => {
   const visit = visitOf(scope);
   if (!visit) return [];
-  const scopeAnchorPath = anchorPathOf(scope);
+  const hops: PathHop[] | undefined = opts.labels ? [...anchorHopsOf(scope)] : undefined;
+  const targetIndex = hops ? hops.length : 0;
   const out: BuilderField[] = [];
   for (const [name, entry] of Object.entries(visit.fields)) {
-    const anchorPath = scopeAnchorPath ? `${scopeAnchorPath}.${name}` : name;
     const relation = relationTargetOf(entry, visit.mapName) ?? undefined;
     const isList = entry.isList === true;
     const kind = fieldKindOf(entry);
-    const decor = decorOfField(opts.labels, anchorPath, visit.mapName, visit.model, name, relation);
+    let decor: ReturnType<typeof hopDecor> | undefined;
+    if (hops && opts.labels) {
+      hops[targetIndex] = { mapName: visit.mapName, model: visit.model, field: name };
+      decor = hopDecor(opts.labels, hops, targetIndex, relation, !relation);
+    }
 
     const operators = relation
       ? {
@@ -469,8 +486,8 @@ export const describeScopeFields = (scope: ViewAt, opts: SurfaceOptions = {}): B
 
     out.push({
       name,
-      label: decor.label ?? name,
-      icon: decor.icon,
+      label: decor?.label ?? name,
+      icon: decor?.icon,
       kind,
       isList,
       isBridge: entry.kind === 'bridge',
@@ -479,7 +496,7 @@ export const describeScopeFields = (scope: ViewAt, opts: SurfaceOptions = {}): B
       options: entry.options,
       groupBy: entry.groupBy,
       enumValues: entry.options?.map((o) => o.value) ?? entry.values,
-      enumLabels: mergeOptionLabels(entry.options, decor.valueLabels),
+      enumLabels: relation ? undefined : mergeOptionLabels(entry.options, decor?.valueLabels),
       acceptsSubPath: kind === 'Json',
     });
   }
@@ -497,23 +514,36 @@ export type FieldPathHop = {
   entry: FieldMapEntry;
   /** Relation target for relation/bridge hops; absent for scalar/enum/Json columns. */
   relation?: { mapName: string; modelName: string };
-  /** Display label from `DecorationLabels`, or `undefined` when undecorated. */
+  /** Display label for this hop on its own (`undefined` when undecorated). May differ from
+   *  `FieldPathSpan.label` when a longer leaf-first span compacts this hop with a later one. */
+  label?: string;
+  icon?: string;
+};
+
+export type FieldPathSpan = {
+  /** The hop(s) covered by this compacted breadcrumb unit (1 hop normally, 2+ when a multi-hop key compacted them). */
+  hops: readonly FieldPathHop[];
+  /** Display label for this span, or `undefined` when undecorated (always 1 hop when undecorated). */
   label?: string;
   icon?: string;
 };
 
 export type FieldPathDescription = {
-  /** Resolved hops starting from `scope` along `path`. Each hop carries its canonical `anchorPath`. */
+  /** Resolved individual hops starting from `scope` along `path`. Each hop carries its canonical `anchorPath`. */
   hops: readonly FieldPathHop[];
+  /** Right-to-left (leaf-first) compacted spans covering `hops`. */
+  spans: readonly FieldPathSpan[];
   /** Tail segments below a `Json` column (`[]` for non-Json paths or a bare Json column). */
   jsonSubPath: readonly string[];
-  /** Breadcrumb label chain: each hop's `label ?? field`, followed by `jsonSubPath`. */
+  /** Compacted breadcrumb labels: each span's `label ?? span.hops[0].field`, followed by `jsonSubPath`. */
   labels: readonly string[];
 };
 
 /**
- * Resolve `path` (dotted, from `scope`) through the lens via json-rules' `walkLensPath` and
- * attach each hop's display decor from `labels` (`paths` → `fields` → `models` for relations).
+ * Resolve `path` (dotted, from `scope`) through the lens via json-rules' `walkLensPath`,
+ * attach each hop's display decor from `labels` (`paths` → longest model-rooted suffix in
+ * `models` → target model in `models`), and compact multi-hop matches right-to-left (leaf-first)
+ * into `spans` and `labels`.
  *
  * Returns `undefined` where the path is malformed or the lens doesn't show it (unknown field,
  * relation left off, segment past a non-Json scalar). Paths below a `Json` column resolve at
@@ -528,38 +558,60 @@ export const describeFieldPath = (
   if (!isValidFieldPath(path)) return undefined;
   if (!visitOf(scope)) return undefined;
   const scopeAnchorPath = anchorPathOf(scope);
-  if (scopeAnchorPath && !isValidFieldPath(scopeAnchorPath)) return undefined;
-  const prefixHops = scopeAnchorPath ? pathSegments(scopeAnchorPath).length : 0;
+  const anchorHopOffset = scopeAnchorPath ? pathSegments(scopeAnchorPath).length : 0;
   const pathFromAnchor = scopeAnchorPath ? `${scopeAnchorPath}.${path}` : path;
   const walked = walkLensPath(scope.view.lens, pathFromAnchor);
   if (walked.outcome !== 'resolved') return undefined;
-  const scopedHops = walked.hops.slice(prefixHops);
-  if (scopedHops.length === 0) return undefined;
+  if (walked.hops.length <= anchorHopOffset) return undefined;
 
   const root = viewRoot(scope.view);
-  const hops: FieldPathHop[] = scopedHops.map((hop) => {
-    const hopScopePath = hop.relPath.join('.');
-    const anchorPath = hopScopePath ? `${hopScopePath}.${hop.field}` : hop.field;
+  const hops: FieldPathHop[] = [];
+  const spanStartIndices: number[] = [];
+
+  for (
+    let anchorHopIndex = anchorHopOffset;
+    anchorHopIndex < walked.hops.length;
+    anchorHopIndex++
+  ) {
+    const walkedHop = walked.hops[anchorHopIndex];
+    const hopScopePath = walkedHop.relPath.join('.');
+    const anchorPath = hopScopePath ? `${hopScopePath}.${walkedHop.field}` : walkedHop.field;
     const hopScope = viewAt(root, hopScopePath);
-    const relation = relationTargetOf(hop.entry, hop.mapName) ?? undefined;
-    const decor = decorOfField(labels, anchorPath, hop.mapName, hop.model, hop.field, relation);
-    return {
+    const entry = visitOf(hopScope)?.fields[walkedHop.field] ?? walkedHop.entry;
+    const relation = relationTargetOf(entry, walkedHop.mapName) ?? undefined;
+    const decor = labels ? hopDecor(labels, walked.hops, anchorHopIndex, relation) : undefined;
+    hops.push({
       scope: hopScope,
-      mapName: hop.mapName,
-      model: hop.model,
-      field: hop.field,
+      mapName: walkedHop.mapName,
+      model: walkedHop.model,
+      field: walkedHop.field,
       anchorPath,
-      entry: hop.entry,
+      entry,
       ...(relation ? { relation } : {}),
-      ...(decor.label !== undefined ? { label: decor.label } : {}),
-      ...(decor.icon !== undefined ? { icon: decor.icon } : {}),
-    };
-  });
+      ...(decor?.label !== undefined ? { label: decor.label } : {}),
+      ...(decor?.icon !== undefined ? { icon: decor.icon } : {}),
+    });
+    spanStartIndices.push(decor ? decor.spanStartIndex : anchorHopIndex);
+  }
+
+  const reversedSpans: FieldPathSpan[] = [];
+  for (let i = hops.length - 1; i >= 0; ) {
+    const hop = hops[i];
+    const spanStartInScope = Math.max(spanStartIndices[i] - anchorHopOffset, 0);
+    reversedSpans.push({
+      hops: hops.slice(spanStartInScope, i + 1),
+      ...(hop.label !== undefined ? { label: hop.label } : {}),
+      ...(hop.icon !== undefined ? { icon: hop.icon } : {}),
+    });
+    i = spanStartInScope - 1;
+  }
+  const spans = reversedSpans.reverse();
 
   return {
     hops,
+    spans,
     jsonSubPath: walked.jsonSubPath,
-    labels: [...hops.map((h) => h.label ?? h.field), ...walked.jsonSubPath],
+    labels: [...spans.map((s) => s.label ?? s.hops[0].field), ...walked.jsonSubPath],
   };
 };
 

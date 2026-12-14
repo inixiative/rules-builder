@@ -70,6 +70,7 @@ export type {
   FieldDecor,
   FieldPathDescription,
   FieldPathHop,
+  FieldPathSpan,
   LensBuilderSource,
   LensLoopOption,
   LensScope,

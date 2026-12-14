@@ -78,21 +78,21 @@ describe('describeFacets — leaf facets', () => {
     expect(f.icon).toBe('💰');
   });
 
-  test('relabels structurally; a path key wins over a structural key', () => {
-    const structural = byName({
+  test('relabels by model-rooted key; an anchor-rooted path key wins on conflict', () => {
+    const byModel = byName({
       facets: [{ path: 'account.industry' }],
-      labels: { fields: { 'Account.industry': { label: 'Industry' } } },
+      labels: { models: { 'Account.industry': { label: 'Industry' } } },
     })['account.industry'];
-    expect(structural.label).toBe('Industry');
+    expect(byModel.label).toBe('Industry');
 
-    const path = byName({
+    const byPath = byName({
       facets: [{ path: 'account.industry' }],
       labels: {
-        fields: { 'Account.industry': { label: 'Structural' } },
+        models: { 'Account.industry': { label: 'Model-rooted' } },
         paths: { 'account.industry': { label: 'Path' } },
       },
     })['account.industry'];
-    expect(path.label).toBe('Path');
+    expect(byPath.label).toBe('Path');
   });
 
   test('drops an unresolvable path', () => {

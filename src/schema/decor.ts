@@ -8,23 +8,30 @@ export type FieldDecor = Decor & {
 };
 
 export type DecorationLabels = {
-  /** Map decor — `"salesforce"`. (Reserved.) */
-  maps?: Record<string, Decor>;
-  /** Model decor, keyed `map:Model` or `Model` — retags the anchor group, enclosing scopes,
-   *  and relation fields when no more specific path or field decor names the relation. */
-  models?: Record<string, Decor>;
-  /** Structural field decor, keyed `map:Model.field` or `Model.field`. Applies to every visit
-   *  of that model's field unless overridden by `paths`. */
-  fields?: Record<string, FieldDecor>;
-  /** Positional field decor, keyed by dotted path from the lens anchor (`'name'`,
-   *  `'account.industry'`, `'orders.account.name'`). Wins over `fields` and `models`. */
+  /** Model-rooted decor (0, 1, or N hops from a model — reusable across lenses and visits):
+   *  - 0 hops (`'map:Model'` / `'Model'`): retags the anchor group, enclosing scopes, and relation hops
+   *  - 1 hop (`'map:Model.field'` / `'Model.field'`): labels a model's field wherever it appears
+   *  - N hops (`'map:Model.rel.field'` / `'Model.rel.field'`): labels and compacts a multi-hop suffix */
+  models?: Record<string, FieldDecor>;
+  /** Anchor-rooted decor, keyed by exact canonical dotted path from the lens anchor (`'name'`,
+   *  `'orders'`, `'data.submission'`, `'orders.account.name'`, `'salesforce:Contact.arr'`).
+   *  Wins over `models` and compacts all hops from the anchor through that position. Validated
+   *  against the lens by `validateDecoration`. */
   paths?: Record<string, FieldDecor>;
 };
 
-type ResolvedFieldDecor = {
+export type PathHop = {
+  mapName: string;
+  model: string;
+  field: string;
+};
+
+type ResolvedHopDecor = {
   label?: string;
   icon?: string;
   valueLabels?: Record<string, string>;
+  /** Earliest hop index in `hops` compacted by the matched `label` (`hopIndex` when undecorated). */
+  spanStartIndex: number;
 };
 
 /** The label/icon for a model (or bridge target), keyed `map:Model` or `Model`.
@@ -46,48 +53,89 @@ export const modelDecor = (
 };
 
 /**
- * The one field-decor resolver shared by `describeScopeFields`, `describeFieldPath`,
+ * The one hop-decor resolver shared by `describeScopeFields`, `describeFieldPath`,
  * `describeFacets`, and `lensScopeSurface`.
  *
- * Each property (`label`, `icon`, and each entry of `values`) resolves independently,
- * own-property only, in order:
- * 1. `paths[anchorPath]` (exact position from the lens anchor)
- * 2. `fields['map:Model.field']`
- * 3. `fields['Model.field']`
- * 4. `models` for the target model (relation fields only, `map:Model` before `Model`)
+ * Given the hops from the lens anchor and target `hopIndex`, checks candidates from
+ * longest/most-specific to shortest in a single pass (own-property only):
+ * 1. `paths[anchorPath]` (compacts hops `0..hopIndex`)
+ * 2. `models['map:Model.suffix']`, then `models['Model.suffix']` for `start = 0..hopIndex`
+ *    (compacts hops `start..hopIndex`, longest suffix first)
+ * 3. `models['map:Target']`, then `models['Target']` for relation hops (1-hop span)
+ *
+ * `label`, `icon`, and each entry of `values` resolve independently (first writer wins).
+ * Only a matched `label` determines `spanStartIndex` — an icon-only or values-only entry
+ * never compacts ancestor hops.
  */
-export const decorOfField = (
+export const hopDecor = (
   labels: DecorationLabels | undefined,
-  anchorPath: string,
-  mapName: string,
-  modelName: string,
-  field: string,
+  hops: readonly PathHop[],
+  hopIndex: number,
   relation?: { mapName: string; modelName: string },
-): ResolvedFieldDecor => {
-  if (!labels) return {};
+  includeValues = false,
+): ResolvedHopDecor => {
+  if (!labels || hopIndex < 0 || hopIndex >= hops.length) return { spanStartIndex: hopIndex };
   const paths = labels.paths ?? undefined;
-  const fields = labels.fields ?? undefined;
-  const byPath = own(paths, anchorPath);
-  const byQualifiedField = own(fields, `${mapName}:${modelName}.${field}`);
-  const byBareField = own(fields, `${modelName}.${field}`);
-  const byTarget = relation ? modelDecor(labels, relation.mapName, relation.modelName) : undefined;
+  const models = labels.models ?? undefined;
+  if (!paths && !models) return { spanStartIndex: hopIndex };
 
-  const label = byPath?.label ?? byQualifiedField?.label ?? byBareField?.label ?? byTarget?.label;
-  const icon = byPath?.icon ?? byQualifiedField?.icon ?? byBareField?.icon ?? byTarget?.icon;
-
+  let label: string | undefined;
+  let spanStartIndex = hopIndex;
+  let icon: string | undefined;
   let valueLabels: Record<string, string> | undefined;
-  for (const source of [byBareField?.values, byQualifiedField?.values, byPath?.values]) {
-    if (!source) continue;
-    for (const [value, decor] of Object.entries(source)) {
-      if (decor?.label !== undefined) {
-        valueLabels ??= {};
-        Object.defineProperty(valueLabels, value, {
-          value: decor.label,
-          enumerable: true,
-          writable: true,
-          configurable: true,
-        });
+
+  const apply = (decor: FieldDecor | undefined, startHopIndex: number, withValues: boolean) => {
+    if (!decor) return;
+    if (label === undefined && decor.label !== undefined) {
+      label = decor.label;
+      spanStartIndex = startHopIndex;
+    }
+    if (icon === undefined && decor.icon !== undefined) {
+      icon = decor.icon;
+    }
+    if (withValues && decor.values) {
+      for (const [value, valueDecor] of Object.entries(decor.values)) {
+        if (
+          valueDecor?.label !== undefined &&
+          (!valueLabels || !Object.hasOwn(valueLabels, value))
+        ) {
+          valueLabels ??= {};
+          Object.defineProperty(valueLabels, value, {
+            value: valueDecor.label,
+            enumerable: true,
+            writable: true,
+            configurable: true,
+          });
+        }
       }
+    }
+  };
+
+  const done = () => !includeValues && label !== undefined && icon !== undefined;
+
+  // Build suffixes right-to-left once; index 0 is the full anchorPath.
+  const suffixes = new Array<string>(hopIndex + 1);
+  suffixes[hopIndex] = hops[hopIndex].field;
+  for (let i = hopIndex - 1; i >= 0; i--) {
+    suffixes[i] = `${hops[i].field}.${suffixes[i + 1]}`;
+  }
+
+  if (paths) {
+    apply(own(paths, suffixes[0]), 0, includeValues);
+  }
+
+  if (models && !done()) {
+    for (let start = 0; start <= hopIndex && !done(); start++) {
+      const origin = hops[start];
+      const suffix = suffixes[start];
+      apply(own(models, `${origin.mapName}:${origin.model}.${suffix}`), start, includeValues);
+      if (done()) break;
+      apply(own(models, `${origin.model}.${suffix}`), start, includeValues);
+    }
+
+    if (relation && (label === undefined || icon === undefined)) {
+      apply(own(models, `${relation.mapName}:${relation.modelName}`), hopIndex, false);
+      apply(own(models, relation.modelName), hopIndex, false);
     }
   }
 
@@ -95,5 +143,6 @@ export const decorOfField = (
     ...(label !== undefined ? { label } : {}),
     ...(icon !== undefined ? { icon } : {}),
     ...(valueLabels !== undefined ? { valueLabels } : {}),
+    spanStartIndex,
   };
 };

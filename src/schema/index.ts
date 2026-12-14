@@ -48,6 +48,7 @@ export type {
   BuilderField,
   FieldPathDescription,
   FieldPathHop,
+  FieldPathSpan,
   LensBuilderSource,
   LensView,
   NarrowingLayer,
