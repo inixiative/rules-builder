@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { type Bridge, type Condition, check, type FieldMap } from '@inixiative/json-rules';
+import { keyBy } from 'lodash-es';
 import {
   consumedTopFields,
   type Decoration,
@@ -54,7 +55,7 @@ const bridges: Bridge[] = [
 const lens = openView({ maps: { prisma, salesforce }, bridges, mapName: 'prisma', model: 'User' });
 
 const byName = (decoration: Decoration) =>
-  Object.fromEntries(describeFacets(viewRoot(lens), decoration).map((f) => [f.name, f]));
+  keyBy(describeFacets(viewRoot(lens), decoration), 'name');
 
 describe('describeFacets — leaf facets', () => {
   test('hoists a same-map relation leaf; name is the full path so emit is unchanged', () => {
@@ -78,23 +79,21 @@ describe('describeFacets — leaf facets', () => {
     expect(f.icon).toBe('💰');
   });
 
-  test('relabels structurally; a path key wins over a structural key', () => {
-    const structural = byName({
+  test('relabels by model-rooted key; an anchor-rooted path key wins on conflict', () => {
+    const byModel = byName({
       facets: [{ path: 'account.industry' }],
-      labels: { fields: { 'Account.industry': { label: 'Industry' } } },
+      labels: { models: { 'Account.industry': { label: 'Industry' } } },
     })['account.industry'];
-    expect(structural.label).toBe('Industry');
+    expect(byModel.label).toBe('Industry');
 
-    const path = byName({
+    const byPath = byName({
       facets: [{ path: 'account.industry' }],
       labels: {
-        fields: {
-          'Account.industry': { label: 'Structural' },
-          'account.industry': { label: 'Path' },
-        },
+        models: { 'Account.industry': { label: 'Model-rooted' } },
+        paths: { 'account.industry': { label: 'Path' } },
       },
     })['account.industry'];
-    expect(path.label).toBe('Path');
+    expect(byPath.label).toBe('Path');
   });
 
   test('drops an unresolvable path', () => {

@@ -2,8 +2,9 @@ export type { SourceValues } from '@inixiative/json-rules';
 export { AGGREGATE_MODE_LABELS } from './aggregateModeLabels';
 export type { ControlLabels } from './controlLabels';
 export { CONTROL_LABELS } from './controlLabels';
+export type { Decor, DecorationLabels, FieldDecor } from './decor';
+export { modelDecor } from './decor';
 export type {
-  Decor,
   Decoration,
   Facet,
   FacetCondition,
@@ -15,7 +16,6 @@ export type {
 export {
   branchFields,
   consumedTopFields,
-  decorationSurfaceOptions,
   describeFacets,
   facetBranchScope,
   facetElementLeaf,
@@ -24,10 +24,8 @@ export {
   leadingIdentityCount,
   leadingWhereCount,
   matchFacet,
-  modelDecor,
   modelFacets,
   presetSeed,
-  relabelRelations,
   scopedDecoration,
   scopedFacetId,
   selectorsApply,
@@ -48,6 +46,9 @@ export { lensScopeSurface, useLensScopeSurface } from './lensScopeSurface';
 export { OPERATOR_LABELS } from './operatorLabels';
 export type {
   BuilderField,
+  FieldPathDescription,
+  FieldPathHop,
+  FieldPathSpan,
   LensBuilderSource,
   LensView,
   NarrowingLayer,
@@ -61,7 +62,7 @@ export {
   builderSource,
   composeNarrowed,
   createView,
-  describeModelFields,
+  describeFieldPath,
   describeScopeFields,
   rawView,
   resolve,

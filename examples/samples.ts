@@ -9,6 +9,7 @@ import {
   materializeSources,
   type SourceValues,
 } from '@inixiative/json-rules';
+import { keyBy, mapValues } from 'lodash-es';
 import type { Decoration } from '../src';
 import type { SavedLens, SavedNarrowing, Workspace } from './workspace';
 import { emptyWorkspace } from './workspace';
@@ -189,10 +190,12 @@ export const sampleRows: Record<string, Record<string, unknown>[]> = {
 export const sampleSourceValues = (lens: Lens | LensNarrowing): SourceValues[] => {
   const root = getLensRoot(lens);
   const bridges = (root.bridges ?? []).filter(isJoinedBridge);
-  const raw = Object.fromEntries(
-    bridges
-      .flatMap((b) => b.endpoints)
-      .map((e) => [`${e.fieldMap}:${e.model}`, sampleRows[e.model] ?? []]),
+  const raw = mapValues(
+    keyBy(
+      bridges.flatMap((b) => b.endpoints),
+      (e) => `${e.fieldMap}:${e.model}`,
+    ),
+    (e) => sampleRows[e.model] ?? [],
   );
   try {
     const index = indexBridges(root, raw);
@@ -274,21 +277,20 @@ export const segmentDecoration: Decoration = {
     models: {
       'app:User': { label: 'Advocate', icon: '⭐' },
       'crm:Account': { label: 'Salesforce Account', icon: '💼' },
-    },
-    fields: {
       'User.tier': { label: 'Plan', icon: '⭐' },
       'User.email': { label: 'Email', icon: '⭐' },
-      'User.role': { label: 'Role', icon: '⭐' },
+      'User.role': {
+        label: 'Role',
+        icon: '⭐',
+        values: {
+          admin: { label: 'Administrator' },
+          member: { label: 'Member' },
+          guest: { label: 'Guest' },
+        },
+      },
       'User.active': { label: 'Active', icon: '⭐' },
       'User.createdAt': { label: 'Signup Date', icon: '⭐' },
       'User.enrichments': { label: 'Custom Fields (raw)' },
-    },
-    values: {
-      'User.role': {
-        admin: { label: 'Administrator' },
-        member: { label: 'Member' },
-        guest: { label: 'Guest' },
-      },
     },
   },
 };

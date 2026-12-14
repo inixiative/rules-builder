@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import type { FieldMap } from '@inixiative/json-rules';
+import { keyBy } from 'lodash-es';
 import { lensScopeSurface } from '../src/schema/lensScopeSurface';
 import { composeNarrowed, withAllRelations } from '../src/schema/surface';
 
@@ -72,8 +73,8 @@ const lens = composeNarrowed({
 const surface = (opts = {}) => {
   const { values, loops } = lensScopeSurface(lens, opts);
   return {
-    values: Object.fromEntries(values.map((o) => [o.path, o])),
-    loops: Object.fromEntries(loops.map((o) => [o.path, o])),
+    values: keyBy(values, 'path'),
+    loops: keyBy(loops, 'path'),
   };
 };
 
@@ -198,15 +199,22 @@ describe('lensScopeSurface', () => {
     expect(values.email.isList).toBe(false);
   });
 
-  test('labels override by path, for values and loops alike', () => {
+  test('labels override by path or model-rooted suffix for values and loops alike', () => {
     const { values, loops } = surface({
       labels: {
-        'account.owner.name': 'Account owner',
-        'account.opportunities': 'Opportunities',
+        models: {
+          FanMission: { label: 'Missions' },
+          'Recipient.email': { label: 'Email address' },
+          'Account.owner.name': { label: 'Owner name' },
+        },
+        paths: {
+          'account.opportunities': { label: 'Opportunities' },
+        },
       },
     });
-    expect(values['account.owner.name'].label).toBe('Account owner');
+    expect(values.email.label).toBe('Email address');
+    expect(values['account.owner.name'].label).toBe('Owner name');
     expect(loops['account.opportunities'].label).toBe('Opportunities');
-    expect(loops.fanMissions.label).toBe('fanMissions');
+    expect(loops.fanMissions.label).toBe('Missions');
   });
 });

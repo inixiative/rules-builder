@@ -1,7 +1,7 @@
 import type { FieldMap } from '@inixiative/field-map';
-import { createLens, projectLens } from '@inixiative/json-rules';
+import { createLens } from '@inixiative/json-rules';
 import { useEffect, useMemo, useState } from 'react';
-import { describeModelFields } from '../../src/schema/surface';
+import { createView, describeScopeFields, viewRoot } from '../../src/schema/surface';
 import { Badge, EditorHeader, Empty, Panel, Row, Select, tokens } from '../ui';
 import { lensInput, type SavedLens } from '../workspace';
 import type { TabProps } from './types';
@@ -41,7 +41,7 @@ export const LensEditor = ({ ws, patch, selected }: TabProps & { selected?: stri
     if (!draft.mapName || !draft.model || !ws.maps[draft.mapName]?.models[draft.model]) return [];
     try {
       const lens = createLens(lensInput(ws, draft));
-      return describeModelFields(projectLens(lens, { by: 'model' }), draft.mapName, draft.model);
+      return describeScopeFields(viewRoot(createView(lens)));
     } catch {
       return [];
     }

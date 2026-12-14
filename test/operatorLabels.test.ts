@@ -1,7 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import type { FieldMap } from '@inixiative/json-rules';
 import { buildRoot, type GroupNode, type LeafNode } from '../src/builder/buildNodes';
-import { decorationSurfaceOptions } from '../src/schema/decoration';
 import { OPERATOR_LABELS } from '../src/schema/operatorLabels';
 import {
   describeScopeFields,
@@ -58,9 +57,9 @@ describe('operator options', () => {
 
 describe('field icons from a decoration', () => {
   test('reach the field options', () => {
-    const surfaceOpts = decorationSurfaceOptions({
-      labels: { fields: { 'User.tier': { label: 'Plan', icon: 'lucide:star' } } },
-    });
+    const surfaceOpts: SurfaceOptions = {
+      labels: { models: { 'User.tier': { label: 'Plan', icon: 'lucide:star' } } },
+    };
     const tier = describeScopeFields(viewRoot(lens), surfaceOpts).find((f) => f.name === 'tier');
     expect([tier?.label, tier?.icon]).toEqual(['Plan', 'lucide:star']);
   });

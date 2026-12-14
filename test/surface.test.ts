@@ -1,8 +1,10 @@
 import { describe, expect, test } from 'bun:test';
 import { createLens, type FieldMap } from '@inixiative/json-rules';
+import { keyBy } from 'lodash-es';
 import {
-  describeModelFields,
+  createView,
   describeScopeFields,
+  type SurfaceOptions,
   valueShapeForOperator,
   viewRoot,
 } from '../src/schema/surface';
@@ -30,10 +32,10 @@ const map: FieldMap = {
 };
 
 const lens = openView({ maps: { app: map }, mapName: 'app', model: 'User' });
-const fields = (opts = {}) =>
-  Object.fromEntries(describeScopeFields(viewRoot(lens), opts).map((f) => [f.name, f]));
+const fields = (opts: SurfaceOptions = {}) =>
+  keyBy(describeScopeFields(viewRoot(lens), opts), 'name');
 
-describe('describeModelFields — operators by kind', () => {
+describe('describeScopeFields — operators by kind', () => {
   test('string field offers string operators (contains/startsWith), not array ops', () => {
     const f = fields().email;
     expect(f.kind).toBe('String');
@@ -72,7 +74,7 @@ describe('describeModelFields — operators by kind', () => {
   });
 });
 
-describe('describeModelFields — target intersection', () => {
+describe('describeScopeFields — target intersection', () => {
   test('matches is dropped when toPrisma is a required target', () => {
     const withPrisma = fields({ targets: ['check', 'toPrisma'] }).email;
     const checkOnly = fields({ targets: ['check'] }).email;
@@ -81,12 +83,12 @@ describe('describeModelFields — target intersection', () => {
   });
 
   test('labels decorate field names', () => {
-    const f = fields({ labels: { 'User.email': 'Email Address' } }).email;
+    const f = fields({ labels: { models: { 'User.email': { label: 'Email Address' } } } }).email;
     expect(f.label).toBe('Email Address');
   });
 });
 
-describe('describeModelFields — pseudo-enums and unknown types', () => {
+describe('describeScopeFields — pseudo-enums and unknown types', () => {
   test('a value-bearing scalar (hydrated table) surfaces enumValues but keeps its kind', () => {
     const m: FieldMap = {
       models: {
@@ -125,9 +127,13 @@ describe('describeModelFields — pseudo-enums and unknown types', () => {
       enums: { UserRole: ['admin', 'member', 'guest'] },
     };
     const lens = createLens({ maps: { app: colliding }, mapName: 'app', model: 'User' });
-    const fields = describeModelFields(lens, 'app', 'User');
-    expect(fields.find((f) => f.name === 'role')?.enumValues).toEqual(['admin', 'member', 'guest']);
-    expect(fields.find((f) => f.name === 'tag')?.enumValues).toBeUndefined();
+    const described = describeScopeFields(viewRoot(createView(lens)));
+    expect(described.find((f) => f.name === 'role')?.enumValues).toEqual([
+      'admin',
+      'member',
+      'guest',
+    ]);
+    expect(described.find((f) => f.name === 'tag')?.enumValues).toBeUndefined();
   });
 });
 

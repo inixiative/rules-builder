@@ -61,7 +61,7 @@ Paths address nodes on the builder's shape (`normalizeGroups`). Every edit retur
 | resolve | `createView`, `rawView` | A view over a lens or narrowing; the view of a raw record (every column and relation). |
 | scope | `viewRoot`, `viewAt`, `visitOf` | The anchor's scope; the scope at a relation path; the visit a scope sits on. |
 | describe | `describeScopeFields` | The selectable fields at one scope, exactly what the lens shows there. |
-| describe | `describeModelFields` | A model's selectable fields unioned over its visits (prefer `describeScopeFields`). |
+| describe | `describeFieldPath` | The hops along a dotted path from a scope through json-rules' `walkLensPath`, labeled from `DecorationLabels` (`paths` → longest model-rooted suffix in `models` → target model in `models`), with right-to-left compacted `spans`, any `jsonSubPath` tail, and breadcrumb `labels`; `undefined` where the lens doesn't show the path. |
 | describe | `lensScopeSurface`, `useLensScopeSurface` | What a lens shows at one scope, split into flat `values` and `loops`. |
 | describe | `valueShapeForOperator` | The value input an operator takes. |
 | describe | `OPERATOR_LABELS`, `AGGREGATE_MODE_LABELS` | The default English label of every operator and aggregate mode a builder offers. |
@@ -73,13 +73,13 @@ Paths address nodes on the builder's shape (`normalizeGroups`). Every edit retur
 | --- | --- | --- |
 | describe | `describeFacets`, `useFacetFields` | A decoration's facets as builder fields beside the anchor surface. |
 | describe | `branchFields`, `facetBranchScope`, `facetElementLeaf` | A branch facet's field surface and scope; an element leaf with its `kind` override. |
-| describe | `modelDecor`, `modelFacets`, `decorationSurfaceOptions`, `relabelRelations` | A model's label and icon, its facets, the decoration's labels as `SurfaceOptions`, relations relabeled by target. |
+| describe | `modelDecor`, `modelFacets` | A model's label and icon, and its per-model facets. |
 | match | `matchFacet`, `scopedDecoration`, `selectorsApply`, `isPreset` | The facet a node matches; the decoration a nested scope matches against; whether a facet's selectors apply; whether it is a preset. |
 | identify | `facetId`, `scopedFacetId`, `stampFacetIds` | A facet's stable id; scope-qualified; stamped onto every recognizable node. |
 | count | `leadingWhereCount`, `leadingIdentityCount`, `consumedTopFields` | How many leading conditions are a facet's identity; the top fields a decoration consumes wholesale. |
 | read | `whereConditions`, `variableSlots`, `presetSeed` | A `where` as its leading conditions; a preset's variable slots; the condition a preset inserts. |
 | write | `writeSelectorClause` | Write a selector clause into a facet's block (the one write site). |
-| validate | `validateDecoration` | The violations that would let facets collide on rehydration. |
+| validate | `validateDecoration` | The violations that would let facets collide on rehydration or leave dead/invalid keys in `labels.paths` or `labels.models`. |
 
 ## Saved rules
 

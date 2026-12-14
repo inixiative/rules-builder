@@ -49,7 +49,7 @@ const lens = resolve(withAllRelations(source), { sourceValues });
 const fields = describeScopeFields(viewRoot(lens));
 const tier = fields.find((f) => f.name === 'tier');
 
-describe('describeModelFields — grouped source options keep their provenance', () => {
+describe('describeScopeFields — grouped source options keep their provenance', () => {
   test('field.options carries the surface options verbatim, group included', () => {
     expect(tier?.options).toEqual([
       { value: 'gold', groups: ['level'] },

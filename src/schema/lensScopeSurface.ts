@@ -6,7 +6,17 @@ import {
   relationTargetOf,
 } from '@inixiative/json-rules';
 import { useMemo } from 'react';
-import { createView, fieldKindOf, type ViewAt, viewAt, viewRoot, visitOf } from './surface';
+import { type DecorationLabels, hopDecor, type PathHop } from './decor';
+import {
+  anchorHopsOf,
+  anchorPathOf,
+  createView,
+  fieldKindOf,
+  type ViewAt,
+  viewAt,
+  viewRoot,
+  visitOf,
+} from './surface';
 
 /** One pickable value-location in a lens. `path` is dotted from the start model
  *  (e.g. `tier`, `account.industry`). The shared atom behind a rule's `field`
@@ -25,21 +35,18 @@ export type LensValueOption = {
   acceptsSubPath?: boolean;
 };
 
-/** The pickable option for one leaf (scalar/enum) field at `path`. Enum values are the
- *  ones the lens allows at that visit. Shared by every walk over a lens so they all emit
- *  the same option shape. */
-export const leafOption = (
+const leafOption = (
   name: string,
   entry: FieldMapEntry,
   path: string,
-  labels?: Record<string, string>,
+  label?: string,
 ): LensValueOption => {
   const kind = fieldKindOf(entry);
   return {
     path,
     field: name,
     kind,
-    label: labels?.[path] ?? name,
+    label: label ?? name,
     isList: entry.isList === true,
     values: entry.values,
     acceptsSubPath: kind === 'Json',
@@ -72,8 +79,9 @@ export type LensScopeSurfaceOptions = {
   /** Where the scope starts: a dotted relation path from the lens anchor — a loop's `at`.
    *  The anchor by default. */
   at?: string;
-  /** path → display label override, applied to values and loops alike. */
-  labels?: Record<string, string>;
+  /** Structured decoration labels (`paths` and `models`) — resolved by the same
+   *  precedence as {@link describeScopeFields} and {@link describeFieldPath}. */
+  labels?: DecorationLabels;
 };
 
 /**
@@ -94,29 +102,44 @@ export const lensScopeSurface = (
   const values: LensValueOption[] = [];
   const loops: LensLoopOption[] = [];
 
-  const walk = (scope: ViewAt, prefix: string): void => {
+  const anchorHops: PathHop[] | undefined = opts.labels ? [...anchorHopsOf(start)] : undefined;
+
+  const walk = (scope: ViewAt, relativePrefix: string): void => {
     const visit = visitOf(scope);
     if (!visit) return;
+    const scopeAnchorPath = anchorPathOf(scope);
 
     for (const [name, entry] of Object.entries(visit.fields)) {
-      const path = prefix ? `${prefix}.${name}` : name;
-      const target = relationTargetOf(entry, visit.mapName);
-      if (target) {
-        const next = viewAt(scope, name);
+      const path = relativePrefix ? `${relativePrefix}.${name}` : name;
+      const relation = relationTargetOf(entry, visit.mapName) ?? undefined;
+      if (anchorHops) {
+        anchorHops.push({ mapName: visit.mapName, model: visit.model, field: name });
+      }
+      if (relation) {
         if (entry.isList === true) {
+          const anchorPath = scopeAnchorPath ? `${scopeAnchorPath}.${name}` : name;
+          const label =
+            anchorHops && opts.labels
+              ? hopDecor(opts.labels, anchorHops, anchorHops.length - 1, relation).label
+              : undefined;
           loops.push({
             path,
-            at: next.at.slice(next.at.indexOf('.') + 1),
+            at: anchorPath,
             field: name,
-            label: opts.labels?.[path] ?? name,
-            relation: target,
+            label: label ?? name,
+            relation,
           });
-          continue;
+        } else {
+          walk(viewAt(scope, name), path);
         }
-        walk(next, path);
-        continue;
+      } else {
+        const label =
+          anchorHops && opts.labels
+            ? hopDecor(opts.labels, anchorHops, anchorHops.length - 1).label
+            : undefined;
+        values.push(leafOption(name, entry, path, label));
       }
-      values.push(leafOption(name, entry, path, opts.labels));
+      if (anchorHops) anchorHops.pop();
     }
   };
 

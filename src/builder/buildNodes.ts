@@ -31,6 +31,7 @@ import {
 } from '../core/tree';
 import { AGGREGATE_MODE_LABELS } from '../schema/aggregateModeLabels';
 import { CONTROL_LABELS, type ControlLabels } from '../schema/controlLabels';
+import { modelDecor } from '../schema/decor';
 import {
   consumedTopFields,
   type Decoration,
@@ -45,11 +46,10 @@ import {
   leadingIdentityCount,
   leadingWhereCount,
   matchFacet,
-  modelDecor,
-  relabelRelations,
   retargetTypedValueRows,
   scopedDecoration,
   selectorsApply,
+  surfaceOptionsWithLabels,
   typedValueFieldFor,
   type Variable,
   variableSlots,
@@ -188,7 +188,7 @@ export type VariableControl = {
   /** The field's label in the slot's own scope — what names the control. */
   label?: string;
   variable: Variable;
-  /** `variable.options`, labeled through `valueLabels` where a label exists. */
+  /** `variable.options`, labeled through the field's `values` where a label exists. */
   options?: { value: unknown; label: string }[];
   /** The live control: a leaf's {@link ValueControl}, or an aggregate rule's
    *  threshold control ({@link AggregateControl.value}). */
@@ -514,16 +514,31 @@ const leafIssues = (scope: Scope, node: Condition, path: RulePath, ctx: Ctx): Va
   ];
 };
 
-const scopeLabel = (scope: Scope, ctx: Ctx): string => {
-  const visit = visitOf(scope.at);
-  if (!visit) return scope.at.at;
-  return modelDecor(ctx.decoration, visit.mapName, visit.model).label ?? visit.model;
-};
-
-/** The root/anchor group's retag (`labels.models`), if any. */
 const rootLabel = (scope: Scope, ctx: Ctx): string | undefined => {
   const visit = visitOf(scope.at);
-  return visit ? modelDecor(ctx.decoration, visit.mapName, visit.model).label : undefined;
+  return visit ? modelDecor(ctx.surfaceOpts.labels, visit.mapName, visit.model).label : undefined;
+};
+
+const scopeLabel = (scope: Scope, ctx: Ctx): string =>
+  rootLabel(scope, ctx) ?? visitOf(scope.at)?.model ?? scope.at.at;
+
+const hoistBadge = (
+  facet: Facet | undefined,
+  scopeFields: BuilderField[],
+  fallbackLabel: string,
+  fallbackField?: BuilderField,
+): HoistBadge | undefined => {
+  if (!facet) return undefined;
+  const id = facetId(facet);
+  const needsDecor = !isPreset(facet) && (facet.label === undefined || facet.icon === undefined);
+  const decorField = needsDecor
+    ? (scopeFields.find((f) => f.name === id) ?? fallbackField)
+    : undefined;
+  return {
+    id,
+    label: facet.label ?? decorField?.label ?? fallbackLabel,
+    icon: facet.icon ?? decorField?.icon,
+  };
 };
 
 const prefixedOptions = (fields: BuilderField[], prefix: string): PickOption[] =>
@@ -844,9 +859,7 @@ const buildLeaf = (
   const valueMode: 'value' | 'path' | 'bind' =
     rec.bind !== undefined ? 'bind' : rec.path !== undefined ? 'path' : 'value';
   const leafMatch = scope.decoration ? matchFacet(scope.at, scope.decoration, node) : undefined;
-  const leafHoist: HoistBadge | undefined = leafMatch
-    ? { id: facetId(leafMatch), label: leafMatch.label ?? baseName ?? '', icon: leafMatch.icon }
-    : undefined;
+  const leafHoist = hoistBadge(leafMatch, scope.fields, baseName ?? '', declared);
 
   const leaf: LeafNode = {
     kind: 'leaf',
@@ -1042,10 +1055,7 @@ const buildArray = (
   const relScope: Scope =
     relAt && rel
       ? (() => {
-          const relFields = relabelRelations(
-            describeScopeFields(relAt, ctx.surfaceOpts),
-            ctx.decoration,
-          );
+          const relFields = describeScopeFields(relAt, ctx.surfaceOpts);
           const retyped = overrideLeaf
             ? relFields.map((f) => (f.name === overrideLeaf.name ? { ...f, ...overrideLeaf } : f))
             : relFields;
@@ -1312,13 +1322,7 @@ const buildArray = (
       },
       valid: field !== undefined,
     },
-    hoist: matchedFacet
-      ? {
-          id: facetId(matchedFacet),
-          label: matchedFacet.label ?? fieldName ?? '',
-          icon: matchedFacet.icon,
-        }
-      : undefined,
+    hoist: hoistBadge(matchedFacet, scope.fields, fieldName ?? ''),
     selectors: selectorFacet?.selectors,
     selectorClauses: selectorFacet ? selectorClauseNodes : undefined,
     setSelectorClause: selectorFacet
@@ -1511,20 +1515,14 @@ const buildGroup = (
   const groupScope: Scope = branch
     ? {
         at: scope.at,
-        fields: relabelRelations(branch.fields, ctx.decoration),
+        fields: branch.fields,
         ancestors: scope.ancestors,
         via: scope.via,
       }
     : scope;
   // The facet actually applied to this group: a preset (anywhere) or a branch (nested).
   const groupFacet = preset ? matched : branchFacet;
-  const groupHoist: HoistBadge | undefined = groupFacet
-    ? {
-        id: facetId(groupFacet),
-        label: groupFacet.label ?? branch?.prefix ?? '',
-        icon: groupFacet.icon,
-      }
-    : undefined;
+  const groupHoist = hoistBadge(groupFacet, scope.fields, branch?.prefix ?? '');
 
   // The root/anchor group can be retagged via `labels.models`; a facet shows its name.
   const groupLabel = groupHoist?.label ?? (path.length === 0 ? rootLabel(scope, ctx) : undefined);
@@ -1718,14 +1716,15 @@ export const buildRoot = (
   opts: { decoration?: Decoration; surfaceOpts?: SurfaceOptions } = {},
 ): BuilderNode => {
   const normalized = asRoot(root);
+  const surfaceOpts = surfaceOptionsWithLabels(opts.decoration?.labels, opts.surfaceOpts);
   const ctx: Ctx = {
     root: normalized,
     maxDepth,
     commit,
     view,
     decoration: opts.decoration,
-    surfaceOpts: opts.surfaceOpts ?? {},
-    controlLabels: controlLabelsOf(opts.surfaceOpts ?? {}),
+    surfaceOpts,
+    controlLabels: controlLabelsOf(surfaceOpts),
     schema: schemaOf(view.lens),
   };
   if (ctx.surfaceOpts.positive)
