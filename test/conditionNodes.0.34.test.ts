@@ -75,6 +75,48 @@ describe('the aggregate window: orderBy, skip, take beside filter', () => {
     expect(committed).toMatchObject({ orderBy: [{ field: 'closedAt', dir: 'desc' }], take: 3 });
   });
 
+  test('selecting the first sort defaults to ascending and clearing removes the entire order', () => {
+    const rule = { ...aggregate, skip: 1, take: 3 };
+    const first = (build(rule) as ArrayNode).window?.primarySort;
+    expect(first?.value).toBe('');
+    expect(first?.direction).toBeUndefined();
+    first?.set('amount');
+    expect(committed).toEqual({ ...rule, orderBy: [{ field: 'amount', dir: 'asc' }] });
+    const ordered = build({
+      ...rule,
+      orderBy: [
+        { field: 'amount', dir: 'desc' },
+        { field: 'stage', dir: 'asc' },
+      ],
+    }) as ArrayNode;
+    ordered.window?.primarySort.set('');
+    expect(committed).toEqual(rule);
+  });
+
+  test('promoting a secondary field keeps primary direction and the other tie breakers', () => {
+    const stage = { field: 'stage', dir: 'asc' } as const;
+    const node = build({
+      ...aggregate,
+      orderBy: [{ field: 'amount', dir: 'desc' }, stage, { field: 'closedAt', dir: 'asc' }],
+    }) as ArrayNode;
+    const primary = node.window?.primarySort;
+    expect(primary?.value).toBe('amount');
+    expect(primary?.options).toBe(node.window?.orderByOptions);
+    expect(primary?.direction?.options).toBe(node.window?.directionOptions);
+    primary?.set('closedAt');
+    expect(committed).toEqual({
+      ...aggregate,
+      orderBy: [{ field: 'closedAt', dir: 'desc' }, stage],
+    });
+    const again = build(committed as Condition) as ArrayNode;
+    expect(again.window?.primarySort.direction?.value).toBe('desc');
+    again.window?.primarySort.direction?.set('asc');
+    expect(committed).toEqual({
+      ...aggregate,
+      orderBy: [{ field: 'closedAt', dir: 'asc' }, stage],
+    });
+  });
+
   test('clearing a window key drops it from the rule', () => {
     const node = build({ ...aggregate, take: 2, skip: 1 } as Condition) as ArrayNode;
     expect(node.window?.take).toBe(2);
@@ -97,7 +139,7 @@ describe('an if node', () => {
     expect(node.then.kind).toBe('leaf');
     expect(node.else).toBeUndefined();
     expect(node.valid).toBe(true);
-    (node.then as LeafNode).value.set(20);
+    (node.then as LeafNode).value?.set(20);
     expect(committed).toMatchObject({ then: { field: 'seats', value: 20 } });
   });
 
@@ -124,7 +166,7 @@ describe('the positive gate', () => {
       true,
     );
     const leaf = root.kind === 'group' ? (root.children[0] as LeafNode) : undefined;
-    const ops = leaf?.operator.options.map((o) => o.value) ?? [];
+    const ops = leaf?.operator?.options.map((o) => o.value) ?? [];
     expect(ops).toContain(Operator.equals);
     expect(ops).not.toContain(Operator.notEquals);
     expect(ops).not.toContain(Operator.isEmpty);

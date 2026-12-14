@@ -135,7 +135,7 @@ const buildDateValue = (
   const relative = isDateExpr(current);
   const dateForm: ValueInputControl['dateForm'] = {
     value: relative ? 'relative' : 'fixed',
-    options: labelledOptions(labels.dateForm),
+    options: labelledOptions(labels, 'dateForm'),
     set: (form) => {
       if (form === 'relative' && !relative) buildDateWindowControl(undefined, set, labels).reset();
       if (form === 'fixed' && relative) set(undefined);
@@ -166,7 +166,7 @@ export const buildValueInputControl = ({
   if (input === 'boolean')
     return {
       ...control,
-      booleanOptions: labelledOptions(labels.boolean),
+      booleanOptions: labelledOptions(labels, 'boolean'),
       parseText: booleanOfText,
     };
   if (input === 'range')

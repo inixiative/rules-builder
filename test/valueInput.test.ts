@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import type { Condition, FieldMap } from '@inixiative/json-rules';
+import type { FieldMap } from '@inixiative/field-map';
+import type { Condition } from '@inixiative/json-rules';
 import { buildRoot, type GroupNode, type LeafNode } from '../src/builder/buildNodes';
 import { CONTROL_LABELS } from '../src/schema/controlLabels';
 import {
@@ -113,6 +114,17 @@ describe('the input a value takes', () => {
   });
 });
 
+describe('saved field references', () => {
+  test('only unlisted paths need their own option alongside scope groups', () => {
+    const choices = (path: string) =>
+      valueControlOf({ field: 'tier', operator: 'equals', path }).value.path?.options;
+    expect(choices('tier')).toEqual([{ value: 'tier', label: 'tier' }]);
+    expect(choices('removed')).toEqual([{ value: 'removed', label: 'removed' }]);
+    expect(choices('$.tier')).toEqual([]);
+    expect(choices('')).toEqual([]);
+  });
+});
+
 describe('a date value', () => {
   test('is a fixed date until it is made relative', () => {
     const { value, lastRule } = valueControlOf({
@@ -222,6 +234,17 @@ describe('control labels', () => {
     expect(
       (literal.children[0] as LeafNode).literal?.options.map((option) => option.label),
     ).toEqual(['Always', 'Never']);
+  });
+
+  test('extra translation keys cannot introduce new group operators', () => {
+    const groupOperator = { all: 'Both', neither: 'Neither' };
+    const { root } = build(
+      { field: 'joinedAt', operator: 'equals', value: '2026-01-01' },
+      {
+        controlLabels: { groupOperator },
+      },
+    );
+    expect(root.operator.options.map((option) => option.value)).toEqual(['all', 'any']);
   });
 
   test('take a caller override per table', () => {

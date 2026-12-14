@@ -211,7 +211,8 @@ descriptor exposes what is reachable so a renderer never spells a prefix:
 - `value.path.scopes` (path mode): the value locations a `path` may name: the
   current row as `$.`, then each enclosing scope. Relations and lists are not
   offered. A bare path is a root-row column (json-rules 3.4), the outermost scope,
-  offered under its prefix.
+  offered under its prefix. Render `value.path.options` beside those groups to show a saved
+  spelling that does not occur in any group. The rule stays unchanged until the user edits it.
 
 Validity is judged in situ: a leaf's `valid` gates the node wrapped in the array rules
 it sits under, so `$$.creditLimit` is valid one array deep and `$$$.creditLimit` is not.
@@ -545,6 +546,20 @@ const root = pb.actionRoot('db:User', 'read');
 The pure helpers (`buildActionRoot`, `getActionNode` / `setActionNode` / `addActionChild` /
 `removeActionNode`, `setSchemaAction` / `removeSchemaAction`, `emptyAction`) are exported from the
 same entry. [`examples/ActionRuleTree.tsx`](./examples/ActionRuleTree.tsx) is the reference renderer.
+
+## Editing a single sort field
+
+For a one-field picker, use `node.window?.primarySort`. Bind its `value`, `options`
+and `set` directly. Render `primarySort.direction` with the same three properties when
+present. Rebuild the descriptors after each edit, as with other controls.
+
+The first field starts ascending. Changing it keeps the primary direction and the
+other tie breakers. Promoting a tie breaker removes its old position. Passing
+`''` clears the whole order and keeps skip and take. A multi-column editor can
+use `window.orderBy` and `window.setOrderBy` directly.
+
+`PickOption<T>` carries the allowed values into a typed picker. Group operators,
+value modes, aggregate modes and directions can pass their setters straight through.
 
 ## Serialization
 
