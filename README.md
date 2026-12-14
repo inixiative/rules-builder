@@ -469,6 +469,33 @@ the sources is a separate problem) are in [docs/OPEN_QUESTIONS.md](./docs/OPEN_Q
   render as plain editable children. It is backed by `__facetId` meta, which is stripped
   before `value` emits, so a saved rule always reloads faceted.
 
+### A field path's label
+
+`fieldLabelAt(scope, path, opts?)` is the label a decoration gives the field at a dotted
+path, for showing a saved rule's fields outside the builder (a sentence, an email preview,
+a column header). The path may cross any relation the lens turns on and may end at one.
+It is `undefined` where the lens doesn't show the path: an unknown field, a relation the
+lens leaves off, a sub-path into a `Json` column.
+
+```ts
+import { createView, decorationSurfaceOptions, fieldLabelAt, viewRoot } from '@inixiative/rules-builder';
+
+const root = viewRoot(createView(lens));
+const opts = decorationSurfaceOptions(decoration);
+fieldLabelAt(root, 'account.industry', opts); // 'Industry'
+fieldLabelAt(root, 'account', opts);          // the relation field's own decor, else 'account'
+fieldLabelAt(root, 'account.nope', opts);     // undefined
+fieldLabelAt(root, 'tier', { ...opts, fallback: humanize }); // humanize('tier') when undecorated
+```
+
+Decor is read in the order `labels.fields` documents: the full path from the anchor (also
+from a scope below it, `viewAt(root, 'orders')`), then `map:Model.field`, then
+`Model.field`, then the bare name. An undecorated field is its name, or `fallback(name)`.
+It reads field decor only: a relation's target-model label (`labels.models`, which
+`relabelRelations` applies) and a facet's own `label` are the caller's to prefer. Note that
+`describeScopeFields` reads only `Model.field` and the bare name, so where a decoration uses
+a path or `map:Model.field` key the two can differ.
+
 ## Computation and evaluation
 
 One editor per json-rules primitive, nested wherever json-rules' grammar nests them. Each is a
@@ -571,6 +598,7 @@ with a registry stores its own by-name reference.
 - `composeNarrowed(source)`: the source's narrowed lens. `withAllRelations(source)`: every relation turned on in its first layer
 - `builderSource(lens, { sourceValues })`: a lens in hand as a serializable source (its model-keyed surface plus one layer spelling, path by path, exactly what the lens shows; no clamp, no bridge). This is what a server ships a builder
 - `describeScopeFields(viewAt(viewRoot(view), path), { labels, valueLabels, icons, operatorLabels, controlLabels, targets })`: the selectable fields + operator sets at one scope; `describeModelFields(lens, map, model, …)` reads a model-keyed Lens
+- `fieldLabelAt(scope, path, { labels, fallback })`: the label of the field at a dotted path from a scope, `undefined` where the lens doesn't show it (see [A field path's label](#a-field-paths-label))
 - `lensScopeSurface` / `useLensScopeSurface`: one scope's `{ values, loops }` (each value a `LensValueOption`, the field/path picker atom): leaves flattened through the to-one relations the lens turns on (the lens decides how deep), to-many relations emitted as loop portals instead of being walked; a loop's own scope is `{ at: loop.at }`
 - `parseSavedRule` / `stringifySavedRule`: validated rule serialization
 - Tree edits, pure and path-addressed (`RulePath` segments: child index, `if` / `then` / `else`, `condition`, `filter`): `getNode`, `setNode`, `addRule`, `removeNode`, `wrapInCompound`, `groupSiblings`, `unwrapCompound`, `normalizeGroups`, `asGroupRoot`; editor metadata: `withIds`, `stripMeta`, `trimEmptyGroups`, `switchGroupOperator`

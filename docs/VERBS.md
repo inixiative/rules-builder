@@ -61,6 +61,7 @@ Paths address nodes on the builder's shape (`normalizeGroups`). Every edit retur
 | resolve | `createView`, `rawView` | A view over a lens or narrowing; the view of a raw record (every column and relation). |
 | scope | `viewRoot`, `viewAt`, `visitOf` | The anchor's scope; the scope at a relation path; the visit a scope sits on. |
 | describe | `describeScopeFields` | The selectable fields at one scope, exactly what the lens shows there. |
+| describe | `fieldLabelAt` | The label of the field at a dotted path from a scope (decor keyed by anchor path, `map:Model.field`, `Model.field` or name), `undefined` where the lens doesn't show it. |
 | describe | `describeModelFields` | A model's selectable fields unioned over its visits (prefer `describeScopeFields`). |
 | describe | `lensScopeSurface`, `useLensScopeSurface` | What a lens shows at one scope, split into flat `values` and `loops`. |
 | describe | `valueShapeForOperator` | The value input an operator takes. |

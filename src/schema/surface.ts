@@ -501,6 +501,50 @@ export const describeScopeFields = (scope: ViewAt, opts: SurfaceOptions = {}): B
   return visit ? describeFieldEntries(visit.fields, visit.mapName, visit.model, opts) : [];
 };
 
+export type FieldLabelOptions = Pick<SurfaceOptions, 'labels'> & {
+  /** The label of a field the lens shows but `labels` doesn't name. Default: the field's
+   *  own name, as {@link describeScopeFields} gives it. */
+  fallback?: (field: string) => string;
+};
+
+/**
+ * The label of the field at `path` (dotted, from `scope`), or `undefined` where the lens
+ * doesn't show it there: an unknown field, a relation the lens doesn't turn on, or a
+ * sub-path into a `Json` column. The path may cross any relation, list or to-one, and may
+ * end at one. `labels` is read the way a {@link Decoration}'s field decor is keyed (pass
+ * `decorationSurfaceOptions(decoration)`): the full path from the anchor first, then
+ * `map:Model.field`, then `Model.field`, then the bare field name.
+ */
+export const fieldLabelAt = (
+  scope: ViewAt,
+  path: string,
+  opts: FieldLabelOptions = {},
+): string | undefined => {
+  if (!path) return undefined;
+  const segments = path.split('.');
+  const field = segments[segments.length - 1];
+  let owner = scope;
+  for (const segment of segments.slice(0, -1)) {
+    const visit = visitOf(owner);
+    if (!visit || !Object.hasOwn(visit.fields, segment)) return undefined;
+    if (!relationTargetOf(visit.fields[segment], visit.mapName)) return undefined;
+    owner = viewAt(owner, segment);
+  }
+  const visit = visitOf(owner);
+  if (!visit || !Object.hasOwn(visit.fields, field)) return undefined;
+
+  const { model } = scope.view;
+  const below = scope.at === model ? '' : scope.at.slice(model.length + 1);
+  const labels = opts.labels ?? {};
+  const key = [
+    below ? `${below}.${path}` : path,
+    `${visit.mapName}:${visit.model}.${field}`,
+    `${visit.model}.${field}`,
+    field,
+  ].find((each) => Object.hasOwn(labels, each));
+  return key !== undefined ? labels[key] : (opts.fallback?.(field) ?? field);
+};
+
 export const valueShapeForOperator = (
   operator: Operator | DateOperator | ArrayOperator,
   family: OperatorFamily,

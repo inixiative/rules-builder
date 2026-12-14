@@ -48,6 +48,7 @@ export { lensScopeSurface, useLensScopeSurface } from './lensScopeSurface';
 export { OPERATOR_LABELS } from './operatorLabels';
 export type {
   BuilderField,
+  FieldLabelOptions,
   LensBuilderSource,
   LensView,
   NarrowingLayer,
@@ -63,6 +64,7 @@ export {
   createView,
   describeModelFields,
   describeScopeFields,
+  fieldLabelAt,
   rawView,
   resolve,
   valueShapeForOperator,
