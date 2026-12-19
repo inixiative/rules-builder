@@ -17,7 +17,7 @@ import {
   validateRuleInLens,
   type WindowFields,
 } from '@inixiative/json-rules';
-import { switchGroupOperator } from '../core/decorate';
+import { isRedundantOptionalSubCondition, switchGroupOperator } from '../core/decorate';
 import {
   addRule,
   asGroupRoot,
@@ -206,6 +206,11 @@ export type GroupNode = {
     options: PickOption<'all' | 'any'>[];
   };
   children: BuilderNode[];
+  /** True when this group is an authored empty group (`all: []` → always matches, `any: []` →
+   *  never matches) that a UI should warn on. False on non-empty groups, on absent/invalid
+   *  sub-condition placeholders, and on canonical faceted groups whose hidden identity rows
+   *  still apply (an empty `any` tail on a facet still warns because it forces `false`). */
+  warnWhenEmpty: boolean;
   addRule: () => void;
   addGroup: () => void;
   canAddGroup: boolean;
@@ -727,6 +732,14 @@ const presetVariables = (facet: Facet, built: BuilderNode): VariableControl[] =>
 const selectableFields = (fields: BuilderField[]): BuilderField[] =>
   fields.filter((f) => f.selectable !== false && (f.isList || !f.relation));
 
+const clearSyntheticEmpty = <T extends BuilderNode>(raw: unknown, built: T): T =>
+  built.kind === 'group' && !isGroupNode(raw as Condition)
+    ? { ...built, warnWhenEmpty: false }
+    : built;
+
+const facetWarnWhenEmpty = (inner: GroupNode): boolean =>
+  inner.warnWhenEmpty && inner.operator.value === 'any';
+
 const nodeId = (node: Condition, path: RulePath): string => {
   const rec = node as Rec;
   return (rec.__groupId as string) ?? (rec.__id as string) ?? String(path[path.length - 1] ?? 0);
@@ -1091,7 +1104,8 @@ const buildArray = (
   // every commit splice the whole sub-condition back under the array rule's key.
   let selectorClauseNodes: BuilderNode[] | undefined;
   const buildSub = (key: 'condition' | 'filter'): GroupNode => {
-    const subRoot = asGroupRoot((rec[key] as Condition | undefined) ?? { all: [] });
+    const rawSub = rec[key];
+    const subRoot = asGroupRoot((rawSub as Condition | undefined) ?? { all: [] });
     // Facets apply in element conditions only — never filters or aggregate windows.
     const subScope =
       key === 'condition' && !isAggregate ? relScope : { ...relScope, decoration: undefined };
@@ -1099,7 +1113,14 @@ const buildArray = (
       ...ctx,
       root: subRoot,
       positiveIssues: undefined,
-      commit: (next) => ctx.commit(setNode(ctx.root, path, { ...rec, [key]: next } as Condition)),
+      commit: (next) => {
+        if (isRedundantOptionalSubCondition(rec, key, next)) {
+          const { [key]: _drop, ...rest } = rec;
+          ctx.commit(setNode(ctx.root, path, rest as Condition));
+          return;
+        }
+        ctx.commit(setNode(ctx.root, path, { ...rec, [key]: next } as Condition));
+      },
     };
     // Canonical facet shape (identity leading + one trailing user-rows group): the
     // rows group IS the facet's editable surface — its toggle, paths, and adds are
@@ -1153,8 +1174,10 @@ const buildArray = (
         // A condition surface is never removable (matching the sub-root contract):
         // without the override, the rows group's own remove would leak here and
         // delete every user row in one gesture, stranding the hidden identity.
+        const inner = buildGroup(tail, [lead], depth + 1, subCtx, subScope);
         return {
-          ...buildGroup(tail, [lead], depth + 1, subCtx, subScope),
+          ...inner,
+          warnWhenEmpty: facetWarnWhenEmpty(inner),
           // The rows group is the outer facet's surface: not removable, never re-badged.
           remove: undefined,
           hoist: undefined,
@@ -1166,7 +1189,8 @@ const buildArray = (
         };
       }
     }
-    return buildGroup(subRoot, [], depth + 1, subCtx, subScope);
+    const builtSub = buildGroup(subRoot, [], depth + 1, subCtx, subScope);
+    return clearSyntheticEmpty(rawSub, builtSub);
   };
 
   // Aggregate target: a column of the RELATED model the mode reads, offered when the element
@@ -1565,6 +1589,7 @@ const buildGroup = (
     const inner = buildGroup(rowsTail, [...path, identityLead], depth, ctx, groupScope);
     return {
       ...inner,
+      warnWhenEmpty: facetWarnWhenEmpty(inner),
       label: groupLabel ?? inner.label,
       hoist: groupHoist,
       selectors: selectorGroupFacet?.selectors,
@@ -1599,6 +1624,7 @@ const buildGroup = (
       options: labelledOptions(ctx.controlLabels, 'groupOperator'),
     },
     children: kids.map((child, i) => buildNode(child, [...path, i], depth + 1, ctx, groupScope)),
+    warnWhenEmpty: kids.length === 0,
     addRule: () => ctx.commit(addRule(ctx.root, path, defaultRule(groupScope.fields))),
     addGroup: () => ctx.commit(addRule(ctx.root, path, { all: [] })),
     canAddGroup: depth < ctx.maxDepth,
@@ -1651,8 +1677,18 @@ const buildIf = (
   scope: Scope,
 ): IfNode => {
   const rec = node as Rec;
-  const slot = (key: 'if' | 'then' | 'else') =>
-    buildNode(asRoot(rec[key] as Condition | undefined), [...path, key], depth + 1, ctx, scope);
+  const slot = (key: 'if' | 'then' | 'else') => {
+    const raw = rec[key] as Condition | undefined;
+    const normalized = asRoot(raw ?? undefined);
+    const slotCtx =
+      normalized === raw
+        ? ctx
+        : { ...ctx, root: setNode(ctx.root, path, { ...rec, [key]: normalized } as Condition) };
+    return clearSyntheticEmpty(
+      raw,
+      buildNode(normalized, [...path, key], depth + 1, slotCtx, scope),
+    );
+  };
   return {
     kind: 'if',
     id: path.length ? path.join('.') : 'root',
@@ -1708,14 +1744,14 @@ export const asRoot = (cond: Condition | undefined, empty: Condition = { all: []
  * leaf — never force-wrapped. Pure: every action computes the next condition and calls `commit`.
  */
 export const buildRoot = (
-  root: Condition,
+  root: Condition | undefined,
   view: LensView,
   fields: BuilderField[],
   maxDepth: number,
   commit: (next: Condition) => void,
   opts: { decoration?: Decoration; surfaceOpts?: SurfaceOptions } = {},
 ): BuilderNode => {
-  const normalized = asRoot(root);
+  const normalized = asRoot(root ?? undefined);
   const surfaceOpts = surfaceOptionsWithLabels(opts.decoration?.labels, opts.surfaceOpts);
   const ctx: Ctx = {
     root: normalized,
@@ -1733,10 +1769,13 @@ export const buildRoot = (
       positive: true,
       ...(ctx.surfaceOpts.rowKey ? { rowKey: ctx.surfaceOpts.rowKey } : {}),
     }).errors;
-  return buildNode(normalized, [], 0, ctx, {
-    at: viewRoot(view),
-    fields,
-    decoration: opts.decoration,
-    ancestors: [],
-  });
+  return clearSyntheticEmpty(
+    root,
+    buildNode(normalized, [], 0, ctx, {
+      at: viewRoot(view),
+      fields,
+      decoration: opts.decoration,
+      ancestors: [],
+    }),
+  );
 };

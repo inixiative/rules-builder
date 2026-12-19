@@ -64,7 +64,7 @@ describe('useRuleBuilder — seed-once / defaultValue semantics', () => {
     expect((blank.result.current.root as GroupNode).children).toEqual([]);
 
     const scaffold: Condition = {
-      any: [{ all: [] }, { field: 'tier', operator: 'in', value: [] }],
+      any: [{ any: [] }, { field: 'tier', operator: 'in', value: [] }],
     };
     const seeded = renderHook(() => useRuleBuilder({ source, empty: scaffold }));
     expect((seeded.result.current.root as GroupNode).children).toHaveLength(2);
@@ -72,7 +72,7 @@ describe('useRuleBuilder — seed-once / defaultValue semantics', () => {
 
   test('defaultValue wins over `empty`; setCondition(undefined) reseeds to `empty`', () => {
     const scaffold: Condition = {
-      any: [{ all: [] }, { field: 'tier', operator: 'in', value: [] }],
+      any: [{ any: [] }, { field: 'tier', operator: 'in', value: [] }],
     };
     const { result } = renderHook(() =>
       useRuleBuilder({ source, defaultValue: leafRule('gold'), empty: scaffold }),
@@ -100,14 +100,20 @@ describe('useRuleBuilder — onChange lifecycle', () => {
     expect(onChange.mock.calls[0][0]).toEqual(stampedLeafRule('silver'));
   });
 
-  test('value is cleaned — empty groups trimmed, meta stripped', () => {
+  test('value strips editor meta without silently dropping empty groups', () => {
     const { result } = renderHook(() =>
       useRuleBuilder({
         source,
         defaultValue: { all: [{ field: 'tier', operator: 'equals', value: 'gold' }, { all: [] }] },
       }),
     );
-    expect(result.current.value).toEqual(stampedLeafRule('gold'));
+    expect(result.current.value).toEqual({
+      all: [
+        { field: 'tier', operator: 'equals', value: 'gold', coerceType: 'String' },
+        { all: [] },
+      ],
+    });
+    expect(((result.current.root as GroupNode).children[1] as GroupNode).warnWhenEmpty).toBe(true);
     expect(JSON.stringify(result.current.value)).not.toContain('__id');
     expect(JSON.stringify(result.current.value)).not.toContain('__groupId');
   });

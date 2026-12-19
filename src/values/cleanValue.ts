@@ -9,12 +9,12 @@ import {
   type ValueExpression,
   valueExpressionShape,
 } from '@inixiative/json-rules';
-import { stripMeta, trimEmptyGroups } from '../core';
+import { stripMeta } from '../core';
 
 type Rec = Record<string, unknown>;
 
 const cleanCondition = (condition: Condition, lens: Lens | LensNarrowing): Condition =>
-  coerceRule(stripMeta(trimEmptyGroups(condition) ?? true), lens);
+  coerceRule(stripMeta(condition), lens);
 
 // Each condition a value holds, cleaned as the rule builder cleans one: editor metadata off, the
 // coercion stamped from the lens. An aggregate's element condition and filter are coerced in the

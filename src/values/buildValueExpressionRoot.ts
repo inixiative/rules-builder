@@ -356,7 +356,7 @@ const build = (expr: ValueExpression, path: ValuePath, depth: number, ctx: Ctx):
       ...base([`${at}.if`, issuePathOf(thenPath), issuePathOf(elsePath)]),
       kind: 'if',
       if: buildRoot(
-        (rec.if ?? { all: [] }) as Condition,
+        rec.if as Condition | undefined,
         ctx.view,
         ctx.fields,
         ctx.maxDepth,

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **Preserve empty groups on emit and expose `GroupNode.warnWhenEmpty` (breaking):**
+  - `useRuleBuilder`, `cleanValue`, and `cleanCategorization` no longer call `trimEmptyGroups` on every emit. Authored or imported empty groups (`{ any: [] }`, `{ all: [] }`, nested empty groups, and required `array.condition`) are preserved verbatim with editor metadata stripped and `coerceType` stamped. Callers that previously relied on `empty: { any: [{ all: [] }, leaf] }` scaffolds being silently trimmed should seed `{ any: [] }` in the blank branch or omit it so blank rules do not match every row.
+  - Emptying an optional array/aggregate `filter` or aggregate `condition` back to `{ all: [] }` in the builder drops that optional key at the edit seam so compiled targets (`toSql`) stay valid.
+  - `GroupNode.warnWhenEmpty: boolean` is `true` for authored empty groups (`operator.value === 'all'` evaluates to `true`, `'any'` to `false`) and `false` for non-empty groups, absent/invalid sub-condition placeholders, and canonical faceted groups whose hidden identity rows still apply (still `true` if a faceted group's empty rows group is `any: []`).
+  - `trimEmptyGroups` is now an explicit meaning-preserving prune: it drops only redundant empty groups (`all: []` in `all`, `any: []` in `any`, optional empty `all` on `filter` / aggregate `condition` / `else`, and top-level `all: []`) while preserving semantic empty groups and array `condition` / `if` / `then` slots.
+
 ## 0.41.0: describeFieldPath and unified DecorationLabels
 
 - **`describeFieldPath(scope, path, labels?)`** resolves a dotted path from `scope` through json-rules' `walkLensPath`, attaches display decor from `DecorationLabels` and the projected visit entry to every hop, and compacts multi-hop matches right-to-left (leaf-first) into `{ hops, spans, jsonSubPath, labels }` (or `undefined` where the path or scope is malformed or hidden by the lens). Hops and spans start from `scope` while each hop carries its canonical `anchorPath` from the lens anchor; paths below a `Json` column stop at the column with the tail in `jsonSubPath`; `labels` carries the compacted breadcrumb (`span.label ?? span.hops[0].field`, then `jsonSubPath`) while undecorated hops/spans keep `label: undefined` so callers can humanize undecorated hops.
