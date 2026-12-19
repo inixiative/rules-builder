@@ -45,7 +45,7 @@ Paths address nodes on the builder's shape (`normalizeGroups`). Every edit retur
 | remove | `removeNode`, `removeActionNode` | The tree without the node at a path. |
 | group | `groupSiblings`, `wrapInCompound`, `unwrapCompound`, `switchGroupOperator` | Gather siblings into a new `all` / `any`, wrap one node, lift a group's children into its place, flip `all` ↔ `any`. |
 | shape | `asRoot`, `asGroupRoot`, `normalizeGroups` | The root a condition is built from; a sub-condition as a group; every array rule's `condition` / `filter` as a group. |
-| shape | `trimEmptyGroups` | Drop empty groups. |
+| shape | `trimEmptyGroups` | Drop redundant and transient empty groups while preserving semantic empty groups. |
 | mark | `withIds`, `stripMeta` | Stamp editor ids on every node; take editor metadata off. |
 | schema | `setSchemaAction`, `removeSchemaAction` | A permissions schema with one `resource.action` rule set or dropped. |
 | schema | `actionNamesByResource` | Every resource's action names, for `delegate` and `rel` pickers. |

@@ -81,6 +81,7 @@ export const useValueExpressionBuilder = (
         expectedKind: opts.expectedKind,
         acceptsType: opts.acceptsType,
         surfaceOpts: opts.surfaceOpts,
+        trackTransientGroups: true,
       }),
     [
       tree,

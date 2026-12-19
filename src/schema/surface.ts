@@ -29,6 +29,7 @@ import {
   type ValueShape,
   walkLensPath,
 } from '@inixiative/json-rules';
+import { knownValueShape } from '../core/tree';
 import type { ControlLabels } from './controlLabels';
 import { type DecorationLabels, hopDecor, type PathHop } from './decor';
 import type { OPERATOR_LABELS } from './operatorLabels';
@@ -619,21 +620,6 @@ export const valueShapeForOperator = (
   operator: Operator | DateOperator | ArrayOperator,
   family: OperatorFamily,
 ): ValueShape => getValueShape(operator, family);
-
-/** {@link valueShapeForOperator} for an operator that may not be in the catalog — a
- *  persisted rule from an older engine, or a decoration typo. `undefined` instead of
- *  the throw, so a setter or a shape read can treat it as "shape unknown" and still
- *  build the node. */
-export const knownValueShape = (
-  operator: string,
-  family: OperatorFamily,
-): ValueShape | undefined => {
-  try {
-    return getValueShape(operator, family);
-  } catch {
-    return undefined;
-  }
-};
 
 /** Shapes a single operand can move between untouched: a scalar, an ordered scalar,
  *  a substring and a pattern are all one bare value, so `equals -> greaterThan` or

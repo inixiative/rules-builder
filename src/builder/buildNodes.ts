@@ -17,14 +17,17 @@ import {
   validateRuleInLens,
   type WindowFields,
 } from '@inixiative/json-rules';
-import { switchGroupOperator } from '../core/decorate';
+import { switchGroupOperator, transientEmptyGroup } from '../core/decorate';
 import {
   addRule,
+  arrayOperatorCategory,
   asGroupRoot,
   getNode,
   groupChildren,
   groupOperator,
   isIssuePathAtOrUnder,
+  isRequiredSubCondition,
+  knownValueShape,
   type RulePath,
   removeNode,
   setNode,
@@ -60,7 +63,6 @@ import type { BuilderField, LensView, SurfaceOptions, ViewAt } from '../schema/s
 import {
   describeScopeFields,
   genericOperators,
-  knownValueShape,
   listRelationScopeAt,
   operandClass,
   schemaOf,
@@ -417,6 +419,9 @@ type Ctx = {
   root: Condition;
   maxDepth: number;
   commit: (c: Condition) => void;
+  /** Mark UI-created empty groups (`addGroup`, `addElse`, absent optional sub-conditions) as
+   *  transient empty groups for callers that clean with `trimEmptyGroups` + `stripMeta`. */
+  trackTransientGroups: boolean;
   /** The view, constant across the tree: every node is gated in situ against its
    *  narrowed lens (`view.lens`), never against a projected surface. */
   view: LensView;
@@ -658,12 +663,6 @@ const pinField = (
   return { ...field, options, enumValues: options.map((o) => o.value) };
 };
 
-type ArrayCat = 'presence' | 'count' | 'predicate';
-const arrayCat = (op: string | undefined): ArrayCat => {
-  const shape = op === undefined ? undefined : knownValueShape(op, 'array');
-  return shape === 'count' || shape === 'predicate' ? shape : 'presence';
-};
-
 // One window key set, or dropped when undefined, leaving the rest of the rule as it is.
 const withWindowKey = (rec: Rec, key: 'orderBy' | 'take' | 'skip', value: unknown): Condition => {
   const { [key]: _drop, ...rest } = rec;
@@ -726,6 +725,9 @@ const presetVariables = (facet: Facet, built: BuilderNode): VariableControl[] =>
  *  relation is not (you traverse it via a dotted path or its own array node). */
 const selectableFields = (fields: BuilderField[]): BuilderField[] =>
   fields.filter((f) => f.selectable !== false && (f.isList || !f.relation));
+
+const emptyGroupFor = (ctx: Ctx): Condition =>
+  ctx.trackTransientGroups ? transientEmptyGroup() : { all: [] };
 
 const nodeId = (node: Condition, path: RulePath): string => {
   const rec = node as Rec;
@@ -1015,7 +1017,7 @@ const buildArray = (
   const located = fieldName === undefined ? undefined : locate(fieldName, scope);
   const field = located?.frame.fields.find((f) => f.name === located.name);
   const op = rec.arrayOperator as string | undefined;
-  const cat = arrayCat(op);
+  const cat = arrayOperatorCategory(op);
   // A dotted list field no picker offers (`account.contracts`, authored outside a branch)
   // still resolves its relation through the visits, so its subtree is built, not hidden.
   const dottedRelationScope =
@@ -1091,7 +1093,11 @@ const buildArray = (
   // every commit splice the whole sub-condition back under the array rule's key.
   let selectorClauseNodes: BuilderNode[] | undefined;
   const buildSub = (key: 'condition' | 'filter'): GroupNode => {
-    const subRoot = asGroupRoot((rec[key] as Condition | undefined) ?? { all: [] });
+    const existing = rec[key] as Condition | undefined;
+    let subRoot: Condition;
+    if (existing !== undefined) subRoot = asGroupRoot(existing);
+    else if (isRequiredSubCondition(rec, key)) subRoot = { all: [] };
+    else subRoot = emptyGroupFor(ctx);
     // Facets apply in element conditions only — never filters or aggregate windows.
     const subScope =
       key === 'condition' && !isAggregate ? relScope : { ...relScope, decoration: undefined };
@@ -1355,7 +1361,7 @@ const buildArray = (
           })),
           hidden: matchedFacet ? true : undefined,
           set: (nextOp) => {
-            const nextCat = arrayCat(nextOp);
+            const nextCat = arrayOperatorCategory(nextOp);
             const { count, condition, ...restRec } = rec;
             const out: Rec = { ...restRec, arrayOperator: nextOp };
             if (nextCat !== 'presence' && condition !== undefined) out.condition = condition;
@@ -1600,7 +1606,7 @@ const buildGroup = (
     },
     children: kids.map((child, i) => buildNode(child, [...path, i], depth + 1, ctx, groupScope)),
     addRule: () => ctx.commit(addRule(ctx.root, path, defaultRule(groupScope.fields))),
-    addGroup: () => ctx.commit(addRule(ctx.root, path, { all: [] })),
+    addGroup: () => ctx.commit(addRule(ctx.root, path, emptyGroupFor(ctx))),
     canAddGroup: depth < ctx.maxDepth,
     hoist: groupHoist,
     atomic: preset ? true : undefined,
@@ -1664,7 +1670,9 @@ const buildIf = (
     addElse:
       rec.else === undefined
         ? () =>
-            ctx.commit(setNode(ctx.root, path, { ...rec, else: { all: [] } } as Rec as Condition))
+            ctx.commit(
+              setNode(ctx.root, path, { ...rec, else: emptyGroupFor(ctx) } as Rec as Condition),
+            )
         : undefined,
     removeElse:
       rec.else !== undefined
@@ -1713,7 +1721,13 @@ export const buildRoot = (
   fields: BuilderField[],
   maxDepth: number,
   commit: (next: Condition) => void,
-  opts: { decoration?: Decoration; surfaceOpts?: SurfaceOptions } = {},
+  opts: {
+    decoration?: Decoration;
+    surfaceOpts?: SurfaceOptions;
+    /** Mark UI-created empty groups as transient empty groups so `trimEmptyGroups` drops them
+     *  while empty (requires `stripMeta` on emission; defaults to `false`). */
+    trackTransientGroups?: boolean;
+  } = {},
 ): BuilderNode => {
   const normalized = asRoot(root);
   const surfaceOpts = surfaceOptionsWithLabels(opts.decoration?.labels, opts.surfaceOpts);
@@ -1721,6 +1735,7 @@ export const buildRoot = (
     root: normalized,
     maxDepth,
     commit,
+    trackTransientGroups: opts.trackTransientGroups ?? false,
     view,
     decoration: opts.decoration,
     surfaceOpts,

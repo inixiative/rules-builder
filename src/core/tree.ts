@@ -1,7 +1,65 @@
-import type { Condition } from '@inixiative/json-rules';
+import {
+  type Condition,
+  getValueShape,
+  type OperatorFamily,
+  type ValueShape,
+} from '@inixiative/json-rules';
 
-export type RulePathSegment = number | 'if' | 'then' | 'else' | 'condition' | 'filter';
+export const SUB_CONDITION_KEYS = ['condition', 'filter', 'if', 'then', 'else'] as const;
+export type SubConditionKey = (typeof SUB_CONDITION_KEYS)[number];
+export type RulePathSegment = number | SubConditionKey;
 export type RulePath = RulePathSegment[];
+
+/** Look up an operator's value shape without throwing on unknown legacy operators. */
+export const knownValueShape = (
+  operator: string,
+  family: OperatorFamily,
+): ValueShape | undefined => {
+  try {
+    return getValueShape(operator, family);
+  } catch {
+    return undefined;
+  }
+};
+
+export type ArrayOperatorCategory = 'presence' | 'count' | 'predicate';
+
+export const arrayOperatorCategory = (arrayOperator: unknown): ArrayOperatorCategory => {
+  if (typeof arrayOperator !== 'string') return 'presence';
+  const shape = knownValueShape(arrayOperator, 'array');
+  return shape === 'count' || shape === 'predicate' ? shape : 'presence';
+};
+
+/** Whether a sub-condition slot on a non-compound rule is required by json-rules (`if`, `then`,
+ *  or `condition` on a predicate/count array operator). */
+export const isRequiredSubCondition = (
+  node: Record<string, unknown>,
+  key: SubConditionKey,
+): boolean =>
+  key === 'if' ||
+  key === 'then' ||
+  (key === 'condition' && arrayOperatorCategory(node.arrayOperator) !== 'presence');
+
+/** Rewrite every present object sub-condition slot on a non-compound node; returning `undefined`
+ *  from `mapSub` deletes that key. Preserves reference identity when nothing changes. */
+export const mapSubConditions = (
+  node: Condition,
+  mapSub: (sub: Condition, key: SubConditionKey) => Condition | undefined,
+): Condition => {
+  if (!isObj(node)) return node;
+  const rec = node as unknown as Record<string, unknown>;
+  let next: Record<string, unknown> | undefined;
+  for (const key of SUB_CONDITION_KEYS) {
+    const child = rec[key];
+    if (!isObj(child as Condition)) continue;
+    const mapped = mapSub(child as Condition, key);
+    if (mapped === child) continue;
+    next = next ?? { ...rec };
+    if (mapped === undefined) delete next[key];
+    else next[key] = mapped;
+  }
+  return (next ?? node) as Condition;
+};
 
 type CondObject = Exclude<Condition, boolean>;
 type AllNode = { all: Condition[] };
@@ -101,10 +159,14 @@ export const normalizeGroups = (cond: Condition): Condition => {
   const rec = { ...(cond as unknown as Record<string, unknown>) };
   const kids = groupChildren(cond);
   if (kids) rec[isAll(cond) ? 'all' : 'any'] = kids.map(normalizeGroups);
-  for (const key of ['condition', 'filter'] as const)
-    if (rec[key] !== undefined) rec[key] = normalizeGroups(asGroupRoot(rec[key] as Condition));
-  for (const key of ['if', 'then', 'else'] as const)
-    if (rec[key] !== undefined) rec[key] = normalizeGroups(rec[key] as Condition);
+  for (const key of SUB_CONDITION_KEYS) {
+    if (rec[key] === undefined) continue;
+    const sub =
+      key === 'condition' || key === 'filter'
+        ? asGroupRoot(rec[key] as Condition)
+        : (rec[key] as Condition);
+    rec[key] = normalizeGroups(sub);
+  }
   return rec as unknown as Condition;
 };
 

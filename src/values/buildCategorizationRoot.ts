@@ -121,7 +121,7 @@ export const buildCategorizationRoot = (
         opts.fields,
         opts.maxDepth ?? 4,
         (next: Condition) => setCase({ if: next }),
-        { surfaceOpts: opts.surfaceOpts },
+        { surfaceOpts: opts.surfaceOpts, trackTransientGroups: opts.trackTransientGroups },
       ),
       then: buildValueExpressionRoot(
         category.then,

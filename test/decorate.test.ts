@@ -22,16 +22,20 @@ describe('switchGroupOperator', () => {
 });
 
 describe('trimEmptyGroups', () => {
-  test('prunes empty leaf groups and collapses an all-empty tree to undefined', () => {
+  test('prunes redundant empty groups while preserving semantic empty groups', () => {
     const node = {
       all: [{ any: [] }, leaf('a'), { all: [] }],
     } as unknown as Condition;
-    const trimmed = trimEmptyGroups(node) as unknown as Record<string, unknown>;
-    expect((trimmed.all as unknown[]).length).toBe(1); // only leaf('a') survives
-    expect(trimEmptyGroups({ all: [{ any: [] }] } as unknown as Condition)).toBeUndefined();
+    const trimmed = trimEmptyGroups(node) as unknown as { all: unknown[] };
+    expect(trimmed.all).toEqual([{ any: [] }, leaf('a')]);
+    expect(trimEmptyGroups({ all: [{ all: [] }] } as unknown as Condition)).toBeUndefined();
+    expect(trimEmptyGroups({ all: [{ any: [] }] } as unknown as Condition)).toEqual({
+      all: [{ any: [] }],
+    });
+    expect(trimEmptyGroups({ any: [] } as unknown as Condition)).toEqual({ any: [] });
   });
 
-  test('drops an empty nested condition/filter on an array rule but keeps the rule', () => {
+  test('preserves required array condition and semantic filter while dropping redundant empty filter', () => {
     const node = {
       all: [
         {
@@ -40,16 +44,28 @@ describe('trimEmptyGroups', () => {
           condition: { all: [] },
           filter: { any: [] },
         },
+        {
+          field: 'orders',
+          arrayOperator: 'notEmpty',
+          filter: { all: [] },
+        },
       ],
     } as unknown as Condition;
     const trimmed = trimEmptyGroups(node) as unknown as {
       all: Record<string, unknown>[];
     };
-    expect(trimmed.all).toHaveLength(1);
-    expect(trimmed.all[0]).toEqual({ field: 'orders', arrayOperator: 'any' });
+    expect(trimmed.all).toEqual([
+      {
+        field: 'orders',
+        arrayOperator: 'any',
+        condition: { all: [] },
+        filter: { any: [] },
+      },
+      { field: 'orders', arrayOperator: 'notEmpty' },
+    ]);
   });
 
-  test('keeps a non-empty nested condition and trims its empties', () => {
+  test('keeps a non-empty nested condition and trims its redundant empties', () => {
     const node = {
       all: [
         {

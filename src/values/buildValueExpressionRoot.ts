@@ -29,6 +29,7 @@ import {
   viewAt,
   viewRoot,
 } from '../schema/surface';
+import { AGGREGATE_RULE_COMPARISON, stripAggregateComparison } from './cleanValue';
 import { issuePathOf, setValueAt, type ValuePath } from './valueTree';
 
 type Rec = Record<string, unknown>;
@@ -61,6 +62,9 @@ export type ValueBuilderOptions = {
   /** Whether the target accepts a value of this type (the caller's column check). */
   acceptsType?: (type: ValueType) => boolean;
   surfaceOpts?: SurfaceOptions;
+  /** Mark UI-created empty groups inside embedded conditions as transient empty groups so
+   *  `cleanValue` drops them while empty (defaults to `false`). */
+  trackTransientGroups?: boolean;
 };
 
 /** The shape control every value node carries. */
@@ -204,14 +208,6 @@ const issuesAt = (ctx: Ctx, at: string, childPaths: string[]): ValidationIssue[]
       !childPaths.some((child) => isIssuePathAtOrUnder(issue.path, child)),
   );
 
-// A value aggregate is an aggregate rule without its comparison: the condition builder edits it
-// with a placeholder comparison, and every write drops it again.
-const COMPARISON = { operator: 'greaterThan', value: 0 };
-const withoutComparison = (rule: Condition): ValueExpression => {
-  const { operator: _o, value: _v, __id: _i, ...rest } = rule as Rec;
-  return rest as ValueExpression;
-};
-
 const build = (expr: ValueExpression, path: ValuePath, depth: number, ctx: Ctx): ValueNode => {
   const shape = valueExpressionShape(expr) ?? 'literal';
   const at = issuePathOf(path);
@@ -291,7 +287,7 @@ const build = (expr: ValueExpression, path: ValuePath, depth: number, ctx: Ctx):
     const list = buildRoot(
       {
         ...rec,
-        ...COMPARISON,
+        ...AGGREGATE_RULE_COMPARISON,
         aggregate: { mode: 'sum', ...(agg.field ? { field: agg.field } : {}) },
       } as Condition,
       ctx.view,
@@ -299,10 +295,10 @@ const build = (expr: ValueExpression, path: ValuePath, depth: number, ctx: Ctx):
       ctx.maxDepth,
       (next) =>
         write({
-          ...(withoutComparison(next) as Rec),
+          ...(stripAggregateComparison(next) as Rec),
           aggregate: { ...agg, ...((next as Rec).aggregate as object), mode: agg.mode ?? 'count' },
         } as ValueExpression),
-      { surfaceOpts: ctx.surfaceOpts },
+      { surfaceOpts: ctx.surfaceOpts, trackTransientGroups: ctx.trackTransientGroups },
     ) as ArrayNode;
     const listPath = typeof rec.field === 'string' ? rec.field : '';
     const itemFields = listPath
@@ -361,7 +357,7 @@ const build = (expr: ValueExpression, path: ValuePath, depth: number, ctx: Ctx):
         ctx.fields,
         ctx.maxDepth,
         (next) => write({ ...rec, if: next } as ValueExpression),
-        { surfaceOpts: ctx.surfaceOpts },
+        { surfaceOpts: ctx.surfaceOpts, trackTransientGroups: ctx.trackTransientGroups },
       ),
       then: build(rec.then as ValueExpression, thenPath, depth + 1, ctx),
       else:
@@ -413,6 +409,7 @@ export const buildValueExpressionRoot = (
   const root = expression === undefined ? defaultForShape('literal') : expression;
   const ctx: Ctx = {
     root,
+    trackTransientGroups: opts.trackTransientGroups ?? false,
     view: opts.view,
     fields: opts.fields,
     maxDepth: opts.maxDepth ?? 4,

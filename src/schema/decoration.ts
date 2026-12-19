@@ -19,6 +19,7 @@ import {
   groupOperator,
   normalizeGroups,
   type RulePath,
+  SUB_CONDITION_KEYS,
   setNode,
 } from '../core/tree';
 import type { Decor, DecorationLabels } from './decor';
@@ -177,7 +178,7 @@ export const variableSlots = (template: FacetCondition): VariableSlot[] => {
     if (rec.variable !== undefined) out.push({ path, variable: rec.variable as Variable });
     const kids = groupChildren(node as Condition);
     if (kids) for (const [i, kid] of kids.entries()) walk(kid, [...path, i]);
-    for (const key of ['condition', 'filter', 'if', 'then', 'else'] as const)
+    for (const key of SUB_CONDITION_KEYS)
       if (rec[key] !== undefined) walk(rec[key], [...path, key]);
   };
   walk(normalizeGroups(template as Condition), []);
@@ -381,7 +382,7 @@ const isMetaKey = (key: string): boolean => key === 'coerceType' || key.startsWi
  *  (default/options/range) to the bare marker: it is editable, so — like
  *  `defaultWhere` — it never folds into identity. Below a rule's `value` there is
  *  only data: a `variable` key there is a Json literal, and stays one. */
-const STRUCTURAL_KEYS = new Set(['all', 'any', 'condition', 'filter', 'if', 'then', 'else']);
+const STRUCTURAL_KEYS = new Set<string>(['all', 'any', ...SUB_CONDITION_KEYS]);
 const canonical = (value: unknown, structural = true): unknown => {
   if (Array.isArray(value)) return value.map((v) => canonical(v, structural));
   if (value && typeof value === 'object') {
