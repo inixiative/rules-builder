@@ -78,6 +78,7 @@ export const useCategorizationBuilder = (
         expectedKind: opts.expectedKind,
         acceptsType: opts.acceptsType,
         surfaceOpts: opts.surfaceOpts,
+        trackTransientGroups: true,
       }),
     [
       tree,

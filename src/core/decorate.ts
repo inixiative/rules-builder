@@ -1,8 +1,17 @@
-import type { Condition } from '@inixiative/json-rules';
-import { groupChildren, groupOperator } from './tree';
+import { type Condition, coerceRule, type Lens, type LensNarrowing } from '@inixiative/json-rules';
+import { groupChildren, groupOperator, isRequiredSubCondition, mapSubConditions } from './tree';
 
 type Rec = Record<string, unknown>;
 const isObj = (c: unknown): c is Rec => typeof c === 'object' && c !== null;
+
+const TRANSIENT_GROUP_KEY = '__transientGroup';
+const EMPTY_CONDITION: Condition = { all: [] };
+
+const isTransientGroup = (node: Condition): boolean =>
+  isObj(node) && (node as Rec)[TRANSIENT_GROUP_KEY] === true;
+
+const isEmptyGroupOf = (node: Condition, operator: 'all' | 'any'): boolean =>
+  groupOperator(node) === operator && (groupChildren(node)?.length ?? 0) === 0;
 
 /**
  * A compound's non-structural keys (`error`, `__groupId`, any future meta) — carry
@@ -22,30 +31,75 @@ export const switchGroupOperator = (node: Condition, kind: 'all' | 'any'): Condi
   return { [kind]: children, ...groupMeta(node) } as Condition;
 };
 
-const SUB_CONDITION_KEYS = ['condition', 'filter'] as const;
+/** Internal editor-only transient empty group created by UI actions (`addGroup`, `addElse`,
+ *  untouched optional sub-conditions). Stripped by `stripMeta` on emission and dropped by
+ *  `trimEmptyGroups` whenever it has no kept children. */
+export const transientEmptyGroup = (): Condition =>
+  ({ all: [], [TRANSIENT_GROUP_KEY]: true }) as unknown as Condition;
 
-export const trimEmptyGroups = (node: Condition): Condition | undefined => {
+/** Internal: mark non-root empty `all` groups inside a blank-builder `empty` scaffold as
+ *  transient empty groups (preserving semantic `{ any: [] }` and required sub-conditions). */
+export const markTransientEmptyGroups = (node: Condition, isRoot = true): Condition => {
+  if (!isObj(node)) return node;
+  const rec = node as Rec;
+  const operator = groupOperator(node);
+  if (operator) {
+    const rawChildren = rec[operator] as Condition[];
+    let childrenChanged = false;
+    const children = rawChildren.map((c) => {
+      const marked = markTransientEmptyGroups(c, false);
+      if (marked !== c) childrenChanged = true;
+      return marked;
+    });
+    const allChildrenTransient = children.every(isTransientGroup);
+    const markSelf =
+      allChildrenTransient &&
+      !isTransientGroup(node) &&
+      (operator === 'all' ? !isRoot : children.length > 0);
+    if (!childrenChanged && !markSelf) return node;
+    const next: Rec = { ...rec, [operator]: children };
+    if (markSelf) next[TRANSIENT_GROUP_KEY] = true;
+    return next as Condition;
+  }
+  return mapSubConditions(node, (sub, key) =>
+    markTransientEmptyGroups(sub, isRequiredSubCondition(rec, key)),
+  );
+};
+
+const trimNode = (node: Condition): Condition | undefined => {
   if (!isObj(node)) return node;
   const rec = node as Rec;
   const operator = groupOperator(node);
   if (!operator) {
-    // Leaf / array / aggregate rule: trim its nested condition & filter sub-trees.
-    let next: Rec | undefined;
-    for (const sub of SUB_CONDITION_KEYS) {
-      if (!isObj(rec[sub])) continue;
-      const trimmed = trimEmptyGroups(rec[sub] as Condition);
-      if (trimmed === rec[sub]) continue;
-      next = next ?? { ...rec };
-      if (trimmed === undefined) delete next[sub];
-      else next[sub] = trimmed;
-    }
-    return (next ?? node) as Condition;
+    return mapSubConditions(node, (sub, key) => {
+      const trimmed = trimNode(sub);
+      if (isRequiredSubCondition(rec, key)) return trimmed ?? EMPTY_CONDITION;
+      if (trimmed === undefined || isEmptyGroupOf(trimmed, 'all')) return undefined;
+      return trimmed;
+    });
   }
-  const kept = (rec[operator] as Condition[])
-    .map(trimEmptyGroups)
-    .filter((c): c is Condition => c !== undefined);
-  if (kept.length === 0) return undefined;
-  return { [operator]: kept, ...groupMeta(node) } as Condition;
+  const rawChildren = rec[operator] as Condition[];
+  const kept: Condition[] = [];
+  let changed = false;
+  for (const child of rawChildren) {
+    const trimmed = trimNode(child);
+    // Drop transient empty groups and redundant empty groups (`all: []` in `all`, `any: []` in
+    // `any`); preserve semantic empty groups (`any: []` in `all`, `all: []` in `any`).
+    if (trimmed === undefined || isEmptyGroupOf(trimmed, operator)) {
+      changed = true;
+      continue;
+    }
+    if (trimmed !== child) changed = true;
+    kept.push(trimmed);
+  }
+  if (kept.length === 0 && isTransientGroup(node)) return undefined;
+  return changed ? ({ [operator]: kept, ...groupMeta(node) } as Condition) : node;
+};
+
+export const trimEmptyGroups = (node: Condition): Condition | undefined => {
+  const trimmed = trimNode(node);
+  if (trimmed === undefined || isEmptyGroupOf(trimmed, 'all')) return undefined;
+  return trimmed;
 };
 
 // Removes editor metadata deeply. Convention: internal/meta keys are `__`-prefixed
@@ -62,6 +116,14 @@ export const stripMeta = <T>(node: T): T => {
   }
   return out as T;
 };
+
+/** Internal: shared condition cleanup pipeline (trim redundant/transient empty groups, strip
+ *  editor metadata, and stamp `coerceType` from the narrowed lens). */
+export const cleanCondition = (
+  condition: Condition,
+  lens: Lens | LensNarrowing,
+  emptyFallback: Condition = EMPTY_CONDITION,
+): Condition => coerceRule(stripMeta(trimEmptyGroups(condition) ?? emptyFallback), lens);
 
 const defaultMakeId = (): string =>
   typeof crypto !== 'undefined' && 'randomUUID' in crypto
@@ -80,10 +142,8 @@ export const withIds = (node: Condition, makeId: () => string = defaultMakeId): 
     if (next.__groupId === undefined) next.__groupId = makeId();
     return next as Condition;
   }
-  const next: Rec = { ...rec };
-  for (const sub of SUB_CONDITION_KEYS) {
-    if (isObj(next[sub])) next[sub] = withIds(next[sub] as Condition, makeId);
-  }
+  const withChildren = mapSubConditions(node, (sub) => withIds(sub, makeId)) as Rec;
+  const next: Rec = withChildren === rec ? { ...rec } : withChildren;
   if (next.__id === undefined) next.__id = makeId();
   return next as Condition;
 };

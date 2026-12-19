@@ -1,6 +1,5 @@
 import {
   type Condition,
-  coerceRule,
   describeRule,
   type Lens,
   type LensNarrowing,
@@ -9,7 +8,7 @@ import {
   validateRule,
 } from '@inixiative/json-rules';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { stripMeta, trimEmptyGroups, withIds } from '../core/decorate';
+import { cleanCondition, markTransientEmptyGroups, withIds } from '../core/decorate';
 import {
   consumedTopFields,
   type Decoration,
@@ -26,8 +25,6 @@ import {
   viewRoot,
 } from '../schema/surface';
 import { asRoot, type BuilderNode, buildRoot } from './buildNodes';
-
-const EMPTY: Condition = { all: [] };
 
 export type UseRuleBuilderOptions = {
   source: RuleBuilderSource;
@@ -105,10 +102,13 @@ export const useRuleBuilder = (opts: UseRuleBuilderOptions): UseRuleBuilder => {
 
   // Ingest: a condition entering the builder is recognized once — every facet
   // node stamped with its id (`__facetId`) — then id-tracked for the session.
+  // Empty `all` groups inside a blank `empty` scaffold are transient empty groups;
+  // empty groups in imported conditions are semantic and preserved.
   const ingest = (c: Condition | undefined): Condition => {
     const rooted = asRoot(c, opts.empty);
+    const prepared = c === undefined ? markTransientEmptyGroups(rooted) : rooted;
     return withIds(
-      opts.decoration ? stampFacetIds(rooted, viewRoot(view), opts.decoration) : rooted,
+      opts.decoration ? stampFacetIds(prepared, viewRoot(view), opts.decoration) : prepared,
     );
   };
   const [tree, setTree] = useState<Condition>(() => ingest(opts.defaultValue));
@@ -120,10 +120,7 @@ export const useRuleBuilder = (opts: UseRuleBuilderOptions): UseRuleBuilder => {
   // Emitted rules carry their coercion: coerceType is stamped from the narrowed lens's
   // field kinds (relation paths included — a surface would skip them) so check() compares widget-authored values (date strings, stringified
   // numbers) against wire-format rows without inferring types.
-  const clean = useCallback(
-    (t: Condition): Condition => coerceRule(stripMeta(trimEmptyGroups(t) ?? EMPTY), lens),
-    [lens],
-  );
+  const clean = useCallback((t: Condition): Condition => cleanCondition(t, lens), [lens]);
 
   useEffect(() => {
     if (first.current) {
@@ -136,7 +133,11 @@ export const useRuleBuilder = (opts: UseRuleBuilderOptions): UseRuleBuilder => {
   const commit = useCallback((next: Condition) => setTree(withIds(next)), []);
   const root = useMemo(
     () =>
-      buildRoot(tree, view, fields, maxDepth, commit, { decoration: opts.decoration, surfaceOpts }),
+      buildRoot(tree, view, fields, maxDepth, commit, {
+        decoration: opts.decoration,
+        surfaceOpts,
+        trackTransientGroups: true,
+      }),
     [tree, view, fields, maxDepth, commit, opts.decoration, surfaceOpts],
   );
   const value = useMemo(() => clean(tree), [tree, clean]);
