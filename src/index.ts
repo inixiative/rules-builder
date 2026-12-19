@@ -50,6 +50,7 @@ export {
   withIds,
   wrapInCompound,
 } from './core';
+export type { RulesBuilderEngineGlobals } from './engineGlobals';
 export type {
   EntitlementGrantNode,
   EntitlementGrantOptions,
