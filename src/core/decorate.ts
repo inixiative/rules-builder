@@ -4,6 +4,21 @@ import { groupChildren, groupOperator } from './tree';
 type Rec = Record<string, unknown>;
 const isObj = (c: unknown): c is Rec => typeof c === 'object' && c !== null;
 
+const TRIM_SUB_CONDITION_KEYS = ['condition', 'filter', 'if', 'then', 'else'] as const;
+const ID_SUB_CONDITION_KEYS = ['condition', 'filter'] as const;
+
+const isEmptyGroupOf = (node: Condition, operator: 'all' | 'any'): boolean =>
+  groupOperator(node) === operator && (groupChildren(node)?.length ?? 0) === 0;
+
+const isOptionalSubCondition = (rec: Rec, key: (typeof TRIM_SUB_CONDITION_KEYS)[number]): boolean =>
+  key === 'filter' || key === 'else' || (key === 'condition' && 'aggregate' in rec);
+
+export const isRedundantOptionalSubCondition = (
+  parent: Rec,
+  key: (typeof TRIM_SUB_CONDITION_KEYS)[number],
+  value: Condition,
+): boolean => isOptionalSubCondition(parent, key) && isEmptyGroupOf(value, 'all');
+
 /**
  * A compound's non-structural keys (`error`, `__groupId`, any future meta) — carry
  * these verbatim whenever a group is rebuilt around new children, so no rewrite
@@ -22,30 +37,44 @@ export const switchGroupOperator = (node: Condition, kind: 'all' | 'any'): Condi
   return { [kind]: children, ...groupMeta(node) } as Condition;
 };
 
-const SUB_CONDITION_KEYS = ['condition', 'filter'] as const;
-
-export const trimEmptyGroups = (node: Condition): Condition | undefined => {
+const trimEmptyGroupsInNode = (node: Condition): Condition => {
   if (!isObj(node)) return node;
   const rec = node as Rec;
   const operator = groupOperator(node);
   if (!operator) {
-    // Leaf / array / aggregate rule: trim its nested condition & filter sub-trees.
     let next: Rec | undefined;
-    for (const sub of SUB_CONDITION_KEYS) {
+    for (const sub of TRIM_SUB_CONDITION_KEYS) {
       if (!isObj(rec[sub])) continue;
-      const trimmed = trimEmptyGroups(rec[sub] as Condition);
+      const trimmed = trimEmptyGroupsInNode(rec[sub] as Condition);
+      if (isRedundantOptionalSubCondition(rec, sub, trimmed)) {
+        next = next ?? { ...rec };
+        delete next[sub];
+        continue;
+      }
       if (trimmed === rec[sub]) continue;
       next = next ?? { ...rec };
-      if (trimmed === undefined) delete next[sub];
-      else next[sub] = trimmed;
+      next[sub] = trimmed;
     }
     return (next ?? node) as Condition;
   }
-  const kept = (rec[operator] as Condition[])
-    .map(trimEmptyGroups)
-    .filter((c): c is Condition => c !== undefined);
-  if (kept.length === 0) return undefined;
-  return { [operator]: kept, ...groupMeta(node) } as Condition;
+  const rawChildren = rec[operator] as Condition[];
+  const kept: Condition[] = [];
+  let changed = false;
+  for (const child of rawChildren) {
+    const trimmed = trimEmptyGroupsInNode(child);
+    if (isEmptyGroupOf(trimmed, operator)) {
+      changed = true;
+      continue;
+    }
+    if (trimmed !== child) changed = true;
+    kept.push(trimmed);
+  }
+  return changed ? ({ [operator]: kept, ...groupMeta(node) } as Condition) : node;
+};
+
+export const trimEmptyGroups = (node: Condition): Condition | undefined => {
+  const trimmed = trimEmptyGroupsInNode(node);
+  return isEmptyGroupOf(trimmed, 'all') ? undefined : trimmed;
 };
 
 // Removes editor metadata deeply. Convention: internal/meta keys are `__`-prefixed
@@ -81,7 +110,7 @@ export const withIds = (node: Condition, makeId: () => string = defaultMakeId): 
     return next as Condition;
   }
   const next: Rec = { ...rec };
-  for (const sub of SUB_CONDITION_KEYS) {
+  for (const sub of ID_SUB_CONDITION_KEYS) {
     if (isObj(next[sub])) next[sub] = withIds(next[sub] as Condition, makeId);
   }
   if (next.__id === undefined) next.__id = makeId();

@@ -101,7 +101,7 @@ export const buildEntitlementGrantRoot = (opts: EntitlementGrantOptions): Entitl
     where: where
       ? {
           added: buildRoot(
-            where.value ?? { all: [] },
+            where.value,
             where.view,
             describeScopeFields(viewRoot(where.view), surfaceOpts),
             where.maxDepth ?? 4,

@@ -9,7 +9,7 @@ import {
   validateRule,
 } from '@inixiative/json-rules';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { stripMeta, trimEmptyGroups, withIds } from '../core/decorate';
+import { stripMeta, withIds } from '../core/decorate';
 import {
   consumedTopFields,
   type Decoration,
@@ -27,8 +27,6 @@ import {
 } from '../schema/surface';
 import { asRoot, type BuilderNode, buildRoot } from './buildNodes';
 
-const EMPTY: Condition = { all: [] };
-
 export type UseRuleBuilderOptions = {
   source: RuleBuilderSource;
   /** Fetched option sets for the source's sourced fields → folded onto field.values. */
@@ -39,7 +37,7 @@ export type UseRuleBuilderOptions = {
   /** Uncontrolled seed — read once at mount. Re-mount (`key`) or `setCondition` to reseed. */
   defaultValue?: Condition;
   /** What an absent condition seeds to — the blank-builder scaffold. Defaults to `{ all: [] }`.
-   *  E.g. segments seed `{ any: [{ all: [] }, { field: 'uuid', operator: 'in', value: [] }] }`
+   *  E.g. segments seed `{ any: [{ any: [] }, { field: 'uuid', operator: 'in', value: [] }] }`
    *  to scaffold "rule-matched OR hand-picked members". Read at mount and on
    *  `setCondition(undefined)`. */
   empty?: Condition;
@@ -120,10 +118,7 @@ export const useRuleBuilder = (opts: UseRuleBuilderOptions): UseRuleBuilder => {
   // Emitted rules carry their coercion: coerceType is stamped from the narrowed lens's
   // field kinds (relation paths included — a surface would skip them) so check() compares widget-authored values (date strings, stringified
   // numbers) against wire-format rows without inferring types.
-  const clean = useCallback(
-    (t: Condition): Condition => coerceRule(stripMeta(trimEmptyGroups(t) ?? EMPTY), lens),
-    [lens],
-  );
+  const clean = useCallback((t: Condition): Condition => coerceRule(stripMeta(t), lens), [lens]);
 
   useEffect(() => {
     if (first.current) {
