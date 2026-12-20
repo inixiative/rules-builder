@@ -567,7 +567,7 @@ pure root builder taking one `commit` (so they compose) with a thin hook over it
 
 ## Permissions and transitions
 
-`@inixiative/rules-builder/permissions` holds the permission and transition builders. They read
+`@inixiative/rules-builder/permissions` holds the permission, entitlement grant and transition builders. They read
 `@inixiative/permissions` at runtime, so install it to use this entry (the main entry never
 imports it). Every rule is authored in the lens permissions judges it in, so the builder offers
 what `validateSchemaMap` accepts and nothing else.
