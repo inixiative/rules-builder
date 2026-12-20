@@ -3,9 +3,9 @@ import {
   engineGlobals,
   registerEngineGlobals,
 } from '@inixiative/globals';
-import type { FuzzyConfig } from '@inixiative/json-rules';
+import type {} from '@inixiative/json-rules';
 
-export type StringMatch = { caseInsensitive: boolean; fuzzy: boolean | FuzzyConfig };
+export type StringMatch = EngineGlobalDefaults<'jsonRules.string'>;
 
 declare module '@inixiative/globals' {
   interface EngineGlobalValues {
