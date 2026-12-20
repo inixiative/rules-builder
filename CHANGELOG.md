@@ -2,7 +2,7 @@
 
 ## 0.42.0
 
-- **Settings move to `@inixiative/globals` (breaking):** a new peer dependency, with `@inixiative/json-rules` ^4.14.0. `rulesBuilder.filter.caseInsensitive` and `rulesBuilder.filter.fuzzy` keep their paths and defaults; set them through `engineGlobals` from `@inixiative/globals`.
+- **Settings move to `@inixiative/globals` (breaking):** a new peer dependency, with `@inixiative/json-rules` ^4.14.0. `rulesBuilder.filter.caseInsensitive` and `rulesBuilder.filter.fuzzy` keep their paths and defaults; set them through `engineGlobals` from `@inixiative/globals`. `RulesBuilderEngineGlobals` is keyed by setting name (`'filter.fuzzy'`).
 - **`./permissions` needs `@inixiative/permissions` ^1.4.0 (breaking):** it declared ^0.30.0, which no app on permissions 1.x satisfied.
 - **Fixed: a CommonJS TypeScript consumer got the ESM types**, so the `rulesBuilder.*` settings did not typecheck there.
 - **Preserve empty groups on emit and expose `GroupNode.warnWhenEmpty` (breaking):**
