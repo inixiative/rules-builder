@@ -1,5 +1,4 @@
 import { describe, expect, test } from 'bun:test';
-import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { engineGlobals } from '@inixiative/globals';
 import { filterStringMatch } from '../src/engineGlobals';
@@ -22,16 +21,14 @@ describe('rules-builder engineGlobals registration & declaration contract', () =
     });
   });
 
-  test('built dist/index.d.ts and dist/index.d.cts retain the EngineGlobalValues module augmentation', () => {
-    const distDir = join(import.meta.dir, '../dist');
-    for (const file of ['index.d.ts', 'index.d.cts']) {
-      const fullPath = join(distDir, file);
-      if (!existsSync(fullPath)) continue;
-      const dts = readFileSync(fullPath, 'utf8');
-      expect(dts).toContain("declare module '@inixiative/globals'");
-      expect(dts).toContain("'rulesBuilder.filter.caseInsensitive'");
-      expect(dts).toContain("'rulesBuilder.filter.fuzzy'");
-      expect(dts).toContain('RulesBuilderEngineGlobals');
-    }
-  });
+  test('ESM and CommonJS consumers of the built package typecheck its settings', () => {
+    const run = (...command: string[]) => {
+      const { exitCode, stdout } = Bun.spawnSync(['bunx', ...command], {
+        cwd: join(import.meta.dir, '..'),
+      });
+      return { exitCode, stdout: stdout.toString() };
+    };
+    expect(run('tsup').exitCode).toBe(0);
+    expect(run('tsc', '--noEmit', '-p', 'test/consumer')).toEqual({ exitCode: 0, stdout: '' });
+  }, 120_000);
 });
