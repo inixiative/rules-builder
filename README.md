@@ -9,10 +9,10 @@ A headless rule builder for [@inixiative/json-rules](https://github.com/inixiati
 ## Install
 
 ```bash
-bun add @inixiative/rules-builder @inixiative/json-rules
+bun add @inixiative/rules-builder @inixiative/json-rules @inixiative/globals
 ```
 
-`react` and `@inixiative/json-rules` are peer dependencies.
+`react`, `@inixiative/json-rules` and `@inixiative/globals` are peer dependencies.
 
 ## Quick start
 
@@ -179,8 +179,8 @@ Emitted rules are coercion-stamped from the lens, so widget-authored values
 and `checkOptions` must be referentially stable: memoize them at the call site.
 
 String matching defaults to case-insensitive with fuzzy matching
-(`{ maxRatio: 0.2, maxDistance: 1 }`). The defaults live in json-rules'
-`engineGlobals` as `rulesBuilder.filter.caseInsensitive` and
+(`{ maxRatio: 0.2, maxDistance: 1 }`). The defaults live in
+`engineGlobals` (`@inixiative/globals`) as `rulesBuilder.filter.caseInsensitive` and
 `rulesBuilder.filter.fuzzy`, so an app sets them once. A call's own
 `caseInsensitive` / `fuzzy` options still win.
 

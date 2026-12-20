@@ -1,12 +1,7 @@
-import {
-  type CheckOptions,
-  check,
-  type EngineGlobalsState,
-  engineGlobals,
-  materializeSources,
-} from '@inixiative/json-rules';
+import { engineGlobals } from '@inixiative/globals';
+import { type CheckOptions, check, materializeSources } from '@inixiative/json-rules';
 import { useMemo } from 'react';
-import { filterStringMatch } from '../engineGlobals';
+import { filterStringMatch, type StringMatch } from '../engineGlobals';
 import { composeNarrowed } from '../schema/surface';
 import { type UseRuleBuilder, type UseRuleBuilderOptions, useRuleBuilder } from './useRuleBuilder';
 
@@ -15,7 +10,7 @@ export type UseFilteredCollectionOptions<T> = Omit<UseRuleBuilderOptions, 'sourc
   rows: readonly T[];
   /** Passed through to `check` and source eligibility — feeds `{bind}` clauses. */
   checkOptions?: CheckOptions;
-} & Partial<EngineGlobalsState['string']>;
+} & Partial<StringMatch>;
 
 export type UseFilteredCollection<T> = UseRuleBuilder & {
   /** Rows matching the current cleaned rule. */
@@ -52,8 +47,12 @@ export const useFilteredCollection = <T extends Record<string, unknown>>(
 
   const data = useMemo(
     () =>
-      engineGlobals.with({ string: stringMatch }, () =>
-        rows.filter((row) => check(builder.value, row, checkOptions) === true),
+      engineGlobals.with(
+        {
+          'jsonRules.string.caseInsensitive': stringMatch.caseInsensitive,
+          'jsonRules.string.fuzzy': stringMatch.fuzzy,
+        },
+        () => rows.filter((row) => check(builder.value, row, checkOptions) === true),
       ),
     [rows, builder.value, checkOptions, stringMatch],
   );

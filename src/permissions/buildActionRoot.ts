@@ -1,4 +1,5 @@
-import { type Condition, engineGlobals, type ValidationIssue } from '@inixiative/json-rules';
+import { engineGlobals } from '@inixiative/globals';
+import type { Condition, ValidationIssue } from '@inixiative/json-rules';
 import {
   declaredListsOf,
   type LensesAtRow,
