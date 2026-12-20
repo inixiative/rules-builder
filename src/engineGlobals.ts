@@ -3,7 +3,6 @@ import {
   engineGlobals,
   registerEngineGlobals,
 } from '@inixiative/globals';
-import type {} from '@inixiative/json-rules';
 
 export type StringMatch = EngineGlobalDefaults<'jsonRules.string'>;
 
@@ -14,13 +13,6 @@ declare module '@inixiative/globals' {
     'rulesBuilder.filter.fuzzy': StringMatch['fuzzy'];
   }
 }
-
-/**
- * The engine settings this package registers, by name. Exported so the d.ts bundle keeps the
- * declaration above: a consumer's `engineGlobals.set('rulesBuilder.filter.fuzzy', false)`
- * typechecks without redeclaring it.
- */
-export type RulesBuilderEngineGlobals = EngineGlobalDefaults<'rulesBuilder'>;
 
 registerEngineGlobals('rulesBuilder', {
   'filter.caseInsensitive': true,

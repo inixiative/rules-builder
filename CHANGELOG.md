@@ -2,7 +2,7 @@
 
 ## 0.42.0
 
-- **Settings move to `@inixiative/globals` (breaking):** a new peer dependency, with `@inixiative/json-rules` ^4.14.0. `rulesBuilder.filter.caseInsensitive` and `rulesBuilder.filter.fuzzy` keep their paths and defaults; set them through `engineGlobals` from `@inixiative/globals`. `RulesBuilderEngineGlobals` is keyed by setting name (`'filter.fuzzy'`).
+- **Settings move to `@inixiative/globals` (breaking):** a new peer dependency, with `@inixiative/json-rules` ^4.14.0. `rulesBuilder.filter.caseInsensitive` and `rulesBuilder.filter.fuzzy` keep their paths and defaults; set them through `engineGlobals` from `@inixiative/globals`. The unused `RulesBuilderEngineGlobals` type is gone.
 - **`./permissions` needs `@inixiative/permissions` ^1.4.0 (breaking):** it declared ^0.30.0, which no app on permissions 1.x satisfied.
 - **`buildEntitlementGrantRoot` moves to `./permissions` (breaking)**, with its types. It now flags a null check permissions would refuse in an entitlement `where` (one with no `exists` on the id field beside it); it showed as valid.
 - **Fixed: a CommonJS TypeScript consumer got the ESM types**, so the `rulesBuilder.*` settings did not typecheck there.
