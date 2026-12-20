@@ -3,7 +3,8 @@ import type { ActionRule } from '../permissions/types';
 
 /**
  * The serializable transition primitives, matching `@inixiative/transitions`. Re-declared here so
- * the builder depends only on json-rules; the `permission` side reuses the permissions `ActionRule`.
+ * the builder needs json-rules and permissions, not transitions; the `permission` side is permissions'
+ * `ActionRule`.
  * The builder only authors *serializable* merges (a callback merge is not representable in a UI).
  */
 export type MergeStrategy =
