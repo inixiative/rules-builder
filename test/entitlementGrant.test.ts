@@ -106,7 +106,7 @@ describe('buildEntitlementGrantRoot', () => {
     });
     const added = root.where!.added;
     const leaves = added.kind === 'group' ? added.children : [];
-    expect(leaves.map((leaf) => (leaf.kind === 'leaf' ? leaf.issues : leaf.kind))).toEqual([
+    expect(leaves.map((leaf) => (leaf.kind === 'leaf' ? (leaf.issues ?? []) : leaf.kind))).toEqual([
       [],
       [],
     ]);
