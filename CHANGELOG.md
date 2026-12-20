@@ -4,6 +4,7 @@
 
 - **Settings move to `@inixiative/globals` (breaking):** a new peer dependency, with `@inixiative/json-rules` ^4.14.0. `rulesBuilder.filter.caseInsensitive` and `rulesBuilder.filter.fuzzy` keep their paths and defaults; set them through `engineGlobals` from `@inixiative/globals`. `RulesBuilderEngineGlobals` is keyed by setting name (`'filter.fuzzy'`).
 - **`./permissions` needs `@inixiative/permissions` ^1.4.0 (breaking):** it declared ^0.30.0, which no app on permissions 1.x satisfied.
+- **`buildEntitlementGrantRoot` moves to `./permissions` (breaking)**, with its types. It now offers the null checks permissions accepts in an entitlement `where`; it was missing the id field and refused them.
 - **Fixed: a CommonJS TypeScript consumer got the ESM types**, so the `rulesBuilder.*` settings did not typecheck there.
 - **Preserve empty groups on emit and expose `GroupNode.warnWhenEmpty` (breaking):**
   - `useRuleBuilder`, `cleanValue`, and `cleanCategorization` no longer call `trimEmptyGroups` on every emit. Authored or imported empty groups (`{ any: [] }`, `{ all: [] }`, nested empty groups, and required `array.condition`) are preserved verbatim with editor metadata stripped and `coerceType` stamped. Callers that previously relied on `empty: { any: [{ all: [] }, leaf] }` scaffolds being silently trimmed should seed `{ any: [] }` in the blank branch or omit it so blank rules do not match every row.

@@ -1,10 +1,10 @@
-import { engineGlobals } from '@inixiative/globals';
 import type { Condition, ValidationIssue } from '@inixiative/json-rules';
 import {
   declaredListsOf,
   type LensesAtRow,
   lensesAtListItem,
   lensesAtRow,
+  permissionRuleOptions,
   relationHopsFrom,
   type SchemaMap,
   validateActionRule,
@@ -124,10 +124,6 @@ const actionsOf = (schemaMap: SchemaMap, resource: string): string[] =>
   Object.keys(schemaMap.permissions[resource]?.actions ?? {});
 
 const opt = (v: string): PickOption => ({ value: v, label: v });
-
-// permissions judges every `{ rule }` under json-rules' positive gate, a null check allowed
-// beside an `exists` on its row's key (`permissions.idField`).
-const ruleSurface = () => ({ positive: true, rowKey: engineGlobals.get('permissions.idField') });
 
 const build = (
   node: ActionRule,
@@ -270,7 +266,7 @@ const build = (
   const cond = (node as { rule: Condition }).rule;
   if (!ctx.at.rule) return base;
   const view = createView(ctx.at.rule);
-  const surfaceOpts = ruleSurface();
+  const surfaceOpts = permissionRuleOptions();
   return {
     ...base,
     rule: buildRoot(

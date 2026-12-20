@@ -52,13 +52,6 @@ export {
 } from './core';
 export type { RulesBuilderEngineGlobals } from './engineGlobals';
 export type {
-  EntitlementGrantNode,
-  EntitlementGrantOptions,
-  OperationChoiceNode,
-  OperationTreeNode,
-} from './entitlements';
-export { buildEntitlementGrantRoot } from './entitlements';
-export type {
   BuilderField,
   ControlLabels,
   Decor,

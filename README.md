@@ -558,8 +558,8 @@ pure root builder taking one `commit` (so they compose) with a thin hook over it
   ordered cases (a condition root and a value root each; add, remove, reorder), `match`, and
   `default`, with `describeCategorization`'s type and issues placed on the case they name. A
   preview runs the caller's evaluator, so it never disagrees with production.
-- **Entitlement grants**: `buildEntitlementGrantRoot({ operations?, where?, lens? })`, each part
-  optional. Operations over the caller's operation tree (signet's nodes pass as they are; what is
+- **Entitlement grants** (from `@inixiative/rules-builder/permissions`):
+  `buildEntitlementGrantRoot({ operations?, where?, lens? })`, each part optional. Operations over the caller's operation tree (signet's nodes pass as they are; what is
   offered, chosen and how a toggle changes picks stay the caller's); the conditions the grant adds,
   a positive condition builder over the caller's where lens, with the held conditions read-only
   beside it (the caller composes them with permissions' `delegatedWhere`); and the grant's one

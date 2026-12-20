@@ -8,6 +8,7 @@ const map: FieldMap = {
   models: {
     Repo: {
       fields: {
+        id: { kind: 'scalar', type: 'String' },
         name: { kind: 'scalar', type: 'String' },
         archived: { kind: 'scalar', type: 'Boolean' },
       },
@@ -87,6 +88,28 @@ describe('buildEntitlementGrantRoot', () => {
     expect(ops).toContain(Operator.equals);
     expect(ops).not.toContain(Operator.notEquals);
     expect(ops).not.toContain(Operator.isEmpty);
+  });
+
+  test('the added where takes a null check beside an `exists` on the id field, as permissions does', () => {
+    const root = buildEntitlementGrantRoot({
+      where: {
+        view,
+        held: [],
+        value: {
+          all: [
+            { field: 'id', operator: Operator.exists },
+            { field: 'archived', operator: Operator.equals, value: null },
+          ],
+        },
+        commit: () => {},
+      },
+    });
+    const added = root.where!.added;
+    const leaves = added.kind === 'group' ? added.children : [];
+    expect(leaves.map((leaf) => (leaf.kind === 'leaf' ? leaf.issues : leaf.kind))).toEqual([
+      [],
+      [],
+    ]);
   });
 
   test('the narrowing is validated by the caller', () => {
