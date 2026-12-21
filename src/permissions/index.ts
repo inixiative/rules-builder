@@ -1,6 +1,13 @@
-// `@inixiative/rules-builder/permissions`: the permission and transition builders, which read
+// `@inixiative/rules-builder/permissions`: the permission, entitlement grant and transition builders, which read
 // `@inixiative/permissions` at runtime (install it to use this entry). The main entry never does.
 
+export type {
+  EntitlementGrantNode,
+  EntitlementGrantOptions,
+  OperationChoiceNode,
+  OperationTreeNode,
+} from '../entitlements';
+export { buildEntitlementGrantRoot } from '../entitlements';
 export type {
   Action,
   MergeStrategy,

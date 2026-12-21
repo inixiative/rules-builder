@@ -9,10 +9,10 @@ A headless rule builder for [@inixiative/json-rules](https://github.com/inixiati
 ## Install
 
 ```bash
-bun add @inixiative/rules-builder @inixiative/json-rules
+bun add @inixiative/rules-builder @inixiative/json-rules @inixiative/globals
 ```
 
-`react` and `@inixiative/json-rules` are peer dependencies.
+`react`, `@inixiative/json-rules` and `@inixiative/globals` are peer dependencies.
 
 ## Quick start
 
@@ -179,8 +179,8 @@ Emitted rules are coercion-stamped from the lens, so widget-authored values
 and `checkOptions` must be referentially stable: memoize them at the call site.
 
 String matching defaults to case-insensitive with fuzzy matching
-(`{ maxRatio: 0.2, maxDistance: 1 }`). The defaults live in json-rules'
-`engineGlobals` as `rulesBuilder.filter.caseInsensitive` and
+(`{ maxRatio: 0.2, maxDistance: 1 }`). The defaults live in
+`engineGlobals` (`@inixiative/globals`) as `rulesBuilder.filter.caseInsensitive` and
 `rulesBuilder.filter.fuzzy`, so an app sets them once. A call's own
 `caseInsensitive` / `fuzzy` options still win.
 
@@ -558,8 +558,8 @@ pure root builder taking one `commit` (so they compose) with a thin hook over it
   ordered cases (a condition root and a value root each; add, remove, reorder), `match`, and
   `default`, with `describeCategorization`'s type and issues placed on the case they name. A
   preview runs the caller's evaluator, so it never disagrees with production.
-- **Entitlement grants**: `buildEntitlementGrantRoot({ operations?, where?, lens? })`, each part
-  optional. Operations over the caller's operation tree (signet's nodes pass as they are; what is
+- **Entitlement grants** (from `@inixiative/rules-builder/permissions`):
+  `buildEntitlementGrantRoot({ operations?, where?, lens? })`, each part optional. Operations over the caller's operation tree (signet's nodes pass as they are; what is
   offered, chosen and how a toggle changes picks stay the caller's); the conditions the grant adds,
   a positive condition builder over the caller's where lens, with the held conditions read-only
   beside it (the caller composes them with permissions' `delegatedWhere`); and the grant's one
@@ -567,7 +567,7 @@ pure root builder taking one `commit` (so they compose) with a thin hook over it
 
 ## Permissions and transitions
 
-`@inixiative/rules-builder/permissions` holds the permission and transition builders. They read
+`@inixiative/rules-builder/permissions` holds the permission, entitlement grant and transition builders. They read
 `@inixiative/permissions` at runtime, so install it to use this entry (the main entry never
 imports it). Every rule is authored in the lens permissions judges it in, so the builder offers
 what `validateSchemaMap` accepts and nothing else.

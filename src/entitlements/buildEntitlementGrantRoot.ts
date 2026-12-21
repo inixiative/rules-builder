@@ -1,4 +1,5 @@
 import type { Condition, ModelNarrowing } from '@inixiative/json-rules';
+import { permissionRuleOptions } from '@inixiative/permissions';
 import { type BuilderNode, buildRoot } from '../builder/buildNodes';
 import { describeScopeFields, type LensView, viewRoot } from '../schema/surface';
 
@@ -93,7 +94,7 @@ const choiceOf = (
  */
 export const buildEntitlementGrantRoot = (opts: EntitlementGrantOptions): EntitlementGrantNode => {
   const where = opts.where;
-  const surfaceOpts = { positive: true };
+  const surfaceOpts = permissionRuleOptions();
   return {
     operations: opts.operations
       ? opts.operations.tree.map((node) => choiceOf(node, opts.operations!))
