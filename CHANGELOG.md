@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.42.1
+
+- **The builder strips its own `__` keys before asking json-rules whether a rule is valid.** json-rules 4.15 refuses unknown keys, so every edited rule would have shown as invalid.
+- **Fixed: `stripMeta` emptied a `Date` or `RegExp` value to `{}`.** It now copies plain objects and arrays only.
+
 ## 0.42.0
 
 - **Settings move to `@inixiative/globals` (breaking):** a new peer dependency, with `@inixiative/json-rules` ^4.14.0. `rulesBuilder.filter.caseInsensitive` and `rulesBuilder.filter.fuzzy` keep their paths and defaults; set them through `engineGlobals` from `@inixiative/globals`. The unused `RulesBuilderEngineGlobals` type is gone.

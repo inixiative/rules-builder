@@ -1,4 +1,5 @@
 import type { Condition } from '@inixiative/json-rules';
+import { isPlainObject } from 'lodash-es';
 import { groupChildren, groupOperator } from './tree';
 
 type Rec = Record<string, unknown>;
@@ -82,8 +83,8 @@ export const trimEmptyGroups = (node: Condition): Condition | undefined => {
 // covers both and keeps this artifact-agnostic — usable on any tree (conditions,
 // maps, lenses, …).
 export const stripMeta = <T>(node: T): T => {
-  if (!isObj(node as unknown)) return node;
   if (Array.isArray(node)) return node.map((x) => stripMeta(x)) as unknown as T;
+  if (!isPlainObject(node)) return node;
   const out: Rec = {};
   for (const [k, v] of Object.entries(node as Rec)) {
     if (k.startsWith('_')) continue;
