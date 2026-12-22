@@ -115,6 +115,14 @@ describe('stripMeta', () => {
       models: { User: { fields: ['a'] } },
     });
   });
+
+  test('keeps a Date and a RegExp value', () => {
+    const value = [new Date('2026-01-01'), /abc/];
+    expect(stripMeta({ field: 'a', value, __id: 'r1' } as Record<string, unknown>)).toEqual({
+      field: 'a',
+      value,
+    });
+  });
 });
 
 describe('editor boundary: decorate in, strip out → DB form stays clean', () => {

@@ -17,7 +17,7 @@ import {
   validateRuleInLens,
   type WindowFields,
 } from '@inixiative/json-rules';
-import { isRedundantOptionalSubCondition, switchGroupOperator } from '../core/decorate';
+import { isRedundantOptionalSubCondition, stripMeta, switchGroupOperator } from '../core/decorate';
 import {
   addRule,
   asGroupRoot,
@@ -485,7 +485,7 @@ const targetIssues = (
 ): ValidationIssue[] =>
   targetsOf(ctx).flatMap(
     (target) =>
-      validateRule(enclose(scope, node), {
+      validateRule(stripMeta(enclose(scope, node)), {
         target,
         ...ctx.schema,
         ...(positive ? { positive: true } : {}),
@@ -1764,7 +1764,7 @@ export const buildRoot = (
     schema: schemaOf(view.lens),
   };
   if (ctx.surfaceOpts.positive)
-    ctx.positiveIssues = validateRule(normalized, {
+    ctx.positiveIssues = validateRule(stripMeta(normalized), {
       ...ctx.schema,
       positive: true,
       ...(ctx.surfaceOpts.rowKey ? { rowKey: ctx.surfaceOpts.rowKey } : {}),
