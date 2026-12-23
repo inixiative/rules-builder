@@ -488,7 +488,7 @@ const targetIssues = (
       validateRule(stripMeta(enclose(scope, node)), {
         target,
         ...ctx.schema,
-        ...(positive ? { positive: true } : {}),
+        ...(positive ? { positive } : {}),
         ...(positive && ctx.surfaceOpts.rowKey ? { rowKey: ctx.surfaceOpts.rowKey } : {}),
       }).errors,
   );
@@ -848,7 +848,7 @@ const buildLeaf = (
   const operators =
     subPath === undefined
       ? field?.operators
-      : genericOperators(ctx.surfaceOpts.targets, ctx.surfaceOpts.positive);
+      : genericOperators(ctx.surfaceOpts.targets, ctx.surfaceOpts.positive && 'strict');
   const operator = (rec.dateOperator ?? rec.operator) as string | undefined;
   const family = rec.dateOperator !== undefined ? 'date' : 'field';
   const operatorOptions = operators
@@ -1766,7 +1766,7 @@ export const buildRoot = (
   if (ctx.surfaceOpts.positive)
     ctx.positiveIssues = validateRule(stripMeta(normalized), {
       ...ctx.schema,
-      positive: true,
+      positive: ctx.surfaceOpts.positive,
       ...(ctx.surfaceOpts.rowKey ? { rowKey: ctx.surfaceOpts.rowKey } : {}),
     }).errors;
   return clearSyntheticEmpty(

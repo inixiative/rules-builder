@@ -33,7 +33,7 @@ export type UseRuleBuilderOptions = {
   sourceValues?: import('@inixiative/json-rules').SourceValues[];
   targets?: RuleTarget[];
   /** Offer and accept positive conditions only (json-rules `validateRule({ positive })`). */
-  positive?: boolean;
+  positive?: SurfaceOptions['positive'];
   /** Uncontrolled seed — read once at mount. Re-mount (`key`) or `setCondition` to reseed. */
   defaultValue?: Condition;
   /** What an absent condition seeds to — the blank-builder scaffold. Defaults to `{ all: [] }`.

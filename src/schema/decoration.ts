@@ -456,7 +456,7 @@ export const facetElementLeaf = (
     ? {
         ...leaf,
         kind: facet.kind,
-        operators: operatorsForKind(facet.kind, opts.targets, opts.positive),
+        operators: operatorsForKind(facet.kind, opts.targets, opts.positive && 'strict'),
       }
     : leaf;
 };

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.42.2
+
+- **`positive` takes json-rules' values: `false`, `'strict'` or `'guardedExclusions'`** (json-rules 4.15.4), in `SurfaceOptions` and `useRuleBuilder`. Rename `positive: true` to `positive: 'strict'`; it means the same.
+- **`'guardedExclusions'` also offers `notEquals` and `notIn`** on the row's own columns. One is valid with a literal value and an `exists` on the same column, both in the rule's outer `all`; anywhere else the builder marks it invalid. The permission and entitlement builders still use `'strict'`, so they offer the operators they did.
+
 ## 0.42.1
 
 - **The builder strips its own `__` keys before asking json-rules whether a rule is valid.** json-rules 4.15 refuses unknown keys, so every edited rule would have shown as invalid.
