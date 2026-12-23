@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from 'bun:test';
 import { type Condition, type FieldMap, inferValueType } from '@inixiative/json-rules';
-import { keyBy, mapValues } from 'lodash-es';
+import { keyBy, mapValues } from 'es-toolkit';
 import { type ArrayNode, buildRoot, type LeafNode } from '../src/builder/buildNodes';
 import {
   describeScopeFields,
@@ -96,7 +96,10 @@ describe('buildRoot — aggregate nodes', () => {
   test('the aggregate field picker offers the related model numeric scalars + Json (tagged)', () => {
     const a = build(aggRule()).children[0] as ArrayNode;
     const opts = a.aggregate?.field.options ?? [];
-    const byValue = mapValues(keyBy(opts, 'value'), 'compilesToPrisma');
+    const byValue = mapValues(
+      keyBy(opts, (o) => o.value),
+      (o) => o.compilesToPrisma,
+    );
     // numeric scalars compile to Prisma; Json is offered but flagged; String/enum/DateTime excluded
     expect(Object.keys(byValue).sort()).toEqual(['metadata', 'quantity', 'total']);
     expect(byValue.total).toBe(true);

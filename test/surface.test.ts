@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { createLens, type FieldMap } from '@inixiative/json-rules';
-import { keyBy } from 'lodash-es';
+import { keyBy } from 'es-toolkit';
 import {
   createView,
   describeScopeFields,
@@ -33,7 +33,7 @@ const map: FieldMap = {
 
 const lens = openView({ maps: { app: map }, mapName: 'app', model: 'User' });
 const fields = (opts: SurfaceOptions = {}) =>
-  keyBy(describeScopeFields(viewRoot(lens), opts), 'name');
+  keyBy(describeScopeFields(viewRoot(lens), opts), (field) => field.name);
 
 describe('describeScopeFields — operators by kind', () => {
   test('string field offers string operators (contains/startsWith), not array ops', () => {

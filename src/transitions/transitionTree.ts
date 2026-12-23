@@ -1,4 +1,4 @@
-import { mapValues } from 'lodash-es';
+import { mapValues } from 'es-toolkit';
 import type { Action, SideKey, ToSide, Transition, TransitionMap } from './types';
 
 export const emptyTransition = (): Transition => ({

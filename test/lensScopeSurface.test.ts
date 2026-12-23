@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import type { FieldMap } from '@inixiative/json-rules';
-import { keyBy } from 'lodash-es';
+import { keyBy } from 'es-toolkit';
 import { lensScopeSurface } from '../src/schema/lensScopeSurface';
 import { composeNarrowed, withAllRelations } from '../src/schema/surface';
 
@@ -73,8 +73,8 @@ const lens = composeNarrowed({
 const surface = (opts = {}) => {
   const { values, loops } = lensScopeSurface(lens, opts);
   return {
-    values: keyBy(values, 'path'),
-    loops: keyBy(loops, 'path'),
+    values: keyBy(values, (value) => value.path),
+    loops: keyBy(loops, (loop) => loop.path),
   };
 };
 
