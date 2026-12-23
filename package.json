@@ -51,7 +51,7 @@
     "@inixiative/config": "^0.5.305",
     "@inixiative/globals": "^0.1.0",
     "@inixiative/json-rules": "^4.15.0",
-    "@inixiative/permissions": "^1.4.0",
+    "@inixiative/permissions": "^1.5.0",
     "@tailwindcss/vite": "^4.3.5",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
