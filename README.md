@@ -29,7 +29,7 @@ npm install @inixiative/rules-builder @inixiative/json-rules @inixiative/globals
 
 - **Peer dependencies:** `react` (`^18.0.0 || ^19.0.0`), `@inixiative/json-rules` (`^4.14.0`), and `@inixiative/globals` (`^0.1.0`).
 - **Optional peer dependency:** `@inixiative/permissions` (`^1.4.0`), required only when importing `@inixiative/rules-builder/permissions`. The main entry never imports it.
-- **Direct runtime dependencies (installed automatically):** `@inixiative/field-map` (`^0.2.0`) and `lodash-es` (`^4.18.1`).
+- **Direct runtime dependencies (installed automatically):** `@inixiative/field-map` (`^0.2.0`) and `es-toolkit` (`^1.54.0`).
 
 ## Lens-constrained authoring
 

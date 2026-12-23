@@ -9,7 +9,7 @@ import {
   materializeSources,
   type SourceValues,
 } from '@inixiative/json-rules';
-import { keyBy, mapValues } from 'lodash-es';
+import { keyBy, mapValues } from 'es-toolkit';
 import type { Decoration } from '../src';
 import type { SavedLens, SavedNarrowing, Workspace } from './workspace';
 import { emptyWorkspace } from './workspace';
