@@ -1,5 +1,5 @@
 import type { SchemaMap } from '@inixiative/permissions';
-import { mapValues } from 'lodash-es';
+import { mapValues } from 'es-toolkit';
 import type { ActionRule } from './types';
 
 /** Every resource's action names, keyed by resource (`map:model`) — the awareness

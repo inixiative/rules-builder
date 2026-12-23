@@ -10,7 +10,7 @@ or {
       `globalThis.Object["fromEntries"]`,
       `globalThis.Object['fromEntries']`
     },
-    register_diagnostic(span=$fn, message="Avoid Object.fromEntries; use lodash-es (mapValues, keyBy, pickBy, omitBy, zipObject).", severity="error")
+    register_diagnostic(span=$fn, message="Avoid Object.fromEntries; use es-toolkit (mapValues, keyBy, pickBy, omitBy, zipObject).", severity="error")
   },
   `const { $props } = $obj` where {
     $obj <: or {
@@ -18,6 +18,6 @@ or {
       `globalThis.Object`
     },
     $props <: contains `fromEntries`,
-    register_diagnostic(span=$props, message="Avoid Object.fromEntries; use lodash-es (mapValues, keyBy, pickBy, omitBy, zipObject).", severity="error")
+    register_diagnostic(span=$props, message="Avoid Object.fromEntries; use es-toolkit (mapValues, keyBy, pickBy, omitBy, zipObject).", severity="error")
   }
 }

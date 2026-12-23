@@ -1,5 +1,5 @@
 import type { Condition } from '@inixiative/json-rules';
-import { isPlainObject } from 'lodash-es';
+import { isPlainObject } from 'es-toolkit';
 import { groupChildren, groupOperator } from './tree';
 
 type Rec = Record<string, unknown>;
