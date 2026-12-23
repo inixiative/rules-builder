@@ -488,7 +488,7 @@ const targetIssues = (
       validateRule(stripMeta(enclose(scope, node)), {
         target,
         ...ctx.schema,
-        ...(positive ? { positive: true } : {}),
+        ...(positive ? { positive } : {}),
         ...(positive && ctx.surfaceOpts.rowKey ? { rowKey: ctx.surfaceOpts.rowKey } : {}),
       }).errors,
   );
@@ -1766,7 +1766,7 @@ export const buildRoot = (
   if (ctx.surfaceOpts.positive)
     ctx.positiveIssues = validateRule(stripMeta(normalized), {
       ...ctx.schema,
-      positive: true,
+      positive: ctx.surfaceOpts.positive,
       ...(ctx.surfaceOpts.rowKey ? { rowKey: ctx.surfaceOpts.rowKey } : {}),
     }).errors;
   return clearSyntheticEmpty(

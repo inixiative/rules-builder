@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from 'bun:test';
 import type { FieldMap } from '@inixiative/field-map';
-import { AGGREGATE_MODES, type Condition, Operator } from '@inixiative/json-rules';
+import { AGGREGATE_MODES, type Condition, Operator, type Positive } from '@inixiative/json-rules';
 import { type ArrayNode, buildRoot, type IfNode, type LeafNode } from '../src/builder/buildNodes';
 import { describeScopeFields, resolve, viewRoot, withAllRelations } from '../src/schema/surface';
 
@@ -26,7 +26,7 @@ const map: FieldMap = {
 const view = resolve(withAllRelations({ maps: { app: map }, mapName: 'app', model: 'Account' }));
 
 let committed: Condition | undefined;
-const build = (c: Condition, positive = false) => {
+const build = (c: Condition, positive: Positive = false) => {
   committed = undefined;
   const surfaceOpts = { positive };
   return buildRoot(
@@ -163,14 +163,14 @@ describe('the positive gate', () => {
   test('offers no operator that can hold on a missing value, and no array operator', () => {
     const root = build(
       { all: [{ field: 'tier', operator: Operator.equals, value: 'gold' }] },
-      true,
+      'strict',
     );
     const leaf = root.kind === 'group' ? (root.children[0] as LeafNode) : undefined;
     const ops = leaf?.operator?.options.map((o) => o.value) ?? [];
     expect(ops).toContain(Operator.equals);
     expect(ops).not.toContain(Operator.notEquals);
     expect(ops).not.toContain(Operator.isEmpty);
-    const deals = describeScopeFields(viewRoot(view), { positive: true }).find(
+    const deals = describeScopeFields(viewRoot(view), { positive: 'strict' }).find(
       (f) => f.name === 'deals',
     );
     expect(deals?.operators.array).toEqual([]);
@@ -179,21 +179,37 @@ describe('the positive gate', () => {
   test('marks a negated rule, an array rule or an implication invalid', () => {
     const negated = build(
       { field: 'tier', operator: Operator.notEquals, value: 'x' },
-      true,
+      'strict',
     ) as LeafNode;
     expect(negated.valid).toBe(false);
     const list = build(
       { field: 'deals', arrayOperator: 'any', condition: { all: [] } } as Condition,
-      true,
+      'strict',
     ) as ArrayNode;
     expect(list.valid).toBe(false);
     const implication = build(
       { if: { field: 'tier', operator: Operator.equals, value: 'a' }, then: true },
-      true,
+      'strict',
     ) as IfNode;
     expect(implication.valid).toBe(false);
     expect(
-      (build({ field: 'tier', operator: Operator.equals, value: 'x' }, true) as LeafNode).valid,
+      (build({ field: 'tier', operator: Operator.equals, value: 'x' }, 'strict') as LeafNode).valid,
     ).toBe(true);
+  });
+
+  test('guarded exclusions: offers notEquals and notIn, valid with an exists beside them', () => {
+    const excluded = { field: 'tier', operator: Operator.notEquals, value: 'gold' };
+    const leafOf = (c: Condition, index: number) => {
+      const root = build(c, 'guardedExclusions');
+      if (root.kind !== 'group') throw new Error('expected a group');
+      return root.children[index] as LeafNode;
+    };
+    const guarded = leafOf({ all: [{ field: 'tier', operator: Operator.exists }, excluded] }, 1);
+    const ops = guarded.operator?.options.map((o) => o.value) ?? [];
+    expect(ops).toContain(Operator.notEquals);
+    expect(ops).toContain(Operator.notIn);
+    expect(ops).not.toContain(Operator.isEmpty);
+    expect(guarded.valid).toBe(true);
+    expect(leafOf({ all: [excluded] }, 0).valid).toBe(false);
   });
 });

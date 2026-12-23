@@ -19,6 +19,7 @@ import {
   type Operator,
   type OperatorFamily,
   type PathProjection,
+  type Positive,
   type ProjectLensOptions,
   pathSegments,
   projectLens,
@@ -320,8 +321,9 @@ export type SurfaceOptions = {
   targets?: RuleTarget[];
   /** A `where` that may read positive conditions only (json-rules `validateRule({ positive })`,
    *  e.g. an entitlement's narrowing): only operators that can't hold on a missing value, and no
-   *  array, aggregate or `if` rule. */
-  positive?: boolean;
+   *  array, aggregate or `if` rule. `'guardedExclusions'` also offers `notEquals` and `notIn`,
+   *  valid with an `exists` on the same field beside them. */
+  positive?: Positive;
   /** With `positive`: the key column of a row (json-rules `validateRule({ rowKey })`), beside
    *  whose `exists` a null check on that row is positive (`id`, `org.id` for `org.deletedAt`). */
   rowKey?: string;
@@ -376,7 +378,7 @@ const supportedByAllTargets = (
 const fieldAndDateOperators = (
   kind: FieldKind,
   targets: RuleTarget[] | undefined,
-  positive = false,
+  positive: Positive = false,
 ): { field: Operator[]; date: DateOperator[] } => {
   const base = getOperatorsForKind(kind, undefined, { positive });
   const field = base.field.filter((op) =>
@@ -389,7 +391,10 @@ const fieldAndDateOperators = (
 };
 
 // Under `positive` an array rule is refused whole (json-rules: it can hold on a missing list).
-const arrayOperators = (targets: RuleTarget[] | undefined, positive = false): ArrayOperator[] =>
+const arrayOperators = (
+  targets: RuleTarget[] | undefined,
+  positive: Positive = false,
+): ArrayOperator[] =>
   positive
     ? []
     : getArrayOperators().filter((op) =>
@@ -417,7 +422,7 @@ const mergeOptionLabels = (
 export const operatorsForKind = (
   kind: FieldKind,
   targets?: RuleTarget[],
-  positive = false,
+  positive: Positive = false,
 ): BuilderField['operators'] => ({
   ...fieldAndDateOperators(kind, targets, positive),
   array: [] as ArrayOperator[],
@@ -430,7 +435,7 @@ export const operatorsForKind = (
  *  mismatch is an ordinary non-match, not an authoring error). */
 export const genericOperators = (
   targets?: RuleTarget[],
-  positive = false,
+  positive: Positive = false,
 ): BuilderField['operators'] => {
   const field = new Set<Operator>();
   const date = new Set<DateOperator>();

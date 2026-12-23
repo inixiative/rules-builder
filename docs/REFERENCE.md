@@ -116,7 +116,7 @@ Sourced options attach to the visit at their own path: the picker offers them at
 | `source` | `RuleBuilderSource` | Field maps, optional bridges, anchor `mapName` / `model`, and optional `narrowing`. |
 | `sourceValues` | `SourceValues[]` | Optional fetched option sets for sourced fields. |
 | `targets` | `RuleTarget[]` | Compilation targets (`'check'`, `'toPrisma'`, `'toSql'`). Defaults to `['check']`. Intersects offered operators, aggregate modes, path refs, and target validity checks. |
-| `positive` | `boolean` | When `true`, offers only positive operators (none that hold on missing values) and marks negated rules, array rules, and implications invalid. |
+| `positive` | `false \| 'strict' \| 'guardedExclusions'` | json-rules' `positive` option. `'strict'` offers only positive operators (none that hold on missing values) and marks negated rules, array rules, and implications invalid. `'guardedExclusions'` also offers `notEquals` and `notIn`; one is valid with a literal value and an `exists` on the same field beside it in the rule's outer `all`. |
 | `defaultValue` | `Condition` | Uncontrolled initial value read once at mount. Use `key` or `setCondition` to reseed. |
 | `empty` | `Condition` | Scaffold used when `defaultValue` is `undefined` or `setCondition(undefined)` is called. Defaults to `{ all: [] }`. |
 | `onChange` | `(clean: Condition) => void` | Fires after edits with editor metadata stripped and `coerceType` stamped. |
@@ -148,7 +148,7 @@ buildRoot(
 ): BuilderNode
 ```
 
-`SurfaceOptions` accepts `{ targets?, positive?, rowKey?, labels?, operatorLabels?, controlLabels? }`. When `positive: true` is paired with `rowKey` (for example, `'id'`), a null check beside an `exists` check on that row's key is valid, and leaves are judged in the context of the whole rule rather than in isolation.
+`SurfaceOptions` accepts `{ targets?, positive?, rowKey?, labels?, operatorLabels?, controlLabels? }`. When `positive` is paired with `rowKey` (for example, `'id'`), a null check beside an `exists` check on that row's key is valid, and leaves are judged in the context of the whole rule rather than in isolation.
 
 ### Descriptor node types
 
