@@ -48,7 +48,7 @@
   "devDependencies": {
     "@biomejs/biome": "2.5.2",
     "@happy-dom/global-registrator": "^21.0.4",
-    "@inixiative/config": "^0.5.315",
+    "@inixiative/config": "^0.5.316",
     "@inixiative/globals": "^0.1.0",
     "@inixiative/json-rules": "^4.15.4",
     "@inixiative/permissions": "^1.5.1",
