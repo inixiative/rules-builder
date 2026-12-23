@@ -12,7 +12,7 @@
 | `@inixiative/rules-builder/schema` | View resolution, `describeScopeFields`, `describeFieldPath`, `lensScopeSurface`, `useLensScopeSurface`, `Decoration` helpers, and label tables (`OPERATOR_LABELS`, `AGGREGATE_MODE_LABELS`, `CONTROL_LABELS`). | Never imported. |
 | `@inixiative/rules-builder/permissions` | Permission schema and action-rule builders (`usePermissionBuilder`, `useActionRuleBuilder`, `buildActionRoot`), entitlement grant builder (`buildEntitlementGrantRoot`), transition builder (`useTransitionBuilder`), and pure action-tree helpers. | Required (optional peer dependency `^1.4.0`). |
 
-Direct runtime dependencies (`@inixiative/field-map` `^0.2.0` and `lodash-es` `^4.18.1`) install automatically. Peer dependencies are `react` (`^18.0.0 || ^19.0.0`), `@inixiative/json-rules` (`^4.15.3`), `@inixiative/globals` (`^0.1.0`), and optionally `@inixiative/permissions` (`^1.4.0`).
+Direct runtime dependencies (`@inixiative/field-map` `^0.2.0` and `lodash-es` `^4.18.1`) install automatically. Peer dependencies are `react` (`^18.0.0 || ^19.0.0`), `@inixiative/json-rules` (`^4.15.4`), `@inixiative/globals` (`^0.1.0`), and optionally `@inixiative/permissions` (`^1.4.0`).
 
 ## Architecture: headless descriptors and copy-paste renderers
 
@@ -116,7 +116,7 @@ Sourced options attach to the visit at their own path: the picker offers them at
 | `source` | `RuleBuilderSource` | Field maps, optional bridges, anchor `mapName` / `model`, and optional `narrowing`. |
 | `sourceValues` | `SourceValues[]` | Optional fetched option sets for sourced fields. |
 | `targets` | `RuleTarget[]` | Compilation targets (`'check'`, `'toPrisma'`, `'toSql'`). Defaults to `['check']`. Intersects offered operators, aggregate modes, path refs, and target validity checks. |
-| `positive` | `false \| 'strict' \| 'guardedExclusions'` | json-rules' `positive` option. `'strict'` offers only positive operators (none that hold on missing values) and marks negated rules, array rules, and implications invalid. `'guardedExclusions'` also offers `notEquals` and `notIn`; one is valid with a literal value and an `exists` on the same field beside it in the rule's outer `all`. |
+| `positive` | `false \| 'strict' \| 'guardedExclusions'` | json-rules' `positive` option. `'strict'` offers only positive operators (none that hold on missing values) and marks negated rules, array rules, and implications invalid. `'guardedExclusions'` also offers `notEquals` and `notIn` on the row's own columns; one is valid with a literal value and an `exists` on the same column, both in the rule's outer `all`. |
 | `defaultValue` | `Condition` | Uncontrolled initial value read once at mount. Use `key` or `setCondition` to reseed. |
 | `empty` | `Condition` | Scaffold used when `defaultValue` is `undefined` or `setCondition(undefined)` is called. Defaults to `{ all: [] }`. |
 | `onChange` | `(clean: Condition) => void` | Fires after edits with editor metadata stripped and `coerceType` stamped. |

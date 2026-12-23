@@ -848,7 +848,7 @@ const buildLeaf = (
   const operators =
     subPath === undefined
       ? field?.operators
-      : genericOperators(ctx.surfaceOpts.targets, ctx.surfaceOpts.positive);
+      : genericOperators(ctx.surfaceOpts.targets, ctx.surfaceOpts.positive && 'strict');
   const operator = (rec.dateOperator ?? rec.operator) as string | undefined;
   const family = rec.dateOperator !== undefined ? 'date' : 'field';
   const operatorOptions = operators

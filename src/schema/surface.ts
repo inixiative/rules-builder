@@ -321,8 +321,8 @@ export type SurfaceOptions = {
   targets?: RuleTarget[];
   /** A `where` that may read positive conditions only (json-rules `validateRule({ positive })`,
    *  e.g. an entitlement's narrowing): only operators that can't hold on a missing value, and no
-   *  array, aggregate or `if` rule. `'guardedExclusions'` also offers `notEquals` and `notIn`,
-   *  valid with an `exists` on the same field beside them. */
+   *  array, aggregate or `if` rule. `'guardedExclusions'` also offers `notEquals` and `notIn` on
+   *  the row's own columns, valid with an `exists` on the column in the rule's outer `all`. */
   positive?: Positive;
   /** With `positive`: the key column of a row (json-rules `validateRule({ rowKey })`), beside
    *  whose `exists` a null check on that row is positive (`id`, `org.id` for `org.deletedAt`). */
@@ -467,6 +467,8 @@ export const describeScopeFields = (scope: ViewAt, opts: SurfaceOptions = {}): B
   if (!visit) return [];
   const hops: PathHop[] | undefined = opts.labels ? [...anchorHopsOf(scope)] : undefined;
   const targetIndex = hops ? hops.length : 0;
+  // why: json-rules takes a guarded exclusion on the row's own columns only
+  const positive = opts.positive && anchorPathOf(scope) ? 'strict' : opts.positive;
   const out: BuilderField[] = [];
   for (const [name, entry] of Object.entries(visit.fields)) {
     const relation = relationTargetOf(entry, visit.mapName) ?? undefined;
@@ -482,10 +484,10 @@ export const describeScopeFields = (scope: ViewAt, opts: SurfaceOptions = {}): B
       ? {
           field: [] as Operator[],
           date: [] as DateOperator[],
-          array: isList ? arrayOperators(opts.targets, opts.positive) : [],
+          array: isList ? arrayOperators(opts.targets, positive) : [],
         }
       : {
-          ...fieldAndDateOperators(kind, opts.targets, opts.positive),
+          ...fieldAndDateOperators(kind, opts.targets, positive),
           array: [] as ArrayOperator[],
         };
 

@@ -27,7 +27,7 @@ bun add @inixiative/rules-builder @inixiative/json-rules @inixiative/globals rea
 npm install @inixiative/rules-builder @inixiative/json-rules @inixiative/globals react
 ```
 
-- **Peer dependencies:** `react` (`^18.0.0 || ^19.0.0`), `@inixiative/json-rules` (`^4.15.3`), and `@inixiative/globals` (`^0.1.0`).
+- **Peer dependencies:** `react` (`^18.0.0 || ^19.0.0`), `@inixiative/json-rules` (`^4.15.4`), and `@inixiative/globals` (`^0.1.0`).
 - **Optional peer dependency:** `@inixiative/permissions` (`^1.4.0`), required only when importing `@inixiative/rules-builder/permissions`. The main entry never imports it.
 - **Direct runtime dependencies (installed automatically):** `@inixiative/field-map` (`^0.2.0`) and `lodash-es` (`^4.18.1`).
 
