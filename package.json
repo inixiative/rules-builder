@@ -1,6 +1,6 @@
 {
   "name": "@inixiative/rules-builder",
-  "version": "0.42.1",
+  "version": "0.42.2",
   "description": "Headless rule builder for @inixiative/json-rules that offers only what a lens exposes and the engine can run",
   "type": "module",
   "main": "./dist/index.cjs",
@@ -41,7 +41,7 @@
   },
   "peerDependencies": {
     "@inixiative/globals": "^0.1.0",
-    "@inixiative/json-rules": "^4.14.0",
+    "@inixiative/json-rules": "^4.15.3",
     "@inixiative/permissions": "^1.4.0",
     "react": "^18.0.0 || ^19.0.0"
   },
@@ -50,7 +50,7 @@
     "@happy-dom/global-registrator": "^21.0.4",
     "@inixiative/config": "^0.5.309",
     "@inixiative/globals": "^0.1.0",
-    "@inixiative/json-rules": "^4.15.1",
+    "@inixiative/json-rules": "^4.15.3",
     "@inixiative/permissions": "^1.5.0",
     "@tailwindcss/vite": "^4.3.5",
     "@testing-library/dom": "^10.4.2",

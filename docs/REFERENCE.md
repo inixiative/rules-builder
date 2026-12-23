@@ -12,7 +12,7 @@
 | `@inixiative/rules-builder/schema` | View resolution, `describeScopeFields`, `describeFieldPath`, `lensScopeSurface`, `useLensScopeSurface`, `Decoration` helpers, and label tables (`OPERATOR_LABELS`, `AGGREGATE_MODE_LABELS`, `CONTROL_LABELS`). | Never imported. |
 | `@inixiative/rules-builder/permissions` | Permission schema and action-rule builders (`usePermissionBuilder`, `useActionRuleBuilder`, `buildActionRoot`), entitlement grant builder (`buildEntitlementGrantRoot`), transition builder (`useTransitionBuilder`), and pure action-tree helpers. | Required (optional peer dependency `^1.4.0`). |
 
-Direct runtime dependencies (`@inixiative/field-map` `^0.2.0` and `lodash-es` `^4.18.1`) install automatically. Peer dependencies are `react` (`^18.0.0 || ^19.0.0`), `@inixiative/json-rules` (`^4.14.0`), `@inixiative/globals` (`^0.1.0`), and optionally `@inixiative/permissions` (`^1.4.0`).
+Direct runtime dependencies (`@inixiative/field-map` `^0.2.0` and `lodash-es` `^4.18.1`) install automatically. Peer dependencies are `react` (`^18.0.0 || ^19.0.0`), `@inixiative/json-rules` (`^4.15.3`), `@inixiative/globals` (`^0.1.0`), and optionally `@inixiative/permissions` (`^1.4.0`).
 
 ## Architecture: headless descriptors and copy-paste renderers
 
