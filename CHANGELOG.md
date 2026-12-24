@@ -29,7 +29,7 @@ Changed the rule or how it shows:
 - **Picking from a facet's dropdown** hid the fixed `where` among the rows if it did not come first, and replaced it if it was on the dropdown's own field. A pick that replaced a row left the dropdown blank, and one beside a last row on the same field asked for both values at once.
 - **Clearing a dropdown** left the other rows on its field to be replaced by the next pick.
 - **A facet that is a whole list** offered no array operators. Where a facet on one of its columns was listed first, picking it inserted a plain array rule.
-- **Picking a branch whose first field has a dropdown** started with a blank row on that field, which stayed beside what the dropdown then picked. It now starts on a column without a dropdown, if there is one.
+- **Picking a facet whose first field has a dropdown** started with a blank row on that field, which stayed beside what the dropdown then picked. A branch now starts on a column without a dropdown, if it has one, and no such row stays.
 
 Offered or passed a facet that makes no valid rule:
 

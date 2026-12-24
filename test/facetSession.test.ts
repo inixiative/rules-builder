@@ -24,7 +24,7 @@ const map: FieldMap = {
     User: { fields: { age: number, account: to('Account'), orders: to('Order', true) } },
     Account: { fields: { owner: to('Owner'), region: to('Region'), name: text, tier: text } },
     Owner: { fields: { name: text, email: text } },
-    Region: { fields: { code: text, name: text, shops: to('Item', true) } },
+    Region: { fields: { shops: to('Item', true), code: text, name: text } },
     Order: { fields: { code: text, status: text, buyer: to('Account'), items: to('Item', true) } },
     Item: { fields: { sku: text, status: text } },
   },
@@ -129,6 +129,32 @@ describe('a branch without a fixed where', () => {
     expect(labelOf(rule.node())).toBe('Region');
     expect(rule.saved()).toEqual({ all: [is('account.region.code', 'EU'), { all: [] }] });
   });
+});
+
+const paid = is('status', 'paid');
+test.each<[string, Facet, string, Condition]>([
+  [
+    'a branch',
+    {
+      path: 'account.owner',
+      where: is('account.tier', 'gold'),
+      selectors: [{ field: 'account.owner.name' }, { field: 'account.owner.email' }],
+    },
+    'account.owner.name',
+    { all: [is('account.tier', 'gold'), is('account.owner.name', 'Ann'), { all: [] }] },
+  ],
+  [
+    'a list',
+    { path: 'orders.code', where: paid, selectors: [{ field: 'code' }] },
+    'code',
+    someOrder(paid, is('code', 'Ann'), { all: [] }),
+  ],
+])('%s with a fixed where leaves no blank row beside a pick on the same column', (...row) => {
+  const [, facet, field, picked] = row;
+  const rule = open({ facets: [facet] }, is('age', 5));
+  rule.node<LeafNode>().field?.set(facetId(facet));
+  rule.node().setSelectorClause?.(field, 'Ann');
+  expect(rule.saved()).toEqual(picked);
 });
 
 test('a facet attached again stays that one when its rows move to where another is', () => {
