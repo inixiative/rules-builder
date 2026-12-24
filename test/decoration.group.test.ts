@@ -158,15 +158,21 @@ describe('sibling-derived pin — surface axes narrow the value picker', () => {
   });
 
   test('the current row named with `$.` pins as a bare name does', () => {
-    const cond = eavBlock([
-      { field: 'source', operator: 'equals', value: 'HubSpot' },
-      { field: '$.value', operator: 'equals', value: '' },
-    ]);
-    const leaf = valueLeafOf(
-      buildRoot(cond, lens, fields, 4, () => {}),
-      1,
-    );
-    expect(leaf.value?.options?.map((o) => o.value)).toEqual(['Retail']);
+    for (const [source, value] of [
+      ['source', '$.value'],
+      ['$.source', 'value'],
+      ['$.source', '$.value'],
+    ]) {
+      const cond = eavBlock([
+        { field: source, operator: 'equals', value: 'HubSpot' },
+        { field: value, operator: 'equals', value: '' },
+      ]);
+      const leaf = valueLeafOf(
+        buildRoot(cond, lens, fields, 4, () => {}),
+        1,
+      );
+      expect(leaf.value?.options?.map((o) => o.value)).toEqual(['Retail']);
+    }
   });
 
   test('no axis sibling → the full sectioned set, ungrouped options included', () => {

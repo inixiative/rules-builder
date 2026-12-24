@@ -388,6 +388,23 @@ describe('branch facet with selectors — identity hoists and the graft still la
     });
   });
 
+  test('clearing a branch selector that is not picked changes nothing', () => {
+    let changes = 0;
+    const { result } = renderHook(() =>
+      useRuleBuilder({
+        source: branchSource,
+        decoration,
+        defaultValue: { all: [{ all: [branchWhere as Condition, arrRow] }] } as Condition,
+        onChange: () => {
+          changes += 1;
+        },
+      }),
+    );
+    expect(group(result.current).hoist?.label).toBe('SaaS Company');
+    act(() => group(result.current).setSelectorClause?.('account.type', null));
+    expect(changes).toBe(0);
+  });
+
   test('the group write seam replaces and clears at the top of the group itself', () => {
     const { result } = renderHook(() =>
       useRuleBuilder({
