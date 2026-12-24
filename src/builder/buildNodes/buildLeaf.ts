@@ -1,5 +1,5 @@
 import { type Condition, type ValueShape, validateRuleInLens } from '@inixiative/json-rules';
-import { type RulePath, removeNode, setNode } from '../../core/tree';
+import { type RulePath, setNode } from '../../core/tree';
 import { isPreset, matchFacet } from '../../schema/decoration';
 import { genericOperators, knownValueShape, operandClass } from '../../schema/surface';
 import { buildValueInputControl } from '../buildValueInputControl';
@@ -13,6 +13,7 @@ import type { LeafNode } from './nodeTypes';
 import { pathChoices } from './pathChoices';
 import { axisSiblings, pinField } from './pinField';
 import { presetVariables } from './presetVariables';
+import { makeRemove } from './removeControl';
 import { enclose, enclosingScopes, locate, type Scope, selectableFields } from './scope';
 
 export const buildLeaf = (
@@ -23,8 +24,7 @@ export const buildLeaf = (
   scope: Scope,
 ): LeafNode => {
   const id = nodeId(node, path);
-  // A root leaf has no parent array to splice out of — deleting it clears to a blank group.
-  const remove = () => ctx.commit(path.length ? removeNode(ctx.root, path) : { all: [] });
+  const remove = makeRemove(path, ctx);
   const setLeafKind = (k: 'field' | 'boolean') =>
     ctx.commit(setNode(ctx.root, path, k === 'boolean' ? true : defaultRule(scope.fields)));
 

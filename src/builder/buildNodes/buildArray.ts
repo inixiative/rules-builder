@@ -11,7 +11,7 @@ import {
   type WindowFields,
 } from '@inixiative/json-rules';
 import { isRedundantOptionalSubCondition } from '../../core/decorate';
-import { asGroupRoot, groupChildren, type RulePath, removeNode, setNode } from '../../core/tree';
+import { asGroupRoot, groupChildren, type RulePath, setNode } from '../../core/tree';
 import { AGGREGATE_MODE_LABELS } from '../../schema/aggregateModeLabels';
 import {
   consumedTopFields,
@@ -57,6 +57,7 @@ import { targetIssues, targetsOf } from './issues';
 import { clearSyntheticEmpty, facetWarnWhenEmpty, nodeId, valueOptionsOf } from './nodeParts';
 import type { ArrayNode, BuilderNode, GroupNode } from './nodeTypes';
 import { presetVariables } from './presetVariables';
+import { makeRemove } from './removeControl';
 import { enclose, enclosingScopes, locate, type Scope, selectableFields } from './scope';
 
 export const buildArray = (
@@ -555,9 +556,7 @@ export const buildArray = (
       validateRuleInLens(enclose(scope, node), ctx.view.lens).ok &&
       targetIssues(scope, node, ctx).length === 0 &&
       (!isAggregate || aggTargetReadable),
-    // A root array rule has no parent to splice out of — deleting it clears to a
-    // blank group, mirroring the leaf-root behavior.
-    remove: () => ctx.commit(path.length ? removeNode(ctx.root, path) : { all: [] }),
+    remove: makeRemove(path, ctx),
   };
   return built.atomic && matchedFacet
     ? { ...built, variables: presetVariables(matchedFacet, built) }

@@ -1,11 +1,12 @@
 import { type Condition, validateRuleInLens } from '@inixiative/json-rules';
-import { type RulePath, removeNode, setNode } from '../../core/tree';
+import { type RulePath, setNode } from '../../core/tree';
 import { buildNode } from './buildNode';
 import { asRoot } from './buildRoot';
 import type { Ctx, Rec } from './context';
 import { targetIssues } from './issues';
 import { clearSyntheticEmpty } from './nodeParts';
 import type { IfNode } from './nodeTypes';
+import { makeRemove } from './removeControl';
 import { enclose, type Scope } from './scope';
 
 export const buildIf = (
@@ -51,6 +52,6 @@ export const buildIf = (
     valid:
       validateRuleInLens(enclose(scope, node), ctx.view.lens).ok &&
       targetIssues(scope, node, ctx).length === 0,
-    remove: () => ctx.commit(path.length ? removeNode(ctx.root, path) : { all: [] }),
+    remove: makeRemove(path, ctx),
   };
 };

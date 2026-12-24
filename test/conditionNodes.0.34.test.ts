@@ -153,6 +153,22 @@ describe('an if node', () => {
     expect(committed).not.toHaveProperty('else');
   });
 
+  test('removing a rule from its if or then leaves a blank group there', () => {
+    const node = build(implication) as IfNode;
+    (node.if as LeafNode).remove();
+    expect(committed).toEqual({ ...(implication as object), if: { all: [] } });
+    (node.then as LeafNode).remove();
+    expect(committed).toEqual({ ...(implication as object), then: { all: [] } });
+  });
+
+  test('a group in an if or then has no remove, as the root group has none', () => {
+    const node = build({ if: { all: [] }, then: { any: [] }, else: { all: [] } }) as IfNode;
+    expect(node.if.remove).toBeUndefined();
+    expect(node.then.remove).toBeUndefined();
+    node.else?.remove?.();
+    expect(committed).toEqual({ if: { all: [] }, then: { any: [] } });
+  });
+
   test('nested in a group, it is a child like any other', () => {
     const root = build({ all: [implication] });
     expect(root.kind === 'group' && root.children[0].kind).toBe('if');

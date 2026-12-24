@@ -1,13 +1,6 @@
 import type { Condition } from '@inixiative/json-rules';
 import { switchGroupOperator } from '../../core/decorate';
-import {
-  addRule,
-  groupChildren,
-  groupOperator,
-  type RulePath,
-  removeNode,
-  setNode,
-} from '../../core/tree';
+import { addRule, groupChildren, groupOperator, type RulePath, setNode } from '../../core/tree';
 import {
   facetBranchScope,
   isPreset,
@@ -26,6 +19,7 @@ import { hoistBadge } from './hoistBadge';
 import { facetWarnWhenEmpty, nodeId } from './nodeParts';
 import type { GroupNode } from './nodeTypes';
 import { presetVariables } from './presetVariables';
+import { makeGroupRemove } from './removeControl';
 import { rootLabel, type Scope } from './scope';
 
 export const buildGroup = (
@@ -115,7 +109,7 @@ export const buildGroup = (
       setSelectorClause: setGroupSelectorClause,
       atomic: undefined,
       facetMode: facetModeControl(groupFacet, node as Rec, path, ctx),
-      remove: path.length ? () => ctx.commit(removeNode(ctx.root, path)) : undefined,
+      remove: makeGroupRemove(path, ctx),
     };
   }
 
@@ -140,7 +134,7 @@ export const buildGroup = (
     facetMode: facetModeControl(groupFacet, node as Rec, path, ctx),
     selectors: selectorGroupFacet?.selectors,
     setSelectorClause: setGroupSelectorClause,
-    remove: path.length ? () => ctx.commit(removeNode(ctx.root, path)) : undefined,
+    remove: makeGroupRemove(path, ctx),
   };
   return preset && matched ? { ...built, variables: presetVariables(matched, built) } : built;
 };
