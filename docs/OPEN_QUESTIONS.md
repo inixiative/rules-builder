@@ -16,8 +16,8 @@ lifted one level. A collection facet slices `customFields where key=nps` down to
 one field ("NPS"); a source-split slices `customFields where source=A` into a
 scope, and a field-slice `key=nps` names a field inside it. The emitted rule is
 just `customFields any (source=A AND key=nps AND value…)` — a shared leading
-`where` (the split) plus the facet's own `where` (the field), which is exactly the
-leading-prefix composition `matchFacet` already handles. So it is fully
+`where` (the split) plus the facet's own `where` (the field), which is exactly what
+`matchFacet` already recognizes: a rule holding every clause of a facet's `where`. So it is fully
 **expressible today, by hand**: author each facet with the combined
 `where: {all:[source=A, key=nps]}`. Two facets, two `source` values, done.
 

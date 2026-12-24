@@ -75,7 +75,7 @@ Paths address nodes on the builder's shape (`normalizeGroups`). Every edit retur
 | describe | `branchFields`, `facetBranchScope`, `facetElementLeaf` | A branch facet's field surface and scope; an element leaf with its `kind` override. |
 | describe | `modelDecor`, `modelFacets` | A model's label and icon, and its per-model facets. |
 | match | `matchFacet`, `scopedDecoration`, `selectorsApply`, `isPreset` | The facet a node matches; the decoration a list's elements match against; whether a facet's selectors apply; whether it is a preset. |
-| identify | `facetId`, `scopedFacetId`, `stampFacetIds` | A facet's stable id; scope-qualified; stamped onto every group and array rule the builder shows as a facet, each put in that facet's shape. |
+| identify | `facetId`, `scopedFacetId`, `stampFacetIds` | A facet's stable id; scope-qualified; stamped onto every node the builder shows as a facet, each put in that facet's shape. |
 | count | `leadingWhereCount`, `leadingIdentityCount`, `consumedTopFields` | How many leading clauses are a facet's identity; the top fields a decoration consumes wholesale. |
 | read | `whereConditions`, `variableSlots`, `presetSeed` | The clauses a `where` holds a rule to; a preset's variable slots; the condition a preset inserts. |
 | write | `writeSelectorClause` | Pick a selector's value in a facet's block, or clear it (the one write site). |
