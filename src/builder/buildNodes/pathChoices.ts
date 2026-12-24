@@ -1,6 +1,6 @@
 import type { Condition } from '@inixiative/json-rules';
 import { withComparison } from '../../core/comparison';
-import { type BuilderField, visitOf } from '../../schema/surface';
+import { type BuilderField, describeFieldPath } from '../../schema/surface';
 import type { Rec } from './context';
 import type { PickOption } from './controls';
 import { fieldOptions } from './fieldOptions';
@@ -9,11 +9,9 @@ import type { LeafColumn } from './leafColumn';
 import type { NodeSite } from './nodeSite';
 import { type Scope, scopeLabel } from './scope';
 
-/** The declared type a field carries in its frame's visit (an enum's type name). */
-const entryType = (frame: Scope, name: string): string | undefined => {
-  const visit = visitOf(frame.at);
-  return visit && Object.hasOwn(visit.fields, name) ? visit.fields[name].type : undefined;
-};
+/** The type a column is declared as, which names an enum column's enum. */
+const declaredType = (frame: Scope, name: string): string | undefined =>
+  describeFieldPath(frame.at, name)?.hops.at(-1)?.entry.type;
 
 /** A leaf whose column is unknown compares with a field of any type. */
 const isSameType = (frame: Scope, field: BuilderField, column: LeafColumn): boolean => {
@@ -21,7 +19,7 @@ const isSameType = (frame: Scope, field: BuilderField, column: LeafColumn): bool
   if (field.kind !== column.declared.kind) return false;
   return (
     field.kind !== 'Enum' ||
-    entryType(frame, field.name) === entryType(column.frame, column.declared.name)
+    declaredType(frame, field.name) === declaredType(column.frame, column.declared.name)
   );
 };
 

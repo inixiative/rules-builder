@@ -29,8 +29,8 @@ export const leafColumnOf = ({ node, path, ctx, scope }: NodeSite): LeafColumn =
     const field = pinField(named, name, axisSiblings(ctx.root, path));
     return { name, field, declared: field, frame };
   }
-  const [head, ...below] = located.name.split('.');
-  const json = frame.fields.find((f) => f.name === head && f.acceptsSubPath);
-  if (!json || !below.length) return { name, frame };
-  return { name: `${prefix}${head}`, subPath: below.join('.'), field: json, frame };
+  const json = frame.fields.find((f) => f.acceptsSubPath && located.name.startsWith(`${f.name}.`));
+  if (!json) return { name, frame };
+  const subPath = located.name.slice(json.name.length + 1);
+  return { name: `${prefix}${json.name}`, subPath, field: json, frame };
 };
