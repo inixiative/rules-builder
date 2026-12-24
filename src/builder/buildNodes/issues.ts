@@ -7,7 +7,7 @@ import {
 } from '@inixiative/json-rules';
 import { stripMeta } from '../../core/decorate';
 import { getNode, groupOperator, isIssuePathAtOrUnder, type RulePath } from '../../core/tree';
-import { schemaOf } from '../../schema/surface';
+import { ruleContextOf } from '../../schema/surface';
 import type { Ctx } from './context';
 import type { NodeSite } from './nodeSite';
 import { enclose } from './scope';
@@ -26,9 +26,7 @@ export const targetIssues = (
     (target) =>
       validateRule(stripMeta(enclose(scope, rule)), {
         target,
-        ...schemaOf(scope.at.view.lens),
-        positive,
-        rowKey: ctx.surfaceOpts.rowKey,
+        ...ruleContextOf(scope.at.view.lens, { ...ctx.surfaceOpts, positive }),
       }).errors,
   );
 

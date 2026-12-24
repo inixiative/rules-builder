@@ -27,6 +27,7 @@ import {
   relationTargetOf,
   type SourceOption,
   type SourceValues,
+  type ValidateRuleOptions,
   type ValueShape,
   walkLensPath,
 } from '@inixiative/json-rules';
@@ -265,13 +266,14 @@ export const rawView = (source: Omit<RuleBuilderSource, 'narrowing'>): LensView 
     ),
   );
 
-/** The schema `validateRule` compiles a target against: the narrowed lens's root, as
- *  json-rules' `describeRule` passes it. */
-export const schemaOf = (
+/** What `validateRule` judges a rule by, whatever its target: the narrowed lens's root, as
+ *  json-rules' `describeRule` passes it, and the surface's `positive` gate. */
+export const ruleContextOf = (
   lens: Lens | LensNarrowing,
-): { map: Lens; mapName: string; model: string } => {
+  { positive, rowKey }: SurfaceOptions,
+): Omit<ValidateRuleOptions, 'target'> => {
   const root = getLensRoot(lens);
-  return { map: root, mapName: root.mapName, model: root.model };
+  return { map: root, mapName: root.mapName, model: root.model, positive, rowKey };
 };
 
 /** The anchor's scope. */

@@ -6,8 +6,8 @@ import { type Decoration, surfaceOptionsWithLabels } from '../../schema/decorati
 import {
   type BuilderField,
   type LensView,
+  ruleContextOf,
   type SurfaceOptions,
-  schemaOf,
   viewRoot,
 } from '../../schema/surface';
 import { buildNode } from './buildNode';
@@ -37,7 +37,6 @@ export const buildRoot = (
 ): BuilderNode => {
   const normalized = asRoot(root ?? undefined);
   const surfaceOpts = surfaceOptionsWithLabels(opts.decoration?.labels, opts.surfaceOpts);
-  const { positive, rowKey } = surfaceOpts;
   const ctx: Ctx = {
     root: normalized,
     maxDepth,
@@ -45,8 +44,8 @@ export const buildRoot = (
     decoration: opts.decoration,
     surfaceOpts,
     controlLabels: toMerged(CONTROL_LABELS, surfaceOpts.controlLabels ?? {}),
-    positiveIssues: positive
-      ? validateRule(stripMeta(normalized), { ...schemaOf(view.lens), positive, rowKey }).errors
+    positiveIssues: surfaceOpts.positive
+      ? validateRule(stripMeta(normalized), ruleContextOf(view.lens, surfaceOpts)).errors
       : undefined,
   };
   return clearSyntheticEmpty(

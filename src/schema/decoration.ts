@@ -6,10 +6,12 @@ import {
   type FieldKind,
   type FieldMapEntry,
   getLensRoot,
+  mapCondition,
   type RuleValue,
   relationTargetOf,
   validateRuleInLens,
 } from '@inixiative/json-rules';
+import { compact } from 'es-toolkit';
 import { useEffect, useMemo } from 'react';
 import { ruleForField } from '../builder/nodes';
 import { comparisonOf, withComparison } from '../core/comparison';
@@ -634,30 +636,18 @@ export const retargetTypedValueRows = (
   const targetName = activeTypedValueField(tv, facet, condition);
   const target = targetName ? fields.find((f) => f.name === targetName) : undefined;
   if (!target) return condition;
-  const family = new Set(
-    tv.elementLeaf ? [tv.elementLeaf, ...Object.values(tv.types)] : Object.values(tv.types),
-  );
-  const walk = (cond: Condition): Condition => {
-    const kids = groupChildren(cond);
-    const key = groupOperator(cond);
-    if (kids && key)
-      return { ...(cond as Record<string, unknown>), [key]: kids.map(walk) } as Condition;
-    if (typeof cond === 'boolean') return cond;
-    const rec = cond as Record<string, unknown>;
-    if ('if' in rec && 'then' in rec) {
-      return {
-        ...rec,
-        if: walk(rec.if as Condition),
-        then: walk(rec.then as Condition),
-        ...(rec.else !== undefined ? { else: walk(rec.else as Condition) } : {}),
-      } as Condition;
-    }
-    if (typeof rec.field !== 'string') return cond;
-    if (matchesValueField(rec.field, target.name)) return cond;
-    const inFamily = [...family].some((name) => matchesValueField(rec.field as string, name));
-    if (!inFamily) return cond;
-    return ruleForField(target, typeof rec.__id === 'string' ? rec.__id : undefined);
-  };
+  const family = compact([tv.elementLeaf, ...Object.values(tv.types)]);
+  const isReplaced = (name: string): boolean =>
+    !matchesValueField(name, target.name) &&
+    family.some((sibling) => matchesValueField(name, sibling));
+  const walk = (cond: Condition): Condition =>
+    mapCondition(cond, {
+      below: () => false,
+      after: (rule) =>
+        typeof rule.field === 'string' && isReplaced(rule.field)
+          ? ruleForField(target, typeof rule.__id === 'string' ? rule.__id : undefined)
+          : (rule as Condition),
+    });
   // Preserve leading identity clauses (`where` + hoisted selectors) untouched.
   const lead = leadingIdentityCount(scope, facet, condition);
   if (lead > 0 && groupOperator(condition) === 'all') {
