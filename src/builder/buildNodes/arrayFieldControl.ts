@@ -1,4 +1,5 @@
 import { pick } from 'es-toolkit';
+import { comparisonOf } from '../../core/comparison';
 import { isAggregateNode } from '../nodes';
 import type { Rec } from './context';
 import type { FieldControl } from './controls';
@@ -25,7 +26,7 @@ export const arrayFieldControl = (
       // Another relation's elements have other columns: the aggregate stays with its comparison,
       // and its column, window and condition go with the old list.
       const { mode } = rec.aggregate as { mode?: string };
-      const kept = pick(rec, ['operator', 'value', 'path', 'bind', '__id']);
+      const kept = { ...pick(rec, ['operator', '__id']), ...comparisonOf(rec) };
       const edited = { ...kept, field: picked, aggregate: { mode } };
       replaceNode(site, fitAggregate(rec, edited, list, { columns: [] }));
     },

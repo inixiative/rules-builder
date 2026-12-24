@@ -70,6 +70,30 @@ describe('a leaf operator switch and its operand', () => {
     expect(emitted()).toEqual({ field: 'tier', operator: 'isEmpty' });
   });
 
+  test('an optional binding stays optional when renamed, and goes with the binding', () => {
+    const optional = { field: 'score', operator: 'equals', bind: 'limit', bindOptional: true };
+    leafOf(optional).value?.bind?.set('floor');
+    expect(emitted()).toEqual({ ...optional, bind: 'floor' });
+
+    leafOf(optional).value?.set(5);
+    expect(emitted()).toEqual({ field: 'score', operator: 'equals', value: 5 });
+    leafOf(optional).operator?.set('isEmpty');
+    expect(emitted()).toEqual({ field: 'score', operator: 'isEmpty' });
+  });
+
+  test('an offset stays while there is a point to move, and goes with it', () => {
+    const shifted = { field: 'score', operator: 'equals', path: '$.other', offset: { value: 3 } };
+    leafOf(shifted).operator?.set('greaterThan');
+    expect(emitted()).toEqual({ ...shifted, operator: 'greaterThan' });
+    leafOf(shifted).value?.path?.set('$.score');
+    expect(emitted()).toEqual({ ...shifted, path: '$.score' });
+
+    leafOf(shifted).operator?.set('contains');
+    expect(emitted()).toEqual({ field: 'score', operator: 'contains', path: '$.other' });
+    leafOf(shifted).operator?.set('isEmpty');
+    expect(emitted()).toEqual({ field: 'score', operator: 'isEmpty' });
+  });
+
   test('a same-class switch keeps what the user typed', () => {
     leafOf({ field: 'score', operator: 'equals', value: 5 }).operator?.set('greaterThan');
     expect(emitted()).toEqual({ field: 'score', operator: 'greaterThan', value: 5 });

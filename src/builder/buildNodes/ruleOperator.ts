@@ -1,6 +1,11 @@
-import type { OperatorFamily, ValueShape } from '@inixiative/json-rules';
+import {
+  type Condition,
+  type OperatorFamily,
+  type ValueShape,
+  validateRule,
+} from '@inixiative/json-rules';
 import { omit } from 'es-toolkit';
-import { comparisonOf, withComparison } from '../../core/comparison';
+import { withoutComparison } from '../../core/comparison';
 import { knownValueShape, operandClass } from '../../schema/surface';
 import type { Rec } from './context';
 
@@ -12,20 +17,25 @@ export const operatorOf = (rule: Rec): { operator?: string; family: OperatorFami
 
 export const valueShapeOf = (rule: Rec): ValueShape => {
   const { operator, family } = operatorOf(rule);
-  return (operator ? knownValueShape(operator, family) : undefined) ?? 'none';
+  return knownValueShape(operator ?? '', family) ?? 'none';
 };
+
+const takesOffset = (rule: Rec): boolean =>
+  !validateRule(rule as Condition).errors.some(
+    (issue) => issue.code === 'unsupported_offset_operator',
+  );
 
 /** The rule under another operator. What it compares with goes when the new operator takes another
  *  shape (`between` over a bare string is an invalid rule with no visible cause) or nothing at all.
  *  An operator the catalog does not know (a persisted legacy rule) has no shape to disagree with. */
 export const withOperator = (rule: Rec, operator: string, family: OperatorFamily): Rec => {
   const before = operatorOf(rule);
-  const from =
-    before.operator === undefined ? undefined : operandClass(before.operator, before.family);
+  const from = operandClass(before.operator ?? '', before.family);
   const to = operandClass(operator, family);
   const survives = to !== 'none' && (from === undefined || to === undefined || from === to);
-  return {
-    ...withComparison(omit(rule, ['operator', 'dateOperator']), survives ? comparisonOf(rule) : {}),
+  const next = {
+    ...omit(survives ? rule : withoutComparison(rule), ['operator', 'dateOperator']),
     [family === 'date' ? 'dateOperator' : 'operator']: operator,
   };
+  return takesOffset(next) ? next : omit(next, ['offset']);
 };

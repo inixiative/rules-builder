@@ -1,6 +1,6 @@
 import { type FieldKind, NUMERIC_KINDS } from '@inixiative/json-rules';
 import { omit } from 'es-toolkit';
-import { withComparison } from '../../core/comparison';
+import { withoutComparison } from '../../core/comparison';
 import { operandClass } from '../../schema/surface';
 import type { Rec } from './context';
 import { type AggregateList, readAggregate } from './readAggregate';
@@ -39,6 +39,6 @@ export const fitAggregate = (
     operator === undefined ||
     operandClass(operator, 'field') === undefined ||
     (after.isSeveral === before.isSeveral && after.operators.includes(operator));
-  if (!keepsOperator) return withComparison(omit(fitted, ['operator']), {});
-  return compareAlike(before.kind, after.kind) ? fitted : withComparison(fitted, {});
+  if (!keepsOperator) return withoutComparison(omit(fitted, ['operator']));
+  return compareAlike(before.kind, after.kind) ? fitted : withoutComparison(fitted);
 };

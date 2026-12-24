@@ -1,3 +1,4 @@
+import { pick } from 'es-toolkit';
 import { withComparison } from '../../core/comparison';
 import type { BuilderField } from '../../schema/surface';
 import { labelledOptions } from '../labelledOptions';
@@ -46,7 +47,10 @@ export const leafValueControl = (site: NodeSite, column: LeafColumn): ValueContr
         : undefined,
     bind:
       mode === 'bind'
-        ? { value: rec.bind as string | undefined, set: (bind) => compareWith({ bind }) }
+        ? {
+            value: rec.bind as string | undefined,
+            set: (bind) => compareWith({ ...pick(rec, ['bindOptional']), bind }),
+          }
         : undefined,
   };
 };
