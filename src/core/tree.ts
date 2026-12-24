@@ -1,6 +1,10 @@
 import type { Condition } from '@inixiative/json-rules';
 
-export type RulePathSegment = number | 'if' | 'then' | 'else' | 'condition' | 'filter';
+/** The keys of a rule that each hold one condition. */
+export const SUB_CONDITION_KEYS = ['condition', 'filter', 'if', 'then', 'else'] as const;
+export type SubConditionKey = (typeof SUB_CONDITION_KEYS)[number];
+
+export type RulePathSegment = number | SubConditionKey;
 export type RulePath = RulePathSegment[];
 
 type CondObject = Exclude<Condition, boolean>;
@@ -17,9 +21,10 @@ export const groupOperator = (c: Condition): 'all' | 'any' | undefined =>
 export const groupChildren = (c: Condition): Condition[] | undefined =>
   isAll(c) ? c.all : isAny(c) ? c.any : undefined;
 
-/** Matches JSONPath-style issue paths (`base`, `base.*`, `base[*]`), distinct from `RulePath`. */
-export const isIssuePathAtOrUnder = (issuePath: string, base: string): boolean =>
-  issuePath === base || issuePath.startsWith(`${base}.`) || issuePath.startsWith(`${base}[`);
+/** Whether a written path, a field's or a JSONPath-style issue's, is `base` or below it (`base.*`,
+ *  `base[*]`). Distinct from `RulePath`. */
+export const isPathAtOrUnder = (path: string, base: string): boolean =>
+  path === base || path.startsWith(`${base}.`) || path.startsWith(`${base}[`);
 
 const withChildArray = (c: AllNode | AnyNode, next: Condition[]): Condition =>
   isAll(c) ? { ...c, all: next } : { ...(c as AnyNode), any: next };
@@ -102,7 +107,7 @@ export const normalizeGroups = (cond: Condition): Condition => {
   const kids = groupChildren(cond);
   if (kids) rec[isAll(cond) ? 'all' : 'any'] = kids.map(normalizeGroups);
   for (const key of ['condition', 'filter'] as const)
-    if (rec[key] !== undefined) rec[key] = normalizeGroups(asGroupRoot(rec[key] as Condition));
+    if (rec[key] != null) rec[key] = normalizeGroups(asGroupRoot(rec[key] as Condition));
   for (const key of ['if', 'then', 'else'] as const)
     if (rec[key] !== undefined) rec[key] = normalizeGroups(rec[key] as Condition);
   return rec as unknown as Condition;

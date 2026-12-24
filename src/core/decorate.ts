@@ -1,21 +1,19 @@
 import { type Condition, mapCondition } from '@inixiative/json-rules';
 import { isPlainObject } from 'es-toolkit';
-import { groupChildren, groupOperator } from './tree';
+import { groupChildren, groupOperator, SUB_CONDITION_KEYS, type SubConditionKey } from './tree';
 
 type Rec = Record<string, unknown>;
 const isObj = (c: unknown): c is Rec => typeof c === 'object' && c !== null;
 
-const TRIM_SUB_CONDITION_KEYS = ['condition', 'filter', 'if', 'then', 'else'] as const;
-
 const isEmptyGroupOf = (node: Condition, operator: 'all' | 'any'): boolean =>
   groupOperator(node) === operator && (groupChildren(node)?.length ?? 0) === 0;
 
-const isOptionalSubCondition = (rec: Rec, key: (typeof TRIM_SUB_CONDITION_KEYS)[number]): boolean =>
+const isOptionalSubCondition = (rec: Rec, key: SubConditionKey): boolean =>
   key === 'filter' || key === 'else' || (key === 'condition' && 'aggregate' in rec);
 
 export const isRedundantOptionalSubCondition = (
   parent: Rec,
-  key: (typeof TRIM_SUB_CONDITION_KEYS)[number],
+  key: SubConditionKey,
   value: Condition,
 ): boolean => isOptionalSubCondition(parent, key) && isEmptyGroupOf(value, 'all');
 
@@ -43,7 +41,7 @@ const trimEmptyGroupsInNode = (node: Condition): Condition => {
   const operator = groupOperator(node);
   if (!operator) {
     let next: Rec | undefined;
-    for (const sub of TRIM_SUB_CONDITION_KEYS) {
+    for (const sub of SUB_CONDITION_KEYS) {
       if (!isObj(rec[sub])) continue;
       const trimmed = trimEmptyGroupsInNode(rec[sub] as Condition);
       if (isRedundantOptionalSubCondition(rec, sub, trimmed)) {
@@ -77,16 +75,16 @@ export const trimEmptyGroups = (node: Condition): Condition | undefined => {
   return isEmptyGroupOf(trimmed, 'all') ? undefined : trimmed;
 };
 
-// Removes editor metadata deeply. Convention: internal/meta keys are `__`-prefixed
-// (`_` alone marks an unused binding, not a value); stripping on the `_` prefix
-// covers both and keeps this artifact-agnostic — usable on any tree (conditions,
-// maps, lenses, …).
+/** Editor metadata is `__`-prefixed (`_` alone marks an unused binding); the `_` prefix covers both. */
+export const isMetaKey = (key: string): boolean => key.startsWith('_');
+
+// Removes editor metadata deeply, on any tree (conditions, maps, lenses, …).
 export const stripMeta = <T>(node: T): T => {
   if (Array.isArray(node)) return node.map((x) => stripMeta(x)) as unknown as T;
   if (!isPlainObject(node)) return node;
   const out: Rec = {};
   for (const [k, v] of Object.entries(node as Rec)) {
-    if (k.startsWith('_')) continue;
+    if (isMetaKey(k)) continue;
     out[k] = stripMeta(v);
   }
   return out as T;

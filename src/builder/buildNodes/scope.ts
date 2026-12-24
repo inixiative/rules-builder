@@ -15,6 +15,8 @@ export type Scope = {
   at: ViewAt;
   fields: BuilderField[];
   decoration?: Decoration;
+  /** In a preset, where facets still name the fields but no node is shown as one. */
+  isInPreset?: boolean;
   ancestors: Scope[];
   enclosingArrayRule?: EnclosingArrayRule;
 };

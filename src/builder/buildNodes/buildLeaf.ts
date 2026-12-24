@@ -1,6 +1,6 @@
 import { labelledOptions } from '../labelledOptions';
-import { defaultRule } from '../nodes';
 import { atomicWhenPreset } from './atomicWhenPreset';
+import { defaultRuleAt } from './defaultRuleAt';
 import { facetOf } from './facetOf';
 import { enclosingScopeOptions } from './fieldOptions';
 import { hoistBadge } from './hoistBadge';
@@ -21,7 +21,7 @@ export const buildLeaf = (site: NodeSite): LeafNode => {
     id: nodeId(site),
     path,
     depth,
-    setLeafKind: (kind) => commitNode(site, kind === 'boolean' ? true : defaultRule(scope.fields)),
+    setLeafKind: (kind) => commitNode(site, kind === 'boolean' ? true : defaultRuleAt(site)),
     remove: makeRemove(site),
   } satisfies Partial<LeafNode>;
 

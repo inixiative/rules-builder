@@ -372,7 +372,7 @@ describe('Facet.typedValue — the picked option chooses the active value field'
         {
           path: 'attributes.value',
           label: 'Non-empty custom field',
-          where: { field: 'value', operator: 'isNotEmpty' } as Condition,
+          where: { field: 'value', operator: 'notEmpty' } as Condition,
           selectors: [{ field: 'definition.uuid', label: 'Field' }],
           typedValue: { keyBy: 'valueType', types: { number: 'valueNumber' } },
         },
@@ -384,7 +384,7 @@ describe('Facet.typedValue — the picked option chooses the active value field'
         decoration: withWhere,
         defaultValue: saved({
           all: [
-            { field: 'value', operator: 'isNotEmpty' } as Condition,
+            { field: 'value', operator: 'notEmpty' } as Condition,
             { all: [{ field: 'value', operator: 'equals', value: 'gold' } as Condition] },
           ],
         } as Condition),
@@ -394,7 +394,7 @@ describe('Facet.typedValue — the picked option chooses the active value field'
     expect(facetNode(result.current).hoist?.label).toBe('Non-empty custom field');
     expect(savedCondition(result.current)).toEqual({
       all: [
-        expect.objectContaining({ field: 'value', operator: 'isNotEmpty' }),
+        expect.objectContaining({ field: 'value', operator: 'notEmpty' }),
         expect.objectContaining(pick('amount')),
         { all: [expect.objectContaining({ field: 'valueNumber' })] },
       ],
@@ -607,11 +607,11 @@ describe('validateDecoration — typedValue', () => {
       ],
     };
     expect(validateDecoration(resolve(source), bad)).toEqual([
-      "facet 'profile.nickname' 'typedValue' applies only to single-hop collection facets with a direct element value field",
-      "facet 'orders.items.value' 'typedValue' applies only to single-hop collection facets with a direct element value field",
-      "facet 'attributes.definition.valueType' 'typedValue' applies only to single-hop collection facets with a direct element value field",
+      "facet 'profile.nickname' 'typedValue' applies only to a path over one list that ends on it or on a column of its own elements",
+      "facet 'orders.items.value' 'typedValue' applies only to a path over one list that ends on it or on a column of its own elements",
+      "facet 'attributes.definition.valueType' 'typedValue' applies only to a path over one list that ends on it or on a column of its own elements",
       "facet 'attributes.value' 'typedValue' requires at least one selector",
-      "preset 'Some preset' cannot carry 'typedValue' — 'typedValue' applies only to single-hop collection facets",
+      "preset 'Some preset' cannot carry 'typedValue' — its editable slots are variables",
     ]);
   });
 });

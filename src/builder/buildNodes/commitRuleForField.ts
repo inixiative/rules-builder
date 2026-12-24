@@ -1,5 +1,5 @@
-import { ruleForField } from '../nodes';
 import type { Rec } from './context';
+import { newRuleAt } from './newRuleAt';
 import { commitNode, type NodeSite } from './nodeSite';
 import { locateField } from './scope';
 
@@ -9,5 +9,5 @@ export const commitRuleForField = (site: NodeSite, name: string): void => {
   const field = locateField(name, site.scope)?.field;
   if (!field) return;
   const id = (site.node as Rec).__id as string | undefined;
-  commitNode(site, ruleForField({ ...field, name }, id));
+  commitNode(site, newRuleAt(site, { ...field, name }, id));
 };

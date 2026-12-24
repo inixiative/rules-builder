@@ -1,6 +1,10 @@
-import { type Facet, writeSelectorClause } from '../../schema/decoration';
+import {
+  type Facet,
+  type FacetBlock,
+  withoutFacets,
+  writeSelectorClause,
+} from '../../schema/decoration';
 import { buildNode } from './buildNode';
-import type { FacetBlock } from './facetBlock';
 import { commitNode, type NodeSite } from './nodeSite';
 import type { GroupNode } from './nodeTypes';
 
@@ -17,8 +21,10 @@ export const facetSelectorControls = (
     const written = writeSelectorClause(facet, site.node, field, value);
     if (written !== site.node) commitNode(site, written);
   };
+  const decoration = site.scope.decoration && withoutFacets(site.scope.decoration);
+  const scope = { ...site.scope, decoration };
   const picked = block?.selectorClauses.map(({ field, clause, index }) => ({
-    ...buildNode({ ...site, node: clause, path: [...site.path, index] }),
+    ...buildNode({ ...site, scope, node: clause, path: [...site.path, index] }),
     remove: () => setSelectorClause(field, null),
   }));
   return {

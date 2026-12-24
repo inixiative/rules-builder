@@ -1,5 +1,5 @@
 import type { Condition } from '@inixiative/json-rules';
-import { partition } from 'es-toolkit';
+import { compact, keyBy, partition } from 'es-toolkit';
 import {
   describeFacets,
   type Facet,
@@ -7,6 +7,7 @@ import {
   scopedDecoration,
   typedValueFieldFor,
   withFacetsFirst,
+  withoutFacets,
 } from '../../schema/decoration';
 import { type BuilderField, describeScopeFields } from '../../schema/surface';
 import type { Rec } from './context';
@@ -31,22 +32,27 @@ export const elementScopesOf = (
 ): ElementScopes | undefined => {
   if (!relation || !at) return undefined;
   const leaf = facet && facetElementLeaf(scope.at, facet, ctx.surfaceOpts);
-  const columns = describeScopeFields(at, ctx.surfaceOpts).map((f) =>
-    f.name === leaf?.name ? leaf : f,
-  );
-  const decoration = scopedDecoration(ctx.decoration, relation.mapName, relation.modelName);
+  // The facet's column stands in for the elements' own, or joins them where it is one relation past
+  // the list (`orders.region.code`).
+  const columns = [...describeScopeFields(at, ctx.surfaceOpts), ...compact([leaf])];
+  const readable = Object.values(keyBy(columns, (f) => f.name));
+  const decoration = scopedDecoration(scope.decoration, relation.mapName, relation.modelName);
   const facets = decoration ? describeFacets(at, decoration, ctx.surfaceOpts) : [];
   // A new row starts on the first field: the value column of the custom field picked.
   const valueField =
     facet && typedValueFieldFor(scope.at, facet, (node as Rec).condition as Condition | undefined);
-  const scopeOf = (offered: BuilderField[], recognizedDecoration?: Scope['decoration']): Scope => ({
+  const scopeOf = (offered: BuilderField[], recognizedDecoration: Scope['decoration']): Scope => ({
     at,
-    fields: partition(withFacetsFirst(offered, columns), (f) => f.name === valueField).flat(),
+    fields: partition(withFacetsFirst(offered, readable), (f) => f.name === valueField).flat(),
     decoration: recognizedDecoration,
+    isInPreset: scope.isInPreset,
     ancestors: [...scope.ancestors, scope],
   });
   return {
     faceted: scopeOf(facets, decoration),
-    plain: scopeOf(facets.filter((f) => !f.seed)),
+    plain: scopeOf(
+      facets.filter((f) => !f.seed),
+      decoration && withoutFacets(decoration),
+    ),
   };
 };

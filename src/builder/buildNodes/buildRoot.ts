@@ -41,7 +41,6 @@ export const buildRoot = (
     root: normalized,
     maxDepth,
     commit,
-    decoration: opts.decoration,
     surfaceOpts,
     controlLabels: toMerged(CONTROL_LABELS, surfaceOpts.controlLabels ?? {}),
     positiveIssues: surfaceOpts.positive

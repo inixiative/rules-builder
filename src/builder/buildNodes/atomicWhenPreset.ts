@@ -1,7 +1,7 @@
 import type { RulePath } from '../../core/tree';
 import { type Facet, type FacetCondition, isPreset, variableSlots } from '../../schema/decoration';
 import type { VariableControl } from './controls';
-import type { ArrayNode, BuilderNode, GroupNode, LeafNode } from './nodeTypes';
+import type { BuilderNode } from './nodeTypes';
 
 /** The built descriptor at a slot `path` (paths address the builder's own shape —
  *  {@link normalizeGroups}). */
@@ -42,10 +42,7 @@ const variableControls = (facet: Facet, built: BuilderNode): VariableControl[] =
   });
 
 /** A node a preset governs shows the preset's name and its variable slots, nothing else. */
-export const atomicWhenPreset = <T extends LeafNode | GroupNode | ArrayNode>(
-  built: T,
-  facet: Facet | undefined,
-): T =>
+export const atomicWhenPreset = <T extends BuilderNode>(built: T, facet: Facet | undefined): T =>
   facet && isPreset(facet)
     ? { ...built, atomic: true, variables: variableControls(facet, built) }
     : built;

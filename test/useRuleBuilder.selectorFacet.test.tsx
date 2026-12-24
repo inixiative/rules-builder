@@ -655,10 +655,10 @@ describe('the write seam never crosses a structural boundary (adversarial round 
         { all: [expect.objectContaining(question('Q2'))] },
       ],
     });
-    // Clear unwraps to the rows alone; Q2 now renders as an ordinary row.
+    // Clear leaves the rows in their group; out of it, Q2 would read as the pick.
     act(() => facetNode(result.current).setSelectorClause?.('question.title', null));
     expect(savedNode(result.current).condition).toEqual({
-      all: [expect.objectContaining(question('Q2'))],
+      all: [{ all: [expect.objectContaining(question('Q2'))] }],
     });
     // Re-pick conjoins OUTSIDE — what renders as a row is never replaced.
     act(() => facetNode(result.current).setSelectorClause?.('question.title', 'Q5'));

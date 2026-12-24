@@ -6,7 +6,7 @@ import {
   validateRuleInLens,
 } from '@inixiative/json-rules';
 import { stripMeta } from '../../core/decorate';
-import { getNode, groupOperator, isIssuePathAtOrUnder, type RulePath } from '../../core/tree';
+import { getNode, groupOperator, isPathAtOrUnder, type RulePath } from '../../core/tree';
 import { ruleContextOf } from '../../schema/surface';
 import type { Ctx } from './context';
 import { enclosedPath, encloseInArrayRules, encloseInLists } from './encloseInArrayRules';
@@ -22,7 +22,7 @@ export const targetIssues = ({ ctx, scope }: NodeSite, rule: Condition): Validat
     validateRule(stripMeta(encloseInArrayRules(scope, rule)), {
       target,
       ...ruleContextOf(scope.at.view.lens, {}),
-    }).errors.filter((issue) => isIssuePathAtOrUnder(issue.path, enclosedPath(scope))),
+    }).errors.filter((issue) => isPathAtOrUnder(issue.path, enclosedPath(scope))),
   );
 
 /** The lens's issues with a rule standing at a site. */
@@ -46,6 +46,6 @@ export const isRuleValid = (site: NodeSite): boolean => {
   return (
     lensIssues(site, node).length === 0 &&
     targetIssues(site, node).length === 0 &&
-    !ctx.positiveIssues?.some((issue) => isIssuePathAtOrUnder(issue.path, at))
+    !ctx.positiveIssues?.some((issue) => isPathAtOrUnder(issue.path, at))
   );
 };

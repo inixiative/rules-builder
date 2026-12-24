@@ -19,7 +19,7 @@ import {
   buildRoot,
   type PickOption,
 } from '../builder/buildNodes';
-import { isIssuePathAtOrUnder } from '../core/tree';
+import { isPathAtOrUnder } from '../core/tree';
 import { lensScopeSurface } from '../schema/lensScopeSurface';
 import {
   type BuilderField,
@@ -191,7 +191,7 @@ const typeOf = (expr: unknown, view: LensView): ValueType | null => {
 // The lens-gate issues for the row paths a node reads: a path, a relation and everything below it.
 const gateIssuesFor = (ctx: Ctx, reads: (string | undefined)[]): ValidationIssue[] => {
   const mine = ctx.gateIssues.filter((issue) =>
-    reads.some((read) => read && isIssuePathAtOrUnder(issue.path, read)),
+    reads.some((read) => read && isPathAtOrUnder(issue.path, read)),
   );
   for (const issue of mine) ctx.claimed.add(issue);
   return mine;
@@ -201,8 +201,8 @@ const gateIssuesFor = (ctx: Ctx, reads: (string | undefined)[]): ValidationIssue
 const issuesAt = (ctx: Ctx, at: string, childPaths: string[]): ValidationIssue[] =>
   ctx.issues.filter(
     (issue) =>
-      isIssuePathAtOrUnder(issue.path, at) &&
-      !childPaths.some((child) => isIssuePathAtOrUnder(issue.path, child)),
+      isPathAtOrUnder(issue.path, at) &&
+      !childPaths.some((child) => isPathAtOrUnder(issue.path, child)),
   );
 
 // A value aggregate is an aggregate rule without its comparison: the condition builder edits it

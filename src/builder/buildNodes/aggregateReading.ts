@@ -7,6 +7,7 @@ import {
   picksOne,
 } from '@inixiative/json-rules';
 import { type BuilderField, builderFieldAt, type SurfaceOptions } from '../../schema/surface';
+import { isRawPick } from '../nodes';
 import { aggregateModeOrDefault } from './aggregateMode';
 import type { Rec } from './context';
 import type { PickOption } from './controls';
@@ -52,7 +53,6 @@ export const aggregateReadingOf = (
     isList,
     operators: getAggregateOperators(mode, { list: isList }),
     kind: result?.kind ?? (isCompiledAggregateMode(mode) ? 'Float' : undefined),
-    options:
-      mode === 'pick' && rec.coerceType === undefined ? valueOptionsOf(aggregatedField) : undefined,
+    options: isRawPick(rec) ? valueOptionsOf(aggregatedField) : undefined,
   };
 };

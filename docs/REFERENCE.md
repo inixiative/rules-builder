@@ -157,7 +157,7 @@ buildRoot(
 - `id`, `path` (`RulePath`), `depth`
 - `operator`: `{ value: 'all' | 'any', set(op), options: PickOption<'all' | 'any'>[] }`
 - `children`: `BuilderNode[]`
-- `warnWhenEmpty`: `boolean`. `true` for authored empty groups (`all: []` always matches; `any: []` never matches). `false` for non-empty groups, absent/invalid sub-condition placeholders, and canonical faceted groups whose hidden identity clauses still apply (still `true` if a faceted group's user-rows tail is `any: []`).
+- `warnWhenEmpty`: `boolean`. `true` for authored empty groups (`all: []` always matches; `any: []` never matches). `false` for non-empty groups, absent/invalid sub-condition placeholders, and the rows of a facet whose hidden identity clauses still apply (still `true` if a faceted group's user-rows tail is `any: []`).
 - `addRule()`, `addGroup()`, `canAddGroup`
 - `label?`: anchor model label (from `labels.models`) or branch facet label
 - `hoist?` (`HoistBadge`), `atomic?`, `variables?` (`VariableControl[]`), `facetMode?` (`FacetModeControl`)
@@ -206,6 +206,7 @@ Represents an implication (`{ if, then, else? }`):
 - `then`: `BuilderNode`
 - `else?`: `BuilderNode`
 - `addElse?()`, `removeElse?()`
+- For a preset: `hoist`, `atomic`, `variables`, `facetMode`
 
 ### Value rendering and controls
 
@@ -351,7 +352,7 @@ function DecoratedDocumentEditor() {
 A path facet's kind is determined by walking `path` against the narrowed `LensView`:
 
 - **Leaf** (to-one hops ending at a scalar or enum): directly rule-able field emitting `{ field: path }`. Rehydrates with `LeafNode.hoist`.
-- **Collection** (crosses a list relation): seeds a top-level `ArrayNode` (or nested `ArrayNode`s when crossing multiple list boundaries, for example on an `Organization` with a `documents` list: `documents.collaborators.user`), because `@inixiative/json-rules` cannot apply a scalar operator directly across a list path.
+- **Collection** (crosses a list relation): seeds a top-level `ArrayNode` (or nested `ArrayNode`s when crossing multiple list boundaries, for example on an `Organization` with a `documents` list: `documents.collaborators.user.email`), because `@inixiative/json-rules` cannot apply a scalar operator directly across a list path.
 - **Branch** (ends at a to-one relation, such as `organization`): seeds a top-level scoped `GroupNode` whose field picker is scoped to the related model and emits `organization.*` dotted paths (including nested to-one fields and nested list relations). Rehydrates with `GroupNode.hoist`.
 - **Preset** (`condition` instead of `path`): a named alias for a complete pre-authored `FacetCondition`. Inserts as an atomic node (`atomic: true`) with no field/operator/value pickers.
 
@@ -388,15 +389,15 @@ const publishedHighScorePreset: Facet = {
 - **Insert (`presetSeed`):** fills each slot with `variable.default`; an open slot (`variable: {}`) inserts with no value source so validation blocks until filled.
 - **Recognize (`matchFacet`):** accepts any value source at slot positions and requires exact equality everywhere else. Fewest wildcard slots wins, matched presets beat path facets on the same field, and `facetId` erases defaults (so two presets differing only by default collide in `validateDecoration`).
 - **Render:** atomic nodes expose `variables: VariableControl[]` (`{ path, field, label, variable, options, value }`), where `value` is the live `ValueControl` or `AggregateControl['value']` already built for that slot. Non-builder consumers can read slots with `variableSlots(template)` and `getNode(normalizeGroups(node), slot.path)`.
-- **Validate (`validateDecoration`):** checks the seeded rule against the lens, verifies every `options` entry against the slot's lens visit, rejects `selectors` on presets, and flags two presets on the same body whose slot sets cross ambiguously.
+- **Validate (`validateDecoration`):** checks that the preset, with its variables left open, is a valid rule the lens admits, verifies each `default` and every `options` entry against the lens and the values the field offers, rejects `selectors` and `typedValue` on presets, and flags two presets on the same body whose slot sets cross ambiguously.
 
 ### Collection facets: `where`, `defaultWhere`, and rehydration
 
 Collection facets keep identity separate from traversal defaults:
 
-- **`where`**: fixed, non-editable leading condition(s) placed on the destination model. Rehydration matches solely on these clauses (in any order; most specific wins). Fixed `where` clauses are hidden from the user-rows group so reopened rules display as the named facet.
-- **`defaultWhere`**: one `ArrayOperator` per list boundary crossed along `path`, each defaulting to `'any'`. Its length must equal the number of list boundaries (`validateDecoration` enforces this). Editable (via `arrayOperator.hidden`), not part of identity, and never matched on rehydration.
-- **`kind`**: overrides an untyped column (for example, an EAV string `value` column retyped as `'Int'`) so operators and value controls match the intended type.
+- **`where`**: fixed, non-editable clauses on the destination model, written before the user's rows. Rehydration matches solely on these clauses, wherever they stand in the rule's `all`. Of several facets that match, the one with the most fixed clauses wins, then one whose own value the rule reads, then the one with the longer `path`. Fixed `where` clauses are hidden from the user-rows group so reopened rules display as the named facet.
+- **`defaultWhere`**: one `ArrayOperator` per list boundary crossed along `path`, each `'any'`, `'all'` or `'none'`, and `'any'` by default. Its length must equal the number of list boundaries (`validateDecoration` enforces both). Editable (via `arrayOperator.hidden`), not part of identity, and never matched on rehydration.
+- **`kind`**: overrides an untyped column (for example, an EAV string `value` column retyped as `'Int'`) so operators and value controls match the intended type. Of that kind's operators, it offers those the stored column takes too; a `Json` column takes them all.
 
 Outside the minimal `dbMap` above, when a `Document` model also carries a `customFields` EAV list (`{ key: String, system: String, value: String }`) narrowed on in its source, collection facets slice it by `where`:
 
@@ -416,7 +417,7 @@ const eavDecoration: Decoration = {
 };
 ```
 
-**No collisions:** `validateDecoration(view, decoration)` checks for unresolvable paths, duplicate IDs, non-prefix-free fixed `where` clauses on the same target, invalid `defaultWhere` lengths, invalid `typedValue` mappings, and dead/invalid keys in `labels.paths` or `labels.models`.
+**No collisions:** `validateDecoration(view, decoration)` checks for unresolvable paths, duplicate IDs, a fixed `where` whose clauses are all among another's on the same target, a `where` or a preset that is no valid rule or that the lens does not admit, a selector it admits no `equals` on, invalid `defaultWhere` operators and lengths, invalid `typedValue` mappings, and dead/invalid keys in `labels.paths` or `labels.models`. A facet whose path does not resolve is not offered.
 
 The fixed `where` is presentational, not a security boundary: enforce row-level security in the lens narrowing's `where`, not in a `Decoration`.
 
@@ -443,10 +444,10 @@ Each slice seeds its own locked leading clause, stays collision-free under `vali
 
 ### Per-model facets, selectors, `typedValue`, and `facetMode`
 
-- **`Decoration.models`**: per-model facets keyed `map:Model` or `Model` (`map:Model` wins), with paths relative to that model. Applied inside array `condition` sub-builders for that model, never at the anchor root, inside `filter` subtrees, or inside aggregate windows.
-- **`selectors`** (`FacetSelector[]`: `{ field, label?, anyLabel? }`, path facets only): declared inner rows rendered as dedicated dropdowns. Matched `GroupNode` / `ArrayNode` instances expose `selectors`, hoisted `selectorClauses` (kept out of the user-rows group so toggling `all`/`any` cannot absorb them), and `setSelectorClause(field, value | null)`. A grouped sourced field (`groupBy` axes) pins its options to the partition selected by conjoined sibling selector clauses.
-- **`typedValue`** (`FacetTypedValue`: `{ keyBy, types }`, single-hop collection facets with selectors only): maps a picked selector option's value-type key on `keyBy` (one of the selector field's `groupBy` axes) to the element value column holding that type (for example, `{ keyBy: 'valueType', types: { number: 'valueNumber', date: 'valueDate', json: 'valueJson' } }`). Changing the selector pick migrates user rows on sibling value columns (including dotted `Json` sub-paths) onto the active column as fresh rules while preserving identity clauses and unrelated fields. Unlisted keys, multi-picks, or cleared picks keep the facet path's own value column.
-- **`facetMode`**: `{ value: 'faceted' | 'raw', set }` on a facet-governed `GroupNode` or `ArrayNode`. Switching to `'raw'` suspends facet recognition for the current session so identity clauses render as plain editable children. Backed by `__facetId` metadata, which `stripMeta` drops before emitting `value`, so saved rules always reload faceted.
+- **`Decoration.models`**: per-model facets keyed `map:Model` or `Model` (`map:Model` wins), with paths relative to that model. Applied in the `condition` of any array rule over that model, and nowhere else: not at the anchor root, in a `filter`, or in an aggregate.
+- **`selectors`** (`FacetSelector[]`: `{ field, label?, anyLabel? }`, for a branch or a path over one list): declared inner rows rendered as dedicated dropdowns. Matched `GroupNode` / `ArrayNode` instances expose `selectors`, hoisted `selectorClauses` (kept out of the user-rows group so toggling `all`/`any` cannot absorb them), and `setSelectorClause(field, value | null)`. A grouped sourced field (`groupBy` axes) pins its options to the partition selected by conjoined sibling selector clauses.
+- **`typedValue`** (`FacetTypedValue`: `{ keyBy, types }`, only for a path over one list, ending on it or on a column of its own elements, with selectors): maps a picked selector option's value-type key on `keyBy` (one of the selector field's `groupBy` axes) to the element value column holding that type (for example, `{ keyBy: 'valueType', types: { number: 'valueNumber', date: 'valueDate', json: 'valueJson' } }`). Changing the selector pick migrates user rows on sibling value columns (including dotted `Json` sub-paths) onto the active column as fresh rules while preserving identity clauses and unrelated fields. Unlisted keys, multi-picks, or cleared picks keep the facet path's own value column.
+- **`facetMode`**: `{ value: 'faceted' | 'raw', set }` on a facet-governed `GroupNode` or `ArrayNode`, and on an `IfNode` that is a preset. Switching to `'raw'` suspends facet recognition for the current session so identity clauses render as plain editable children. Backed by `__facetId` metadata, which `stripMeta` drops before emitting `value`, so saved rules always reload faceted.
 
 ### Describing a field path (`describeFieldPath`)
 
