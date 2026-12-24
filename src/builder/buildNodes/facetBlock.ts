@@ -8,10 +8,10 @@ import {
 } from '../../schema/decoration';
 import type { ViewAt } from '../../schema/surface';
 import { isGroupNode } from '../nodes';
-import { buildGroup } from './buildGroup';
 import type { Rec } from './context';
 import type { NodeSite } from './nodeSite';
 import type { GroupNode } from './nodeTypes';
+import { plainGroup } from './plainGroup';
 
 /** A facet's rule in its canonical shape: the clauses that make it the facet (its fixed `where`,
  *  then the picked selectors), followed by one group holding the user's rows. */
@@ -44,16 +44,6 @@ export const facetBlockOf = (at: ViewAt, facet: Facet, node: Condition): FacetBl
 /** The rows group, which is what a user sees of the facet. Its hidden clauses still apply, so an
  *  empty `all` matches what they match; only an empty `any` is worth a warning. */
 export const facetRows = (site: NodeSite, { rows, rowsAt }: FacetBlock): GroupNode => {
-  const built = buildGroup({ ...site, node: rows, path: [...site.path, rowsAt] });
-  return {
-    ...built,
-    warnWhenEmpty: built.warnWhenEmpty && built.operator.value === 'any',
-    remove: undefined,
-    hoist: undefined,
-    atomic: undefined,
-    facetMode: undefined,
-    selectors: undefined,
-    selectorClauses: undefined,
-    setSelectorClause: undefined,
-  };
+  const built = plainGroup({ ...site, node: rows, path: [...site.path, rowsAt] });
+  return { ...built, warnWhenEmpty: built.warnWhenEmpty && built.operator.value === 'any' };
 };
