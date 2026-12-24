@@ -284,20 +284,24 @@ test.each([
     models: { Order: [{ path: 'items.quantity', label: 'Paid quantity', where: paid }] },
   };
   expect(validateDecoration(lens, decoration)).toEqual([]);
-  const saved = ruleOf(where, { all: [{ ...paid, field }] });
+  const saved = ruleOf({ ...paid, field }, where);
   const node = (load({ all: [saved] }, decoration) as GroupNode).children[0];
   expect((node as ArrayNode).hoist?.label).toBe('Bulk');
 });
 
 test("a list in a branch still has its model's facets", () => {
-  const contracts = some('account.contracts', { ...over5, field: 'amount' });
+  const items = some('items', { ...over5, field: 'quantity' }, paid);
+  const contracts = some('account.contracts', some('orders', items));
   const decoration: Decoration = {
     facets: [{ path: 'account', label: 'Account' }],
-    models: { Contract: [{ path: 'amount', label: 'Value' }] },
+    models: { Order: [{ path: 'items.quantity', label: 'Paid quantity', where: paid }] },
   };
   const { children } = load({ all: [{ all: [contracts] }] }, decoration) as GroupNode;
-  const list = (children[0] as GroupNode).children[0] as ArrayNode;
-  expect((list.condition?.children[0] as LeafNode).hoist?.label).toBe('Value');
+  const inContracts = (children[0] as GroupNode).children[0] as ArrayNode;
+  const inOrders = inContracts.condition?.children[0] as ArrayNode;
+  const list = inOrders.condition?.children[0] as ArrayNode;
+  expect(list.hoist?.label).toBe('Paid quantity');
+  expect(rowFieldsOf(list)).toEqual(['quantity']);
 });
 
 test("a variable is called what the facets of its rule's list call its field", () => {
@@ -309,4 +313,11 @@ test("a variable is called what the facets of its rule's list call its field", (
   };
   const { children } = load({ all: [rule({ value: 'gold' })] }, decoration) as GroupNode;
   expect((children[0] as ArrayNode).variables?.map(({ label }) => label)).toEqual(['Buyer tier']);
+});
+
+test('a rule that is only `true` is loaded as it is, though a preset is too', () => {
+  const always: Facet = { label: 'Always', condition: true };
+  expect(stampFacetIds({ all: [true] }, viewRoot(lens), { facets: [always] })).toEqual({
+    all: [true],
+  });
 });

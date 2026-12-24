@@ -15,11 +15,19 @@ const seedBlock = (facet: Facet, column: BuilderField | undefined): Condition =>
   return { all: identity.length ? [...identity, { all: rows }] : rows };
 };
 
+/** A branch's block starts on the first field without a dropdown, where a row would be a pick. */
 export const branchSeed = (
   facet: Facet,
   { prefix, targetAt }: BranchResolved,
   opts: SurfaceOptions,
-): Condition => seedBlock(facet, branchFields(targetAt, prefix, opts)[0]);
+): Condition => {
+  const selected = facet.selectors?.map(({ field }) => field) ?? [];
+  const fields = branchFields(targetAt, prefix, opts);
+  return seedBlock(
+    facet,
+    fields.find(({ name }) => !selected.includes(name)),
+  );
+};
 
 /** One array rule per list the path crosses, each under the next of the facet's operators, around
  *  the block: `orders.customFields.value` seeds `orders any ( customFields any ( … value ) )`. */

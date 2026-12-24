@@ -250,6 +250,7 @@ test('a branch with a fixed where is none beside a rule on another field', () =>
   const gold: Facet = { path: 'account', label: 'Gold', where: is('account.tier', 'gold') };
   const beside = (field: string) => ({ all: [is('account.tier', 'gold'), is(field, 'x')] });
   expect(labelOf([gold], beside('account.name'))).toBe('Gold');
+  expect(labelOf([gold], beside('$.account.name'))).toBe('Gold');
   expect(labelOf([gold], beside('name'))).toBeUndefined();
 });
 
@@ -258,7 +259,7 @@ test('a fixed where of a branch may itself be on another field', () => {
   expect(labelOf([ann], { all: [is('name', 'Ann'), is('account.tier', 'gold')] })).toBe("Ann's");
 });
 
-test('a list rule without a condition reads no value, though its list has the name of one', () => {
+test('an array rule without a condition reads no value, though its list has the name of one', () => {
   const nested: FieldMap = {
     models: {
       User: { fields: { notes: to('Note', true) } },

@@ -1,4 +1,4 @@
-import { type Condition, conditionShape } from '@inixiative/json-rules';
+import { type AggregateRule, type Condition, conditionShape } from '@inixiative/json-rules';
 import { groupOperator } from '../core/tree';
 import { type BuilderField, operandClass } from '../schema/surface';
 
@@ -16,6 +16,11 @@ export const isArrayNode = (n: Condition): boolean =>
  *  `aggregate` control populated. */
 export const isAggregateNode = (n: Condition): boolean =>
   typeof n === 'object' && n !== null && 'aggregate' in n;
+
+/** An aggregate that compares what it picks as it is stored, so the values to choose from are its
+ *  column's own. */
+export const isRawPick = ({ aggregate, coerceType }: Partial<AggregateRule>): boolean =>
+  aggregate?.mode === 'pick' && coerceType === undefined;
 
 const firstOperator = (
   field: BuilderField,

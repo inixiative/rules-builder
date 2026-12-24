@@ -28,7 +28,7 @@ const final = is('status', 'final');
 const surveys: Facet = { path: 'surveys', label: 'Surveys', selectors: [{ field: 'question' }] };
 const finalSurveys: Facet = { ...surveys, label: 'Final surveys', where: final };
 
-/** A list rule put together by hand in the builder, so never put in a facet's shape by a load. */
+/** An array rule put together by hand in the builder, so never put in a facet's shape by a load. */
 const edit = (facet: Facet, ...rules: Condition[]) => {
   const decoration: Decoration = { facets: [facet] };
   const scope = viewRoot(lens);

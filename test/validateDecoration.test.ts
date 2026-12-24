@@ -223,13 +223,13 @@ describe('an option of a preset is one its column offers', () => {
   const fetched = resolve(source, {
     sourceValues: [
       { path: 'User', mapName: 'app', model: 'User', field: 'name', options: [{ value: 'Ann' }] },
-      {
+      ...['code', 'meta'].map((field) => ({
         path: 'User.orders',
         mapName: 'app',
         model: 'Order',
-        field: 'code',
+        field,
         options: [{ value: 'Ann' }],
-      },
+      })),
     ],
   });
   const rule = (field: string, option: string) => ({
@@ -247,6 +247,10 @@ describe('an option of a preset is one its column offers', () => {
   test.each([
     ['of the rule itself', (option: string) => rule('$.name', option)],
     ["of the list's elements", (option: string) => someOrder(rule('code', option))],
+    [
+      "of the elements a list's window keeps",
+      (option: string) => ({ ...someOrder({ all: [] }), filter: rule('code', option) }),
+    ],
     ['of the elements, by scope', (option: string) => someOrder(rule('$.code', option))],
     ['of the scope around the list', (option: string) => someOrder(rule('$$.name', option))],
     ['of the element an aggregate picks', picked],
@@ -257,5 +261,13 @@ describe('an option of a preset is one its column offers', () => {
     };
     expect(validate('Ann')).toEqual([]);
     expect(validate('nobody')).toHaveLength(1);
+  });
+
+  test.each([
+    ['a sum', { ...rule('orders', '3'), aggregate: { mode: 'sum', field: 'meta' } }],
+    ['a pick read as another type', { ...picked('2026-01-15'), coerceType: 'DateTime' }],
+  ])('unless it is compared with %s, which is none of them', (_, aggregated) => {
+    const condition = aggregated as Facet['condition'];
+    expect(validateDecoration(fetched, { facets: [{ label: 'P', condition }] })).toEqual([]);
   });
 });

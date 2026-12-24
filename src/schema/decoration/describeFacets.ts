@@ -1,5 +1,5 @@
 import type { Condition } from '@inixiative/json-rules';
-import { differenceBy, partition, uniqBy } from 'es-toolkit';
+import { pick, sortBy, uniqBy } from 'es-toolkit';
 import type { Decor, DecorationLabels } from '../decor';
 import { type BuilderField, describeFieldPath, type SurfaceOptions, type ViewAt } from '../surface';
 import { builderFieldAt } from './builderFieldAt';
@@ -48,7 +48,7 @@ const collectionFields = (
     ...seedField(facet, seed, elementLeaf ?? listField, whole),
     kind: facet.kind ?? 'String',
     isList: true,
-    relation: whole?.relation,
+    ...(whole && pick(whole, ['relation', 'operators'])),
   };
   return whole || !list ? [entry] : [entry, { ...list, selectable: false }];
 };
@@ -78,7 +78,6 @@ export const describeFacets = (
 ): BuilderField[] => {
   const surfaceOpts = surfaceOptionsWithLabels(decoration.labels, opts);
   const fields = decoration.facets.flatMap((facet) => facetFields(scope, facet, surfaceOpts));
-  const [offered, unoffered] = partition(fields, ({ selectable }) => selectable !== false);
-  const nameOf = ({ name }: BuilderField) => name;
-  return [...offered, ...differenceBy(uniqBy(unoffered, nameOf), offered, nameOf)];
+  const offeredFirst = sortBy(fields, [({ selectable }) => selectable === false]);
+  return uniqBy(offeredFirst, ({ name }) => name);
 };

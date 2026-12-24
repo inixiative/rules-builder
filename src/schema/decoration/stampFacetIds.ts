@@ -20,7 +20,7 @@ type Rec = Record<string, unknown>;
 
 /** Where a node stands: the scope its fields are read in, those around it, and the facets it may
  *  be. */
-type Place = { scope: ViewAt; ancestors: ViewAt[]; decoration: Decoration };
+export type Place = { scope: ViewAt; ancestors: ViewAt[]; decoration: Decoration };
 
 const stampFacet = (node: Condition, facet: Facet, scope: ViewAt): Condition => {
   if ((node as Rec).__facetId !== undefined) return node;
@@ -69,7 +69,8 @@ const stampElements = (rule: Condition, place: Place, block?: FacetBlock): Condi
   );
 };
 
-const stampNode = (node: Condition, place: Place, isRoot = false): Condition => {
+/** {@link stampFacetIds} for a node of a tree. `isRoot` is for the one at the top of it. */
+export const stampNode = (node: Condition, place: Place, isRoot = false): Condition => {
   if (typeof node !== 'object' || node === null) return node;
 
   const { scope, decoration } = place;

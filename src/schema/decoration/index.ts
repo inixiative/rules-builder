@@ -14,7 +14,7 @@ export { isPreset, presetSeed, variableSlots } from './preset';
 export { retargetTypedValueRows } from './retargetTypedValueRows';
 export { modelFacets, scopedDecoration, withoutFacets } from './scopedDecoration';
 export { selectorsApply } from './selectorClause';
-export { stampFacetIds } from './stampFacetIds';
+export { stampFacetIds, stampNode } from './stampFacetIds';
 export { typedValueFieldFor } from './typedValue';
 export type {
   Decoration,

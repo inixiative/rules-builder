@@ -1,4 +1,5 @@
 import { type Condition, mapCondition, readScopeRef } from '@inixiative/json-rules';
+import { compact } from 'es-toolkit';
 import { isAggregateNode, isArrayNode } from '../../builder/nodes';
 import { groupChildren, isPathAtOrUnder } from '../../core/tree';
 import type { ViewAt } from '../surface';
@@ -38,25 +39,27 @@ const isBranchNode = (scope: ViewAt, facet: Facet, prefix: string, node: Conditi
   const rows = where.length ? claimClauses(where, clauses)?.rest : groupChildren(node);
   if (!rows) return false;
 
-  const isOwn = (field: string | undefined) => field?.startsWith(`${prefix}.`) === true;
+  const isOwn = (field: string) => {
+    const named = readScopeRef(field, [scope]);
+    return 'path' in named && named.path.startsWith(`${prefix}.`);
+  };
   const isFromAround = (field: string) => 'outOfBounds' in readScopeRef(field, [scope]);
   const fields = rows.flatMap(fieldsIn);
   if (!fields.every((field) => isOwn(field) || isFromAround(field))) return false;
   if (where.length) return true;
 
-  // One that holds only groups may be a plain group around facets, unless it was this one before.
   const wasThis = (node as { __facetId?: unknown }).__facetId === scopedFacetId(scope, facet);
+  if (wasThis) return fields.length > 0;
+  // One that holds only groups may be a plain group around facets.
   const isPicked = facetParts(facet, clauses).selectorClauses.length > 0;
-  return isPicked || (wasThis ? fields : rows.map(fieldOf)).some(isOwn);
+  return isPicked || compact(rows.map(fieldOf)).some(isOwn);
 };
 
 /** Whether what a rule over a list asks of the elements is on one of `columns`. */
 const readsAnyOf = (node: Condition, columns: string[]): boolean => {
-  const { condition } = node as { condition?: Condition | null };
-  if (condition == null) return false;
-  return fieldsIn(condition).some((field) =>
-    columns.some((column) => isPathAtOrUnder(field, column)),
-  );
+  const block = blockOf(node);
+  const reads = (field: string) => columns.some((column) => isPathAtOrUnder(field, column));
+  return block !== node && fieldsIn(block).some(reads);
 };
 
 /** Without a fixed `where`, a rule over the list is the facet if it reads the facet's value or a

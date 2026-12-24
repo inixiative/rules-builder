@@ -1,5 +1,6 @@
 import { type AggregateRule, type Condition, readScopeRef } from '@inixiative/json-rules';
 import { combinations, compact, isEqual, isSubsetWith } from 'es-toolkit';
+import { isRawPick } from '../../builder/nodes';
 import { getNode, type RulePath } from '../../core/tree';
 import { isOffered } from '../isOffered';
 import { type ViewAt, viewAt } from '../surface';
@@ -11,7 +12,7 @@ import { fillSlots, fillSlotsFrom, presetSeed, templateOf, variableSlots } from 
 import type { Facet } from './types';
 
 const ruleAt = (template: Condition, path: RulePath) =>
-  getNode(template, path) as Partial<Pick<AggregateRule, 'field' | 'aggregate'>>;
+  getNode(template, path) as Partial<AggregateRule>;
 
 /** The values offered by the column the rule at `path` compares, its fetched ones included, which the
  *  lens does not know. `undefined` where it offers any. */
@@ -28,10 +29,11 @@ const offeredAt = (
     },
     [scope],
   );
-  const { field = '', aggregate } = ruleAt(template, path);
-  const named = readScopeRef(field, scopes);
-  if ('outOfBounds' in named || (aggregate && aggregate.mode !== 'pick')) return undefined;
-  const column = compact([named.path, aggregate?.field]).join('.');
+  const rule = ruleAt(template, path);
+  if (rule.aggregate && !isRawPick(rule)) return undefined;
+  const named = readScopeRef(rule.field ?? '', scopes);
+  if ('outOfBounds' in named) return undefined;
+  const column = compact([named.path, rule.aggregate?.field]).join('.');
   return builderFieldAt(named.scope, column)?.enumValues;
 };
 

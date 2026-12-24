@@ -11,6 +11,7 @@ import {
   type Decoration,
   describeFacets,
   type Facet,
+  facetId,
   stampFacetIds,
 } from '../src/schema/decoration';
 import { describeScopeFields, resolve, viewRoot, withAllRelations } from '../src/schema/surface';
@@ -24,7 +25,8 @@ const map: FieldMap = {
     Account: { fields: { owner: to('Owner'), region: to('Region'), name: text, tier: text } },
     Owner: { fields: { name: text, email: text } },
     Region: { fields: { code: text, name: text } },
-    Order: { fields: { code: text, status: text, buyer: to('Account') } },
+    Order: { fields: { code: text, status: text, buyer: to('Account'), items: to('Item', true) } },
+    Item: { fields: { sku: text, status: text } },
   },
 };
 const lens = resolve(withAllRelations({ maps: { app: map }, mapName: 'app', model: 'User' }));
@@ -44,6 +46,10 @@ const open = (decoration: Decoration, ...saved: Condition[]) => {
   return {
     top,
     node: <T = GroupNode>() => top().children[0] as T,
+    root: () => root,
+    reload: () => {
+      root = stampFacetIds(stripMeta(root), scope, decoration);
+    },
     saved: () => (stripMeta(root) as { all: Condition[] }).all[0],
   };
 };
@@ -94,6 +100,37 @@ describe('a branch without a fixed where', () => {
     ).node<ArrayNode>();
     expect(labelOf(list.condition?.children[0])).toBe('Buyer');
   });
+
+  test('stays it when its only row moves to that scope', () => {
+    const buyer: Facet = { path: 'buyer', label: 'Buyer' };
+    const rule = open(
+      { facets: [], models: { Order: [buyer] } },
+      someOrder({ all: [is('buyer.name', 'Acme')] }),
+    );
+    const inner = () => rule.node<ArrayNode>().condition?.children[0] as GroupNode;
+    (inner().children[0] as LeafNode).field?.set('$$.age');
+    expect(labelOf(inner())).toBe('Buyer');
+  });
+
+  test('starts on a field that has no dropdown, where its row would be the pick', () => {
+    const rule = open({ facets: [owner] }, is('age', 5));
+    rule.node<LeafNode>().field?.set('account.owner');
+    expect(rule.node().selectorClauses).toBeUndefined();
+    expect((rule.node().children[0] as LeafNode).field?.value).toBe('account.owner.email');
+  });
+});
+
+test('a facet attached again is the one it was, with another it could become beside it', () => {
+  const facets: Facet[] = [
+    { path: 'account.owner', label: 'Owner' },
+    { path: 'account', label: 'Account' },
+  ];
+  const rule = open({ facets }, { all: [is('account.name', 'Acme')] });
+  rule.node().facetMode?.set('raw');
+  expect(labelOf(rule.node())).toBeUndefined();
+  rule.node().facetMode?.set('faceted');
+  (rule.node().children[0] as LeafNode).field?.set('account.owner.name');
+  expect(labelOf(rule.node())).toBe('Account');
 });
 
 describe('a pick beside rows of which any may hold', () => {
@@ -139,6 +176,55 @@ describe('a facet picked from the field picker', () => {
     expect(row.field?.value).toBe('code');
     expect(labelOf(rule.node())).toBe('Orders');
   });
+
+  const facets: Facet[] = [
+    account,
+    { path: 'account.tier', label: 'Tier' },
+    { path: 'account', label: 'Gold', where: is('account.tier', 'gold') },
+    orders,
+    code,
+    { path: 'orders.code', label: 'Paid', where: is('status', 'paid') },
+    { path: 'orders.items.sku', label: 'Sku' },
+    { label: 'Adult', condition: { field: 'age', operator: 'greaterThan', value: 18 } },
+  ];
+  const models = {
+    Order: [
+      { path: 'items.status', label: 'Item status' },
+      { path: 'items.sku', label: 'Item sku' },
+      { path: 'code', label: 'Order code' },
+    ],
+  };
+
+  test.each(
+    facets.map((facet) => [facet.label, facet] as const),
+  )('%s is stamped, with all it holds, as a load stamps it', (_, facet) => {
+    const rule = open({ facets, models }, is('age', 5));
+    rule.node<LeafNode>().field?.set(facetId(facet));
+    const picked = rule.root();
+    rule.reload();
+    expect(picked).toEqual(rule.root());
+  });
+
+  test("over two lists, leaves the inner list the facet of its own model's", () => {
+    const rule = open({ facets, models }, is('age', 5));
+    rule.node<LeafNode>().field?.set('orders.items.sku');
+    const items = () => rule.node<ArrayNode>().condition?.children[0] as ArrayNode;
+    items().condition?.addRule();
+    (items().condition?.children[1] as LeafNode).field?.set('status');
+    expect(labelOf(items())).toBe('Item sku');
+  });
+});
+
+test.each([
+  ['the whole list', { path: 'orders', label: 'Orders' }],
+  ['a column of it, beside the whole list', { path: 'orders.code', label: 'Code' }],
+])('the operator of a facet on %s can be changed', (_, facet) => {
+  const rule = open(
+    { facets: [facet, { path: 'orders', label: 'All' }] },
+    someOrder(is('code', 'x')),
+  );
+  expect(labelOf(rule.node())).toBe(facet.label);
+  expect(rule.node<ArrayNode>().arrayOperator?.options.map(({ value }) => value)).toContain('none');
 });
 
 test('a preset that is one rule stays it when its variable is set to what another is fixed at', () => {

@@ -5,6 +5,7 @@ import {
 } from '@inixiative/json-rules';
 import { withValueSource } from '../../core/valueSource';
 import { AGGREGATE_MODE_LABELS } from '../../schema/aggregateModeLabels';
+import { isRawPick } from '../nodes';
 import { isAggregateColumnReadable, withAggregate } from './aggregateColumn';
 import { columnCompilesToPrisma, modeReadsColumn } from './aggregateMode';
 import { type AggregateList, aggregateReadingOf } from './aggregateReading';
@@ -43,7 +44,6 @@ export const aggregateControl = (site: NodeSite, list: AggregateList): Aggregate
     ...option,
     compilesToPrisma: columnCompilesToPrisma(columns[i], mode),
   }));
-  const isRawPick = mode === 'pick' && rec.coerceType === undefined;
   return {
     mode,
     modeOptions: modeOptionsOf(site, aggregate.mode),
@@ -67,7 +67,7 @@ export const aggregateControl = (site: NodeSite, list: AggregateList): Aggregate
         // A list pick's `contains` takes one member of the list, not a substring.
         shape: operator && reading.isList ? 'scalar' : valueShapeOf(rec),
         kind,
-        options: isRawPick ? valueOptionsOf(aggregatedField) : undefined,
+        options: isRawPick(rec) ? valueOptionsOf(aggregatedField) : undefined,
         set: (value) => commitNode(site, withValueSource(rec, { value })),
       },
       site.ctx,

@@ -24,8 +24,8 @@ const canonical = (value: unknown, structural = true): unknown => {
   return out;
 };
 
-/** Equal for conditions that are one rule with its clauses in the same order: what facet ids, `where`
- *  matching and preset recognition all compare by. */
+/** Equal for conditions that are one rule, grouped alike and with its clauses in the same order: what
+ *  facet ids, `where` matching and preset recognition all compare by. */
 export const canonicalKey = (condition: Condition): string =>
   JSON.stringify(canonical(normalizeGroups(condition)));
 
