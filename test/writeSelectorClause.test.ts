@@ -6,7 +6,12 @@ import {
   type GroupNode,
   type LeafNode,
 } from '../src/builder/buildNodes';
-import { type Decoration, describeFacets, type Facet } from '../src/schema/decoration';
+import {
+  type Decoration,
+  describeFacets,
+  type Facet,
+  leadingIdentityCount,
+} from '../src/schema/decoration';
 import { describeScopeFields, resolve, viewRoot, withAllRelations } from '../src/schema/surface';
 
 const text = { kind: 'scalar', type: 'String' } as const;
@@ -49,6 +54,13 @@ const edit = (facet: Facet, ...rules: Condition[]) => {
 };
 
 describe('a pick in a rule built by hand', () => {
+  test('is told from a row that is the same object', () => {
+    const [q1, rows] = [is('question', 'Q1'), { all: [is('answer', 'yes')] }];
+    const block: Condition = { all: [q1, rows, q1] };
+    const node = { field: 'surveys', arrayOperator: 'any', condition: block } as Condition;
+    expect(leadingIdentityCount(viewRoot(lens), surveys, node)).toBe(1);
+  });
+
   test('leaves the rule the facet its fixed where makes it, wherever that stands', () => {
     const rule = edit(finalSurveys, is('answer', 'yes'), final);
     rule.pick('Q1');

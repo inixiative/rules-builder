@@ -42,7 +42,7 @@ export const activeTypedValueField = (
   condition: Condition | undefined,
 ): string | undefined => {
   const clauses = conjoinedClauses(condition);
-  const { picks } = facetParts(facet, clauses, { endsInRow: true });
+  const { picks } = facetParts(facet, clauses);
   for (const { field } of facet.selectors ?? []) {
     const pick = picks.find((candidate) => candidate.field === field);
     const column = pick && pickedColumn(typedValue, pick.clause, clauses);

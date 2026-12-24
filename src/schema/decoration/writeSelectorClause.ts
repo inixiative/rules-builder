@@ -20,7 +20,7 @@ export const writeSelectorClause = (
   value: unknown,
 ): Condition => {
   const block = condition ?? { all: [] };
-  const { where, picks, rows } = facetParts(facet, conjoinedClauses(block), { endsInRow: true });
+  const { where, picks, rows } = facetParts(facet, conjoinedClauses(block));
   const isPicked = picks.some((pick) => pick.field === field);
   const blockWith = (identity: Condition[]) =>
     ({ ...(block as object), all: [...identity, rowsGroupOf(rows)] }) as Condition;

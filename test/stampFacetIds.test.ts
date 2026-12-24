@@ -121,6 +121,38 @@ describe('a saved facet with its fixed clause among the rows', () => {
   });
 });
 
+describe('a saved facet with picked selectors', () => {
+  const facet = {
+    path: 'orders.total',
+    label: 'Paid total',
+    where: paid,
+    selectors: [{ field: 'buyer.tier' }, { field: 'buyer.name' }],
+  };
+  const tier = { field: 'buyer.tier', operator: 'equals', value: 'gold' } as const;
+  const name = { field: 'buyer.name', operator: 'equals', value: 'Acme' } as const;
+  const loaded = (...rules: Condition[]) => {
+    const { children } = load(
+      { all: [some('orders', ...rules)] },
+      { facets: [facet] },
+    ) as GroupNode;
+    return children[0] as ArrayNode;
+  };
+
+  test('shows them in the order of its selectors', () => {
+    const { selectorClauses } = loaded(name, over5, paid, tier);
+    const fields = selectorClauses?.map((clause) => (clause as LeafNode).field?.value);
+    expect(fields).toEqual(['buyer.tier', 'buyer.name']);
+  });
+
+  test('reads a group that ends the rule as its rows, wherever the fixed clause stands', () => {
+    const tiers = { any: [tier, { ...tier, value: 'silver' }] };
+    for (const list of [loaded(paid, tiers), loaded(tiers, paid)]) {
+      expect(list.selectorClauses).toBeUndefined();
+      expect(rowFieldsOf(list)).toEqual(['buyer.tier', 'buyer.tier']);
+    }
+  });
+});
+
 describe('a node the builder never shows as a facet', () => {
   const gold = { field: 'account.tier', operator: 'equals', value: 'gold' } as const;
   const named = { field: 'account.name', operator: 'equals', value: 'Acme' } as const;

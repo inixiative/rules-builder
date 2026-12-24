@@ -29,7 +29,7 @@ export const facetBlockOf = (at: ViewAt, facet: Facet, node: Condition): FacetBl
   const rows = clauses[rowsIndex];
   if (rowsIndex === 0 || clauses.length !== rowsIndex + 1 || !isGroupNode(rows)) return undefined;
   const whereCount = leadingWhereCount(facet, node);
-  const { picks } = facetParts(facet, clauses, { endsInRow: true });
+  const { picks } = facetParts(facet, clauses);
   const selectorClauses = picks.map((pick, i) => ({ ...pick, index: whereCount + i }));
   return { rows, rowsIndex, selectorClauses };
 };

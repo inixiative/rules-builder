@@ -15,11 +15,13 @@ export const normalizeFacetShape = (facet: Facet, node: Condition): Condition =>
   const block = blockOf(node);
   // Inside an `any` a clause is an alternative, not what the rule is about.
   if (groupOperator(block) !== 'all') return node;
-  const clauses = groupChildren(block) ?? [];
   // A rule saved without rows ends in a pick. A group there is the rows, whatever they are on.
-  const endsInRow = clauses.length > 0 && groupChildren(clauses[clauses.length - 1]) !== undefined;
-  const { where, picks, rows } = facetParts(facet, clauses, { endsInRow });
-  const identity = [...where, ...picks.map(({ clause }) => clause)];
+  const isRow = (end: Condition) => groupChildren(end) !== undefined;
+  const { where, picks, rows } = facetParts(facet, groupChildren(block) ?? [], isRow);
+  const picked = (facet.selectors ?? []).flatMap(
+    ({ field }) => picks.find((pick) => pick.field === field)?.clause ?? [],
+  );
+  const identity = [...where, ...picked];
   if (!identity.length) return node;
 
   const shaped = { ...(block as object), all: [...identity, rowsGroupOf(rows)] };

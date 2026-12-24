@@ -29,18 +29,20 @@ type FacetParts = {
   rows: Condition[];
 };
 
-/** `endsInRow` for a block whose last clause is a row even on a selector's field. */
+/** The clause left at the end is a row where `isRow` says so, even on a selector's field: here where
+ *  it ends the block too, since a block in shape ends with its rows. */
 export const facetParts = (
   facet: Facet,
   clauses: Condition[],
-  { endsInRow }: { endsInRow: boolean },
+  isRow = (end: Condition): boolean => end === last(clauses),
 ): FacetParts => {
   const found = claimClauses(whereConditions(facet.where), clauses);
   const { claimed: where, rest } = found ?? { claimed: [], rest: clauses };
   const parts: FacetParts = { where, picks: [], rows: [] };
-  for (const clause of rest) {
-    const isEndRow = endsInRow && clause === last(clauses);
-    const field = isEndRow ? undefined : selectorClauseField(facet, clause);
+  const end = last(rest);
+  const endRow = end !== undefined && isRow(end) ? rest.length - 1 : undefined;
+  for (const [i, clause] of rest.entries()) {
+    const field = i === endRow ? undefined : selectorClauseField(facet, clause);
     const isPicked = parts.picks.some((pick) => pick.field === field);
     if (field === undefined || isPicked) parts.rows.push(clause);
     else parts.picks.push({ field, clause });
@@ -62,7 +64,7 @@ export const leadingIdentityCount = (scope: ViewAt, facet: Facet, node: Conditio
   const isWhole = whereCount === whereConditions(facet.where).length;
   if (!isWhole || !selectorsApply(scope, facet)) return whereCount;
   const clauses = conjoinedClauses(blockOf(node));
-  const { picks } = facetParts(facet, clauses, { endsInRow: true });
+  const { picks } = facetParts(facet, clauses);
   const leading = takeWhile(picks, ({ clause }, i) => clause === clauses[whereCount + i]);
   return whereCount + leading.length;
 };
