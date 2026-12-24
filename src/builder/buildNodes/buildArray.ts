@@ -26,7 +26,11 @@ export const buildArray = (site: NodeSite): ArrayNode => {
   const facet = facetOf(site, isAggregateNode(node));
   const column = listColumnOf(site);
   const elements = elementScopesOf(site, column, facet);
-  const list: AggregateList = { field: column.field, columns: elements?.plain.fields };
+  const list: AggregateList = {
+    field: column.field,
+    columns: elements?.plain.fields,
+    at: elements?.plain.at,
+  };
 
   const aggregate = isAggregateNode(node) ? aggregateControl(site, list) : undefined;
   const shape = arrayShapeOf(rec.arrayOperator as string | undefined);

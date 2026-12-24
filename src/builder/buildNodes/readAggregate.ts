@@ -6,21 +6,19 @@ import {
   isCompiledAggregateMode,
   picksOne,
 } from '@inixiative/json-rules';
-import { type BuilderField, isValueColumn } from '../../schema/surface';
+import type { BuilderField, ViewAt } from '../../schema/surface';
 import { aggregateModeOf } from './aggregateColumns';
 import type { Rec } from './context';
 
-/** The list an aggregate reads: its elements' columns, or none where its elements are plain values
- *  and the list field itself is what is read. */
-export type AggregateList = { field?: BuilderField; columns?: BuilderField[] };
+/** The list an aggregate reads: its elements' columns and the visit the lens shows them on, or
+ *  neither where its elements are plain values and the list field itself is what is read. */
+export type AggregateList = { field?: BuilderField; columns?: BuilderField[]; at?: ViewAt };
 
 /** What an aggregate rule reads, and how what comes out compares. */
 export type AggregateReading = {
   mode: AggregateMode;
   /** What the values read are: the target column, or the list of plain values. */
   read?: BuilderField;
-  /** Whether the mode reads it. */
-  isReadable: boolean;
   /** A pick of several values compares as a list. */
   isSeveral: boolean;
   operators: readonly string[];
@@ -39,10 +37,6 @@ export const readAggregate = (rec: Rec, { field, columns }: AggregateList): Aggr
   return {
     mode,
     read,
-    isReadable:
-      read !== undefined &&
-      result !== null &&
-      (columns ? isValueColumn(read) : target.field === undefined),
     isSeveral,
     operators: getAggregateOperators(mode, { list: isSeveral }),
     kind: result?.kind ?? (isCompiledAggregateMode(mode) ? 'Float' : undefined),

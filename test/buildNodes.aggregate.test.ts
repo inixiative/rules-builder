@@ -31,6 +31,14 @@ const map: FieldMap = {
         status: { kind: 'enum', type: 'OrderStatus' },
         userId: { kind: 'scalar', type: 'String' },
         user: { kind: 'object', type: 'User', fromFields: ['userId'], toFields: ['id'] },
+        shop: { kind: 'object', type: 'Shop' },
+      },
+    },
+    Shop: {
+      fields: {
+        name: { kind: 'scalar', type: 'String' },
+        income: { kind: 'scalar', type: 'Float' },
+        staff: { kind: 'object', type: 'Account', isList: true },
       },
     },
     Account: { fields: { name: { kind: 'scalar', type: 'String' } } },
@@ -537,6 +545,47 @@ describe('buildRoot — a pick: the values the window of an aggregate rule picks
 
     const unparsed = build(aggRule({ ...parsed, coerceType: undefined })).children[0] as ArrayNode;
     expect(unparsed.aggregate?.field.valid).toBe(false);
+  });
+
+  test('a coerceType that goes takes the column only it could read', () => {
+    const parsed = aggRule({ aggregate: { mode: 'sum', field: 'label' }, coerceType: 'Float' });
+    agg(parsed).setMode('avg');
+    const [next] = (committed as { all: Record<string, unknown>[] }).all;
+    expect(next.aggregate).toEqual({ mode: 'avg' });
+    expect(next).not.toHaveProperty('coerceType');
+
+    agg(parsed).setMode('sum');
+    expect(committed).toEqual(parsed);
+  });
+
+  test('a column json-rules takes stays when the window changes', () => {
+    const taken = [
+      pickRule({ aggregate: { mode: 'pick', field: 'metadata' }, coerceType: 'Float', value: 3 }),
+      pickRule({ aggregate: { mode: 'pick', field: 'status' }, coerceType: 'Int', value: 3 }),
+      aggRule({ aggregate: { mode: 'sum', field: 'metadata.price' } }),
+      aggRule({ aggregate: { mode: 'sum', field: 'shop.income' } }),
+    ];
+    for (const rule of taken) {
+      const array = node(rule);
+      expect([rule, array.valid, array.aggregate?.field.valid]).toEqual([rule, true, true]);
+      const { aggregate, coerceType } = (rule as { all: Record<string, unknown>[] }).all[0];
+      array.window?.setSkip(1);
+      array.window?.setTake(1);
+      const [next] = (committed as { all: Record<string, unknown>[] }).all;
+      expect([next.aggregate, next.coerceType]).toEqual([aggregate, coerceType]);
+    }
+    agg(taken[3]).setMode('avg');
+    expect((committed as { all: unknown[] }).all[0]).toMatchObject({
+      aggregate: { mode: 'avg', field: 'shop.income' },
+    });
+  });
+
+  test('an aggregate over rows names one value on each', () => {
+    for (const field of [undefined, 'shop', 'shop.staff', 'shop.name', 'nope'])
+      expect([field, node(aggRule({ aggregate: { mode: 'sum', field } })).valid]).toEqual([
+        field,
+        false,
+      ]);
   });
 
   test('the kind compared follows json-rules for every numeric kind', () => {

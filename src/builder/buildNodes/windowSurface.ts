@@ -39,7 +39,7 @@ const windowControl = (site: NodeSite, elements: Scope, list: AggregateList): Wi
     // `take` decides whether a pick is one value or a list.
     setTake: (take) => {
       const next = withKey(rec, 'take', take);
-      replaceNode(site, isAggregateNode(site.node) ? fitAggregate(rec, next, list) : next);
+      replaceNode(site, isAggregateNode(site.node) ? fitAggregate(site, next, list) : next);
     },
     skip: rec.skip as number | undefined,
     setSkip: (skip) => replaceNode(site, withKey(rec, 'skip', skip)),

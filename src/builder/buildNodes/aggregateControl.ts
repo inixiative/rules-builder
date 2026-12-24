@@ -14,6 +14,7 @@ import { targetsOf } from './issues';
 import { type NodeSite, replaceNode } from './nodeSite';
 import { operatorOptions } from './operatorOptions';
 import { type AggregateList, readAggregate } from './readAggregate';
+import { readsColumn } from './readsColumn';
 import { valueShapeOf, withOperator } from './ruleOperator';
 import { valueInput, valueOptionsOf } from './valueInput';
 
@@ -33,7 +34,10 @@ export const aggregateControl = (site: NodeSite, list: AggregateList): Aggregate
   const reading = readAggregate(rec, list);
   const { mode, read, kind } = reading;
   const edit = (change: { mode?: AggregateMode; field?: string }) =>
-    replaceNode(site, fitAggregate(rec, { ...rec, aggregate: { ...target, ...change } }, list));
+    replaceNode(
+      site,
+      fitAggregate(site, { ...rec, aggregate: { ...target, mode, ...change } }, list),
+    );
 
   const columns = list.columns?.filter((f) => modeReadsColumn(f, mode)) ?? [];
   const options = fieldOptions(columns).map((option, i) => ({
@@ -49,7 +53,7 @@ export const aggregateControl = (site: NodeSite, list: AggregateList): Aggregate
       value: target.field,
       options,
       set: (field) => edit({ field }),
-      valid: reading.isReadable,
+      valid: readsColumn(site, rec, list),
       compilesToPrisma: options.find((option) => option.value === target.field)?.compilesToPrisma,
     },
     operator: {

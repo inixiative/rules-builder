@@ -27,7 +27,7 @@ export const arrayFieldControl = (
       // Another relation's elements have other columns: the aggregate stays with its comparison,
       // and its column, window and condition go with the old list.
       const kept = { ...pick(rec, ['aggregate', 'operator', '__id']), ...comparisonOf(rec) };
-      replaceNode(site, fitAggregate(rec, { ...kept, field: picked }, list, { columns: [] }));
+      replaceNode(site, fitAggregate(site, { ...kept, field: picked }, list, { columns: [] }));
     },
     valid: field !== undefined,
   };

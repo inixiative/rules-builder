@@ -32,8 +32,9 @@ export const targetIssues = (
       }).errors,
   );
 
-const passesLens = ({ node, scope }: NodeSite): boolean =>
-  validateRuleInLens(enclose(scope, node), scope.at.view.lens).ok;
+/** The lens's refusals of a rule standing at a site. */
+export const lensIssues = ({ scope }: NodeSite, rule: Condition): ValidationIssue[] =>
+  validateRuleInLens(enclose(scope, rule), scope.at.view.lens).errors;
 
 /** The path json-rules reports a node's issues at: `$`, then `.all[i]` / `.any[i]` through groups
  *  and the key through an implication or an array rule's sub-condition. */
@@ -57,7 +58,7 @@ const leafIssues = (site: NodeSite): ValidationIssue[] => {
 
 /** Whether the lens admits the rule at a site and every target runs it. */
 export const isRuleValid = (site: NodeSite): boolean =>
-  passesLens(site) && targetIssues(site, site.node).length === 0;
+  lensIssues(site, site.node).length === 0 && targetIssues(site, site.node).length === 0;
 
 export const isLeafValid = (site: NodeSite): boolean =>
-  passesLens(site) && leafIssues(site).length === 0;
+  lensIssues(site, site.node).length === 0 && leafIssues(site).length === 0;
