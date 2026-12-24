@@ -1,0 +1,140 @@
+import { describe, expect, test } from 'bun:test';
+import type { Condition, FieldMap } from '@inixiative/json-rules';
+import { buildRoot, type GroupNode } from '../src/builder/buildNodes';
+import {
+  consumedTopFields,
+  type Decoration,
+  describeFacets,
+  type Facet,
+  modelFacets,
+  validateDecoration,
+} from '../src/schema/decoration';
+import { describeScopeFields, resolve, viewRoot, withAllRelations } from '../src/schema/surface';
+
+const text = { kind: 'scalar', type: 'String' } as const;
+const to = (type: string, isList = false) => ({ kind: 'object', type, isList }) as const;
+const map: FieldMap = {
+  models: {
+    User: { fields: { name: text, account: to('Account'), orders: to('Order', true) } },
+    Account: { fields: { tier: text, name: text } },
+    Order: {
+      fields: {
+        code: text,
+        status: text,
+        tags: { ...text, isList: true },
+        meta: { kind: 'scalar', type: 'Json' },
+        region: to('Region'),
+        items: to('Item', true),
+      },
+    },
+    Item: { fields: { sku: text } },
+    Region: { fields: { code: text } },
+  },
+};
+const source = withAllRelations({ maps: { app: map }, mapName: 'app', model: 'User' });
+const lens = resolve(source);
+const is = (field: string, value: unknown) => ({ field, operator: 'equals', value }) as Condition;
+const violationsOf = (...facets: Facet[]) => validateDecoration(lens, { facets });
+
+describe('a path over a list', () => {
+  test('ends on a value of the elements', () => {
+    const paths = [
+      'orders',
+      'orders.code',
+      'orders.region.code',
+      'orders.items',
+      'orders.items.sku',
+    ];
+    expect(violationsOf(...paths.map((path) => ({ path })))).toEqual([]);
+  });
+
+  test.each([
+    'orders.ghost',
+    'orders.region',
+    'orders.tags',
+    'orders.meta.color',
+    'orders.items.ghost',
+  ])('%s leads to none, so it is reported and not offered', (path) => {
+    expect(violationsOf({ path })).toEqual([`facet '${path}' does not resolve against the lens`]);
+    expect(describeFacets(viewRoot(lens), { facets: [{ path }] })).toEqual([]);
+  });
+
+  test('is not offered where the lens hides that value', () => {
+    const narrowing = { root: { relations: { orders: { omits: ['code'] } } } };
+    const narrowed = resolve({ ...source, narrowing });
+    expect(describeFacets(viewRoot(narrowed), { facets: [{ path: 'orders.code' }] })).toEqual([]);
+  });
+});
+
+describe('what goes with a path is a rule the lens admits', () => {
+  test('a selector is on a value field, a Json one included', () => {
+    const selectors = ['code', 'region.code', 'meta.color'].map((field) => ({ field }));
+    expect(violationsOf({ path: 'orders', selectors })).toEqual([]);
+    expect(violationsOf({ path: 'account', selectors: [{ field: 'account.tier' }] })).toEqual([]);
+  });
+
+  test.each([
+    ['orders', 'ghost'],
+    ['orders', 'region'],
+    ['account', 'tier'],
+  ])('for %s, a selector on %s is reported', (path, field) => {
+    expect(violationsOf({ path, selectors: [{ field }] })).toEqual([
+      `facet '${path}' has a selector on '${field}', which is not a value field it can read`,
+    ]);
+  });
+
+  test('a fixed where the lens refuses is reported', () => {
+    expect(violationsOf({ path: 'orders.code', where: is('ghost', 'x') })).toEqual([
+      "facet 'orders.code' has a 'where' that is not a valid rule against the lens",
+    ]);
+    expect(violationsOf({ path: 'account', where: is('account.ghost', 'x') })).toEqual([
+      "facet 'account' has a 'where' that is not a valid rule against the lens",
+    ]);
+    expect(violationsOf({ path: 'account', where: is('account.tier', 'gold') })).toEqual([]);
+  });
+});
+
+test('facets collide by the clauses of their where, in whatever order they are written', () => {
+  const [paid, eu] = [is('status', 'paid'), is('region.code', 'EU')];
+  const facet = (label: string, ...all: Condition[]): Facet => ({
+    path: 'orders.code',
+    label,
+    where: { all },
+  });
+  expect(violationsOf(facet('Paid EU', paid, eu), facet('EU paid', eu, paid))).toHaveLength(2);
+  expect(violationsOf(facet('EU', eu), facet('Paid EU', paid, eu))).toEqual([
+    "facets on 'orders' collide: every 'where' clause of 'EU' is also one of 'Paid EU' — a saved rule could be either",
+  ]);
+  expect(violationsOf(facet('EU', eu), facet('Paid', paid))).toEqual([]);
+});
+
+describe('a preset with a path, which is not read', () => {
+  const preset: Facet = {
+    label: 'Named',
+    path: 'account',
+    condition: { all: [{ field: 'name', operator: 'equals', variable: { default: 'x' } }] },
+  };
+
+  test('shows its variables as one without', () => {
+    const scope = viewRoot(lens);
+    const labels = [preset, { ...preset, path: undefined }].map((facet) => {
+      const decoration: Decoration = { facets: [facet] };
+      const saved: Condition = { all: [{ all: [is('name', 'y')] }] };
+      const root = buildRoot(saved, lens, describeScopeFields(scope), 4, () => {}, { decoration });
+      return ((root as GroupNode).children[0] as GroupNode).variables?.map(({ label }) => label);
+    });
+    expect(labels).toEqual([['name'], ['name']]);
+  });
+
+  test('takes no field out of the picker', () => {
+    expect(consumedTopFields({ facets: [preset] })).toEqual(new Set());
+  });
+});
+
+test('models are looked up by the keys a decoration has', () => {
+  expect(modelFacets({ facets: [], models: {} }, 'app', 'constructor')).toEqual([]);
+  const models = { 'app:Order:x': [{ path: 'code' }] };
+  expect(validateDecoration(lens, { facets: [], models })).toEqual([
+    "models['app:Order:x'] does not bind to any model in the lens",
+  ]);
+});

@@ -1,27 +1,15 @@
-import { type Condition, validateRuleInLens } from '@inixiative/json-rules';
+import type { Condition } from '@inixiative/json-rules';
 import { combinations, isEqual, isSubsetWith } from 'es-toolkit';
 import { getNode, type RulePath } from '../../core/tree';
-import { anchorPathOf, listRelationScopeAt, type ViewAt, viewRoot } from '../surface';
+import { listRelationScopeAt, type ViewAt } from '../surface';
 import { canonicalKey } from './canonical';
 import { columnAt } from './columnAt';
 import { facetId } from './facetId';
-import { resolvePath } from './facetPath';
+import { isAdmittedAt } from './isAdmittedAt';
 import { fillSlots, maskAt, presetSeed, templateOf, variableSlots } from './preset';
 import type { Facet } from './types';
 
 type RuleAt = { field?: string; aggregate?: unknown };
-
-/** `rule` as the engine meets it at `path`: inside one array rule per list on the way there. */
-const encloseAt = (from: ViewAt, path: string | undefined, rule: Condition): Condition => {
-  const list = resolvePath(from, path);
-  if (list?.kind !== 'collection') return rule;
-  const condition = encloseAt(list.targetAt, list.elementLeaf, rule);
-  return { field: list.listPath, arrayOperator: 'any', condition };
-};
-
-const isAdmittedAt = (scope: ViewAt, rule: Condition): boolean =>
-  validateRuleInLens(encloseAt(viewRoot(scope.view), anchorPathOf(scope), rule), scope.view.lens)
-    .ok;
 
 /** The values the field of the rule at `path` offers where that rule stands, its fetched ones
  *  included, which the lens does not know. `undefined` where it offers any. */

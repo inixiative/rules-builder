@@ -3,8 +3,7 @@ import { uniq } from 'es-toolkit';
 import { isAggregateNode, isArrayNode } from '../../builder/nodes';
 import { groupChildren } from '../../core/tree';
 import type { ViewAt } from '../surface';
-import { resolvePath } from './facetPath';
-import { isPreset } from './preset';
+import { resolveFacet } from './facetPath';
 import type { Facet } from './types';
 
 /** The column a rule compares. An array or an aggregate rule compares none: its field is a list. */
@@ -24,7 +23,7 @@ export const selectorClauseField = (facet: Facet, clause: Condition): string | u
 /** Whether the facet's selectors can be read and written: where its block is the node's own, a
  *  branch or a collection over one list. Over more, the block is an inner rule's. */
 export const selectorsApply = (scope: ViewAt, facet: Facet): boolean => {
-  if (!facet.selectors?.length || isPreset(facet)) return false;
-  const resolved = resolvePath(scope, facet.path);
-  return resolved?.kind === 'branch' || (resolved?.kind === 'collection' && resolved.singleHop);
+  if (!facet.selectors?.length) return false;
+  const resolved = resolveFacet(scope, facet);
+  return resolved?.kind === 'branch' || (resolved?.kind === 'collection' && !resolved.inner);
 };

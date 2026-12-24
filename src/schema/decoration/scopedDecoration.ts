@@ -1,3 +1,4 @@
+import { own } from '@inixiative/field-map';
 import type { Decoration, Facet } from './types';
 
 /** A model's own facets: those under `map:Model`, else those under `Model`. */
@@ -6,7 +7,7 @@ export const modelFacets = (
   mapName: string,
   modelName: string,
 ): Facet[] =>
-  decoration?.models?.[`${mapName}:${modelName}`] ?? decoration?.models?.[modelName] ?? [];
+  own(decoration?.models, `${mapName}:${modelName}`) ?? own(decoration?.models, modelName) ?? [];
 
 /** The decoration with a model's own facets in place of the anchor's, for the elements of a list of
  *  it. */

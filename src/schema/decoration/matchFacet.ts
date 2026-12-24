@@ -38,10 +38,10 @@ const isBranchNode = (facet: Facet, prefix: string, node: Condition): boolean =>
  *  selector. A facet that is the whole list has nothing to show. */
 const isCollectionNode = (
   facet: Facet,
-  { listPath, elementLeaf, singleHop }: CollectionResolved,
+  { listPath, elementLeaf, inner }: CollectionResolved,
   node: Condition,
 ): boolean => {
-  if (fieldsOf([node])[0] !== listPath || !singleHop) return false;
+  if (fieldsOf([node])[0] !== listPath || inner) return false;
   const block = blockOf(node);
   const where = whereConditions(facet.where);
   if (where.length) return claimClauses(where, conjoinedClauses(block)) !== undefined;

@@ -1,9 +1,17 @@
-import { groupBy, partition } from 'es-toolkit';
-import { describeScopeFields, type ViewAt } from '../surface';
-import { isLeadingPrefix } from './canonical';
+import { groupBy, last, partition } from 'es-toolkit';
+import { isPathAtOrUnder } from '../../core/tree';
+import { describeFieldPath, describeScopeFields, type ViewAt } from '../surface';
+import { claimClauses } from './canonical';
 import { facetId } from './facetId';
-import { hopsOf, isDirectCollection, listsCrossed, resolvePath } from './facetPath';
+import {
+  type BranchResolved,
+  type CollectionResolved,
+  hopsOf,
+  isDirectCollection,
+  resolvePath,
+} from './facetPath';
 import { whereConditions } from './identity';
+import { isAdmittedAt } from './isAdmittedAt';
 import { isPreset } from './preset';
 import type { Facet } from './types';
 import { ambiguousPresetViolations, presetViolations } from './validatePreset';
@@ -29,6 +37,33 @@ const typedValueViolations = (scope: ViewAt, facet: Facet): string[] => {
   ];
 };
 
+const innermost = (collection: CollectionResolved): CollectionResolved =>
+  collection.inner ? innermost(collection.inner) : collection;
+
+/** A branch's clauses name their fields from its own scope, a collection's from the elements. */
+const clauseViolations = (
+  scope: ViewAt,
+  { path = '', where, selectors = [] }: Facet,
+  resolved: BranchResolved | CollectionResolved,
+): string[] => {
+  const isBranch = resolved.kind === 'branch';
+  const at = isBranch ? scope : innermost(resolved).targetAt;
+  const isReadable = (field: string): boolean => {
+    const end = last(describeFieldPath(at, field)?.hops ?? []);
+    return end !== undefined && !end.relation && (!isBranch || isPathAtOrUnder(field, path));
+  };
+  const unreadable = selectors.filter(({ field }) => !isReadable(field));
+  return [
+    ...(where && !isAdmittedAt(at, where)
+      ? [`facet '${path}' has a 'where' that is not a valid rule against the lens`]
+      : []),
+    ...unreadable.map(
+      ({ field }) =>
+        `facet '${path}' has a selector on '${field}', which is not a value field it can read`,
+    ),
+  ];
+};
+
 const pathFacetViolations = (scope: ViewAt, facet: Facet): string[] => {
   const { path, where, defaultWhere } = facet;
   const resolved = resolvePath(scope, path);
@@ -38,7 +73,8 @@ const pathFacetViolations = (scope: ViewAt, facet: Facet): string[] => {
     violations.push(
       `leaf facet '${path}' cannot carry 'where'/'defaultWhere' — those are collection concepts`,
     );
-  const crossed = listsCrossed(hopsOf(scope, path));
+  if (resolved.kind !== 'leaf') violations.push(...clauseViolations(scope, facet, resolved));
+  const crossed = hopsOf(scope, path).filter(({ entry }) => entry.isList).length;
   if (defaultWhere && defaultWhere.length !== crossed)
     violations.push(
       `facet '${path}' has ${defaultWhere.length} traversal operator(s) but the path crosses ${crossed} array boundary(ies)`,
@@ -51,16 +87,17 @@ const duplicateViolations = (facets: Facet[]): string[] => {
   return ids.filter((id, i) => ids.indexOf(id) < i).map((id) => `duplicate facet id '${id}'`);
 };
 
-/** Facets on one target tell their rules apart by their `where`, so none may start another's. One
- *  without a `where` takes what the others leave, and collides with none. */
+/** Facets on one target tell their rules apart by their `where`, so none may be part of another's.
+ *  One without a `where` takes what the others leave, and collides with none. */
 const collisionViolations = (target: string, facets: Facet[]): string[] =>
   facets.flatMap((facet, i) => {
     const where = whereConditions(facet.where);
     const other = facets.find(
-      (candidate, j) => i !== j && isLeadingPrefix(where, whereConditions(candidate.where)),
+      (candidate, j) => i !== j && claimClauses(where, whereConditions(candidate.where)),
     );
     if (!where.length || !other) return [];
-    return `facets on '${target}' collide: '${facet.label ?? facetId(facet)}' is a leading prefix of '${other.label ?? facetId(other)}' — rehydration would be ambiguous`;
+    const [name, otherName] = [facet, other].map(({ label, ...rest }) => label ?? facetId(rest));
+    return `facets on '${target}' collide: every 'where' clause of '${name}' is also one of '${otherName}' — a saved rule could be either`;
   });
 
 /** What is wrong with the facets offered together at `scope`. */

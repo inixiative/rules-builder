@@ -5,7 +5,7 @@ import {
   type ViewAt,
   viewAt,
 } from '../surface';
-import { resolvePath } from './facetPath';
+import { resolveFacet } from './facetPath';
 import type { Facet } from './types';
 
 /** Every field a branch's rules may read, named by its path from the branch's own scope: the
@@ -29,7 +29,7 @@ export const facetBranchScope = (
   facet: Facet,
   opts: SurfaceOptions = {},
 ): { prefix: string; fields: BuilderField[] } | undefined => {
-  const resolved = resolvePath(scope, facet.path);
+  const resolved = resolveFacet(scope, facet);
   if (resolved?.kind !== 'branch') return undefined;
   const { prefix, targetAt } = resolved;
   return { prefix, fields: branchFields(targetAt, prefix, opts) };
