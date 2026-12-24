@@ -18,6 +18,8 @@ export const isAggregateColumnReadable = (
   rule: Rec,
   { elements }: AggregateList,
 ): boolean => {
+  // why: json-rules takes a rule whose field is empty
+  if (!rule.field) return false;
   const { field: column } = (rule.aggregate ?? {}) as { field?: string };
   if (elements && !namesValueColumn(elements.at, column ?? '')) return false;
   const alone = {

@@ -5,7 +5,6 @@ import {
 } from '@inixiative/json-rules';
 import { withValueSource } from '../../core/valueSource';
 import { AGGREGATE_MODE_LABELS } from '../../schema/aggregateModeLabels';
-import { isRawPick } from '../nodes';
 import { isAggregateColumnReadable, withAggregate } from './aggregateColumn';
 import { columnCompilesToPrisma, modeReadsColumn } from './aggregateMode';
 import { type AggregateList, aggregateReadingOf } from './aggregateReading';
@@ -17,7 +16,7 @@ import { targetsOf } from './issues';
 import { commitNode, type NodeSite } from './nodeSite';
 import { operatorOptions } from './operatorOptions';
 import { valueShapeOf, withOperator } from './ruleOperator';
-import { sharedValueControl, valueOptionsOf } from './sharedValueControl';
+import { sharedValueControl } from './sharedValueControl';
 
 /** The modes every declared target runs (json-rules decides: `pick` is check() only), and the
  *  authored one. */
@@ -33,7 +32,7 @@ export const aggregateControl = (site: NodeSite, list: AggregateList): Aggregate
   const aggregate = (rec.aggregate ?? {}) as { mode?: string; field?: string };
   const operator = rec.operator as string | undefined;
   const reading = aggregateReadingOf(rec, list, site.ctx.surfaceOpts);
-  const { mode, aggregatedField, kind } = reading;
+  const { mode, kind } = reading;
   const edit = (change: { mode?: AggregateMode; field?: string }) => {
     const edited = withAggregate(site, { ...aggregate, mode, ...change }, list);
     commitNode(site, fitAggregateComparison(site, edited, list));
@@ -67,7 +66,7 @@ export const aggregateControl = (site: NodeSite, list: AggregateList): Aggregate
         // A list pick's `contains` takes one member of the list, not a substring.
         shape: operator && reading.isList ? 'scalar' : valueShapeOf(rec),
         kind,
-        options: isRawPick(rec) ? valueOptionsOf(aggregatedField) : undefined,
+        options: reading.options,
         set: (value) => commitNode(site, withValueSource(rec, { value })),
       },
       site.ctx,

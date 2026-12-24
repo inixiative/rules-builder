@@ -6,11 +6,15 @@ import { type AggregateList, type AggregateReading, aggregateReadingOf } from '.
 import type { Rec } from './context';
 import type { NodeSite } from './nodeSite';
 
-/** Numbers of any kind compare alike, and two enums only where they have the same values. */
+const isNumeric = ({ kind }: AggregateReading): boolean =>
+  kind !== undefined && NUMERIC_KINDS.includes(kind);
+
+const offeredValues = ({ options }: AggregateReading) => options?.map(({ value }) => value);
+
+/** Values of one kind compare alike, as all numbers do, where the same ones are offered. */
 const comparesAlike = (a: AggregateReading, b: AggregateReading): boolean =>
-  a.kind === b.kind
-    ? a.kind !== 'Enum' || isEqual(a.aggregatedField?.enumValues, b.aggregatedField?.enumValues)
-    : [a, b].every(({ kind }) => kind !== undefined && NUMERIC_KINDS.includes(kind));
+  (a.kind === b.kind || (isNumeric(a) && isNumeric(b))) &&
+  isEqual(offeredValues(a), offeredValues(b));
 
 /**
  * An edited aggregate rule without the parts of its comparison that what it reads now does not take:

@@ -58,7 +58,7 @@ Made or kept an invalid rule:
 - **Picking a `Json` or `Bytes` field** wrote an empty value beside `isEmpty`, which takes none.
 - **Editing an aggregate compared with a path or a binding.** A typed value now replaces either, an operator that takes nothing, or another shape such as `between`, drops it, and re-pointing the list of a `sum` or an `avg` keeps it. A leaf's typed value replaces either too.
 - **Editing a rule with `bindOptional` or an `offset`.** `bindOptional` goes with its binding. An `offset` stays until the operator takes none or the comparison goes.
-- **Moving a pick from one enum column to another** kept the old enum's value.
+- **Moving a pick to a column with other options,** an enum's or fetched ones, kept a value the new column does not offer.
 - **Changing a field operator to a date operator** kept `coerceType`, `caseInsensitive` and `fuzzy`, which a date rule does not take.
 
 Marked an invalid rule valid:
