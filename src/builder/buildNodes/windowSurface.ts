@@ -56,7 +56,7 @@ export const windowSurface = (
 ): Pick<ArrayNode, 'filter' | 'removeFilter' | 'window'> => {
   if (!takesWindow(site)) return {};
   const rec = site.node as Rec;
-  const filter = buildGroup(subSite(site, 'filter', { ...elements, decoration: undefined }));
+  const filter = buildGroup(subSite(site, 'filter', elements));
   return {
     filter: clearSyntheticEmpty(rec.filter, filter),
     removeFilter: () => replaceNode(site, omit(rec, ['filter'])),

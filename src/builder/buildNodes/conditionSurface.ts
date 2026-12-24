@@ -1,6 +1,5 @@
 import type { Condition } from '@inixiative/json-rules';
 import { type Facet, retargetTypedValueRows, selectorsApply } from '../../schema/decoration';
-import { isAggregateNode } from '../nodes';
 import { buildGroup } from './buildGroup';
 import type { Rec } from './context';
 import { clearSyntheticEmpty } from './emptyGroup';
@@ -23,12 +22,7 @@ export const conditionSurface = (
   facet: Facet | undefined,
 ): ConditionSurface => {
   const { at } = site.scope;
-  // Facets are recognized among an element rule's rows, never in what an aggregate reads.
-  const sub = subSite(
-    site,
-    'condition',
-    isAggregateNode(site.node) ? { ...elements, decoration: undefined } : elements,
-  );
+  const sub = subSite(site, 'condition', elements);
   const block = facet && facetBlockOf(at, facet, site.node);
   const condition = block
     ? facetRows(sub, block)

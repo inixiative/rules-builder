@@ -5,7 +5,7 @@ import { arrayFieldControl } from './arrayFieldControl';
 import { arrayOperatorClass, arrayOperatorControl } from './arrayOperatorControl';
 import { conditionSurface } from './conditionSurface';
 import type { Rec } from './context';
-import { elementScopeOf } from './elementScope';
+import { elementScopesOf } from './elementScope';
 import { facetModeControl } from './facetMode';
 import { enclosingScopes } from './fieldOptions';
 import { hoistBadge } from './hoistBadge';
@@ -35,8 +35,8 @@ export const buildArray = (site: NodeSite): ArrayNode => {
   const rec = node as Rec;
   const facet = arrayFacetOf(site);
   const column = listColumnOf(site);
-  const elements = elementScopeOf(site, column, facet);
-  const list: AggregateList = { field: column.field, columns: elements?.fields };
+  const elements = elementScopesOf(site, column, facet);
+  const list: AggregateList = { field: column.field, columns: elements?.plain.fields };
 
   const aggregate = isAggregateNode(node) ? aggregateControl(site, list) : undefined;
   const operatorClass = arrayOperatorClass(rec.arrayOperator as string | undefined);
@@ -60,8 +60,10 @@ export const buildArray = (site: NodeSite): ArrayNode => {
             set: (count) => replaceNode(site, { ...rec, count }),
           }
         : undefined,
-    ...(elements && readsElements && conditionSurface(site, elements, facet)),
-    ...(elements && windowSurface(site, elements, list)),
+    ...(elements &&
+      readsElements &&
+      conditionSurface(site, aggregate ? elements.plain : elements.faceted, facet)),
+    ...(elements && windowSurface(site, elements.plain, list)),
     scopes: enclosingScopes(scope, ctx),
     // An aggregate also needs a column its mode reads.
     valid: isRuleValid(site) && (aggregate?.field.valid ?? true),
