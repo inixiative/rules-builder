@@ -1,13 +1,12 @@
-import type { Condition } from '@inixiative/json-rules';
+import { type Condition, conditionShape } from '@inixiative/json-rules';
 import { groupOperator } from '../core/tree';
 import { type BuilderField, operandClass } from '../schema/surface';
 
 export const isGroupNode = (n: Condition): boolean => groupOperator(n) !== undefined;
 
 /** An implication (`{ if, then, else? }`): `then` must hold where `if` does, `else` where it
- *  doesn't. */
-export const isIfNode = (n: Condition): boolean =>
-  typeof n === 'object' && n !== null && 'if' in n && 'then' in n;
+ *  doesn't. One still missing a part is an implication too. */
+export const isIfNode = (n: Condition): boolean => conditionShape(n) === 'if';
 
 export const isArrayNode = (n: Condition): boolean =>
   typeof n === 'object' && n !== null && 'arrayOperator' in n;

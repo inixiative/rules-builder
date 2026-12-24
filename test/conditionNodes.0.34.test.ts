@@ -168,6 +168,16 @@ describe('an if node', () => {
     expect(committed).toEqual({ ...(implication as object), then: { all: [] } });
   });
 
+  test('a rule missing its if or then is still an if, with a blank group to fill', () => {
+    const { then: _then, ...unfinished } = implication as { then: Condition };
+    const node = build(unfinished as Condition) as IfNode;
+    expect(node.kind).toBe('if');
+    expect((node.then as GroupNode).children).toEqual([]);
+    expect(node.valid).toBe(false);
+    (node.then as GroupNode).addRule();
+    expect(committed).toMatchObject({ ...unfinished, then: { all: [{}] } });
+  });
+
   test('a group in an if or then has no remove, as the root group has none', () => {
     const node = build({ if: { all: [] }, then: { any: [] }, else: { all: [] } }) as IfNode;
     expect(node.if.remove).toBeUndefined();
