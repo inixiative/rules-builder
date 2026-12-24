@@ -13,13 +13,13 @@ Lost a facet, or showed another, once a rule was saved and loaded:
 - **A path that ends one relation past its list (`orders.region.code`).** It was matched by its last name alone, so it also claimed rules on `orders.code`. Its rows can now pick that column.
 - **A facet whose `where` did not come first in a branch, or not in order.** It is now found in any order, as a collection's is.
 - **A rule that several facets could be.** Among branches, or lists with as many fixed clauses, it was the first listed. It is now the one with the most fixed clauses, then the one whose value it reads, then the one with the longer path: `account.region` over `account`.
-- **A facet without a `where`, once its rows were in a group.** Its rules are now found at any depth, in an `if` too.
+- **A list's facet without a `where`, once its rows were in a group.** Its rules are now found at any depth, in an `if` too.
 - **A branch claimed a group with rules on other fields,** which its picker does not have.
 - **An array rule whose `condition` was saved without a group**, and a `Json` value column read with a bracket (`meta["color"]`).
 
 Turned into another facet it could also be, or into none, in a session:
 
-- **A facet just picked,** once its rows moved to another's fields: `account` to `account.owner`.
+- **A facet just picked, or switched to `raw` and back,** once its rows moved to another's fields: `account` to `account.owner`.
 - **A branch without a `where`,** once all its rows were in one group.
 - **A preset that is one rule,** once its variable was set to what another preset is fixed at.
 
@@ -28,7 +28,8 @@ Changed the rule or how it shows:
 - **A flat rule gained a group on load** at the root, inside a branch, or in a facet's own rows, where the builder shows no facet.
 - **Picking from a facet's dropdown** hid the fixed `where` among the rows if it did not come first, and replaced it if it was on the dropdown's own field. A pick that replaced a row left the dropdown blank, and one beside a last row on the same field asked for both values at once.
 - **Clearing a dropdown** left the other rows on its field to be replaced by the next pick.
-- **Picking a facet that is a whole list** inserted a plain list rule where a facet on one of its columns was listed first.
+- **Picking a facet that is a whole list** inserted a plain array rule where a facet on one of its columns was listed first. On its own, it offered no array operators.
+- **Picking a branch whose first field has a dropdown** started with a blank pick in that dropdown. It now starts on a field without one.
 
 Offered or passed a facet that makes no valid rule:
 
