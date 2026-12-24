@@ -256,3 +256,20 @@ describe('the positive gate', () => {
     expect(leafOf({ all: [excluded] }, 0).valid).toBe(false);
   });
 });
+
+test('under positive an `if` is marked, not what stands in it', () => {
+  const root = build(
+    {
+      if: { field: 'tier', operator: Operator.equals, value: 'gold' },
+      then: { if: aggregate, then: { field: 'seats', operator: Operator.exists } },
+    } as Condition,
+    'strict',
+  ) as IfNode;
+  const inner = root.then as IfNode;
+  expect([root.valid, root.if.valid, inner.valid, inner.if.valid]).toEqual([
+    false,
+    true,
+    true,
+    true,
+  ]);
+});

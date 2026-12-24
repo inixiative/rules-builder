@@ -4,7 +4,7 @@ import { atomicWhenPreset } from './atomicWhenPreset';
 import { facetOf } from './facetOf';
 import { enclosingScopeOptions } from './fieldOptions';
 import { hoistBadge } from './hoistBadge';
-import { isLeafValid } from './issues';
+import { isRuleValid } from './issues';
 import { leafColumnOf } from './leafColumn';
 import { leafFieldControl } from './leafFieldControl';
 import { leafOperatorControl } from './leafOperatorControl';
@@ -49,7 +49,7 @@ export const buildLeaf = (site: NodeSite): LeafNode => {
     hoist: hoistBadge(facet, scope.fields, column.name ?? '', column.declaredField),
     scopes: enclosingScopeOptions(scope, ctx),
     // The lens knows no fetched options, so the value's own set is asked beside it.
-    valid: value.valid && isLeafValid(site),
+    valid: value.valid && isRuleValid(site),
   };
   return atomicWhenPreset(leaf, facet);
 };

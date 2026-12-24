@@ -16,16 +16,12 @@ export const targetsOf = (ctx: Ctx): RuleTarget[] =>
   ctx.surfaceOpts.targets?.length ? ctx.surfaceOpts.targets : ['check'];
 
 /** json-rules' own issues with a rule standing at a site, as the engine meets it, on each of the
- *  builder's targets. */
-export const targetIssues = (
-  { ctx, scope }: NodeSite,
-  rule: Condition,
-  positive = ctx.surfaceOpts.positive,
-): ValidationIssue[] =>
+ *  builder's targets. `positive` is asked of the whole rule instead ({@link Ctx.positiveIssues}). */
+export const targetIssues = ({ ctx, scope }: NodeSite, rule: Condition): ValidationIssue[] =>
   targetsOf(ctx).flatMap((target) =>
     validateRule(stripMeta(encloseInArrayRules(scope, rule)), {
       target,
-      ...ruleContextOf(scope.at.view.lens, { ...ctx.surfaceOpts, positive }),
+      ...ruleContextOf(scope.at.view.lens, {}),
     }).errors.filter((issue) => isIssuePathAtOrUnder(issue.path, enclosedPath(scope))),
   );
 
@@ -42,20 +38,14 @@ const nodeIssuePathOf = (root: Condition, path: RulePath): string =>
     return `${at}.${groupOperator(group)}[${segment}]`;
   }, '$');
 
-/** A leaf's issues: on each target alone, and under `positive` the whole rule's at its path. */
-const leafIssues = (site: NodeSite): ValidationIssue[] => {
+/** Whether the lens admits the rule at a site, every target runs it, and nothing in it breaks
+ *  `positive`. */
+export const isRuleValid = (site: NodeSite): boolean => {
   const { node, path, ctx } = site;
-  if (ctx.positiveIssues === undefined) return targetIssues(site, node);
   const at = nodeIssuePathOf(ctx.root, path);
-  return [
-    ...targetIssues(site, node, false),
-    ...ctx.positiveIssues.filter((issue) => isIssuePathAtOrUnder(issue.path, at)),
-  ];
+  return (
+    lensIssues(site, node).length === 0 &&
+    targetIssues(site, node).length === 0 &&
+    !ctx.positiveIssues?.some((issue) => isIssuePathAtOrUnder(issue.path, at))
+  );
 };
-
-/** Whether the lens admits the rule at a site and every target runs it. */
-export const isRuleValid = (site: NodeSite): boolean =>
-  lensIssues(site, site.node).length === 0 && targetIssues(site, site.node).length === 0;
-
-export const isLeafValid = (site: NodeSite): boolean =>
-  lensIssues(site, site.node).length === 0 && leafIssues(site).length === 0;

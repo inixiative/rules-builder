@@ -15,7 +15,7 @@ export type Ctx = {
   controlLabels: ControlLabels;
   /** Under `positive`: json-rules' issues with the whole root, each at its path. A comparison
    *  is positive by what is conjoined with it (an `exists` beside a match, a row key beside a
-   *  null check), so a leaf is judged in the rule, not alone. Absent inside an array rule's
-   *  sub-builder, whose leaves are judged alone. */
+   *  null check), so a node is judged in the rule, not alone. Absent inside an array rule, which
+   *  `positive` refuses whole. */
   positiveIssues?: ValidationIssue[];
 };

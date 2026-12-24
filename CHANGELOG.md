@@ -25,11 +25,12 @@ Marked an invalid rule valid:
 Marked a valid rule invalid:
 
 - **An aggregate over a column read through `coerceType`, through a relation (`account.balance`) or below a `Json` column (`meta.amount`).** Editing it also dropped the column.
-- **Every rule inside an array rule that a target or `positive` refuses.** Only the array rule is marked now.
+- **Every rule inside an array rule that a target or `positive` refuses, or inside an `if` that `positive` refuses.** Only the array rule or the `if` is marked now.
 
 Offered the wrong things, or nothing:
 
-- **An aggregate's `take`, `skip` or `orderBy` that a target refuses was hidden**, so nothing showed why the rule was invalid and it could not be dropped.
+- **An aggregate over rows hid a `take`, `skip` or `orderBy` that a target refuses**, so nothing showed why the rule was invalid and it could not be dropped.
+- **An array rule offered a `filter` and a `window` under `toSql`, which takes neither.**
 - **A `Json` path below a related row's column that a facet offers (`account.meta.theme`) had no operators.**
 - **A filter, a sort and an aggregate's column and condition offered the related model's presets and branch facets**, which they never recognize. They now offer the plain columns, with a leaf facet's label where it has one.
 - **A grouped field read through a relation offered every partition's options.** `definition.uuid` is now cut by a clause on `definition.source`, and no longer by one on the pointing row's own `source`. A clause holding an axis to null cuts nothing.
