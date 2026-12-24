@@ -41,7 +41,8 @@ export type LeafNode = {
    *  (`$$.` is the element this leaf's array sits in). Absent at the root. */
   scopes?: ScopeOption[];
   /** The lens admits the rule (`validateRuleInLens`), its value is in the field's allowed set
-   *  ({@link ValueControl.valid}), and every target runs it (json-rules `validateRule`). */
+   *  ({@link ValueControl.valid}), every target runs it (json-rules `validateRule`), and nothing in
+   *  it breaks `positive`. */
   valid: boolean;
   remove: () => void;
 };
@@ -154,10 +155,10 @@ export type ArrayNode = {
   /** Count operators (atLeast/atMost/exactly) → a numeric threshold. */
   count?: { value?: number; set: (n: number | undefined) => void };
   /** Predicate (all/any/none, required), count and aggregate (optional) → a sub-condition over
-   *  the elements. */
+   *  the elements. Absent where a target refuses one and the rule has none. */
   condition?: GroupNode;
   /** Window filter: restrict the elements before the operator applies. Offered where every
-   *  target takes a window (json-rules `validateRule`), and shown where one refuses the
+   *  target takes a filter (json-rules `validateRule`), and shown where one refuses the
    *  authored window, to be dropped. */
   filter?: GroupNode;
   /** Drop the filter sub-condition entirely. */
@@ -169,7 +170,8 @@ export type ArrayNode = {
    *  a prefixed list field iterates an ancestor's collection. Absent at the root. */
   scopes?: ScopeOption[];
   /** The lens admits the rule and all inside it (`validateRuleInLens`), every target runs it
-   *  (json-rules `validateRule`), and an aggregate's column and value are valid. */
+   *  (json-rules `validateRule`), nothing in it breaks `positive`, and an aggregate's column and
+   *  value are valid. */
   valid: boolean;
   remove: () => void;
 };

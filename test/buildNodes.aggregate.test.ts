@@ -26,7 +26,7 @@ const map: FieldMap = {
         total: { kind: 'scalar', type: 'Float' },
         quantity: { kind: 'scalar', type: 'Int' },
         label: { kind: 'scalar', type: 'String' }, // non-numeric scalar
-        metadata: { kind: 'scalar', type: 'Json' }, // non-Prisma aggregate target (check() and toSql())
+        metadata: { kind: 'scalar', type: 'Json' }, // an aggregate column toPrisma() does not compile
         occurredAt: { kind: 'scalar', type: 'DateTime' },
         status: { kind: 'enum', type: 'OrderStatus' },
         userId: { kind: 'scalar', type: 'String' },
@@ -86,12 +86,12 @@ describe('buildRoot — aggregate nodes', () => {
     committed = undefined;
   });
 
-  test('an aggregate rule builds an array node with an aggregate facet, not a leaf', () => {
+  test('an aggregate rule builds an array node with an aggregate control, not a leaf', () => {
     const node = build(aggRule()).children[0];
     expect(node.kind).toBe('array');
     const a = node as ArrayNode;
     expect(a.field.value).toBe('orders');
-    // element-mode operator is absent; the aggregate facet is present instead
+    // the array operator is absent; the aggregate control is present instead
     expect(a.arrayOperator).toBeUndefined();
     expect(a.aggregate).toBeDefined();
     expect(a.aggregate?.mode).toBe('sum');
@@ -115,14 +115,14 @@ describe('buildRoot — aggregate nodes', () => {
     expect(byValue.metadata).toBe(false);
   });
 
-  test('a numeric-scalar target validates and is marked compilesToPrisma', () => {
+  test('a numeric column validates and is marked compilesToPrisma', () => {
     const a = build(aggRule()).children[0] as ArrayNode;
     expect(a.valid).toBe(true);
     expect(a.aggregate?.field.valid).toBe(true);
     expect(a.aggregate?.field.compilesToPrisma).toBe(true);
   });
 
-  test('a Json target validates (check/toSql) but is flagged compilesToPrisma: false', () => {
+  test('a Json column validates (check/toSql) but is flagged compilesToPrisma: false', () => {
     const a = build(aggRule({ aggregate: { mode: 'sum', field: 'metadata' } }))
       .children[0] as ArrayNode;
     expect(a.valid).toBe(true); // not hard-blocked
@@ -137,7 +137,7 @@ describe('buildRoot — aggregate nodes', () => {
     expect(prisma.aggregate?.field.compilesToPrisma).toBe(false);
   });
 
-  test('a non-numeric scalar target (String) fails validation', () => {
+  test('a non-numeric column (String) fails validation', () => {
     const a = build(aggRule({ aggregate: { mode: 'sum', field: 'label' } }))
       .children[0] as ArrayNode;
     expect(a.valid).toBe(false);
@@ -225,7 +225,7 @@ describe('buildRoot — aggregate nodes', () => {
     expect((child.aggregate as { field: string }).field).toBe('total'); // target preserved
   });
 
-  test('aggregate.field.set commits the new numeric target', () => {
+  test('aggregate.field.set commits the new numeric column', () => {
     const a = build(aggRule()).children[0] as ArrayNode;
     a.aggregate?.field.set('quantity');
     const child = (committed as { all: Condition[] }).all[0] as Record<string, unknown>;
@@ -266,7 +266,7 @@ describe('buildRoot — aggregate nodes', () => {
     expect((child.condition as { all: unknown[] }).all).toHaveLength(1);
   });
 
-  test('re-pointing the relation preserves aggregate mode + operator/value, clears the target', () => {
+  test('re-pointing the relation preserves aggregate mode + operator/value, clears the column', () => {
     const a = build(aggRule()).children[0] as ArrayNode;
     a.field.set('orders'); // same relation, exercises the aggregate-preserving branch
     const child = (committed as { all: Condition[] }).all[0] as Record<string, unknown>;
@@ -718,6 +718,35 @@ describe('buildRoot — a pick: the values the window of an aggregate rule picks
     ).toBe(false);
   });
 
+  test('re-pointing a list of plain values at a relation drops the value: no column is picked yet', () => {
+    const post = resolve(
+      withAllRelations({
+        maps: {
+          app: {
+            models: {
+              Post: {
+                fields: {
+                  tags: { kind: 'scalar', type: 'String', isList: true },
+                  comments: { kind: 'object', type: 'Comment', isList: true },
+                },
+              },
+              Comment: { fields: { text: { kind: 'scalar', type: 'String' } } },
+            },
+          },
+        },
+        mapName: 'app',
+        model: 'Post',
+      }),
+    );
+    let next: unknown;
+    const rule = { field: 'tags', aggregate: { mode: 'pick' }, operator: 'contains', value: 'a' };
+    const root = buildRoot(rule, post, describeScopeFields(viewRoot(post)), 4, (committed) => {
+      next = committed;
+    });
+    (root as unknown as ArrayNode).field.set('comments');
+    expect(next).toEqual({ field: 'comments', aggregate: { mode: 'pick' }, operator: 'contains' });
+  });
+
   test('a pick round-trips through stringify/parse', () => {
     const saved: SavedRule = {
       source: { maps: { app: map }, mapName: 'app', model: 'User' },
@@ -728,7 +757,7 @@ describe('buildRoot — a pick: the values the window of an aggregate rule picks
     expect(agg(round.rule).mode).toBe('pick');
   });
 
-  test('pick leaves compilesToPrisma undefined, and missing/invalid targets behave cleanly', () => {
+  test('pick leaves compilesToPrisma undefined, and missing/invalid columns behave cleanly', () => {
     const pickedNumeric = agg(pickRule({ aggregate: { mode: 'pick', field: 'total' } }));
     expect(pickedNumeric.field.compilesToPrisma).toBeUndefined();
     expect(pickedNumeric.field.options.every((o) => o.compilesToPrisma === undefined)).toBe(true);

@@ -23,7 +23,8 @@ export type FieldControl = {
   value?: string;
   options: PickOption[];
   set: (name: string) => void;
-  /** False when the selected field does not resolve in the (narrowed) surface. */
+  /** False when the picker's scope does not have the selected field. A dotted column the lens
+   *  admits is one, and the rule on it is still valid. */
   valid: boolean;
   /** The selected base field is a `Json` column → a freeform sub-path may be appended. */
   acceptsSubPath?: boolean;
@@ -95,7 +96,7 @@ export type FacetModeControl = {
  * The aggregate control of an {@link ArrayNode} — present instead of `arrayOperator` when the node
  * is an `AggregateRule`: a reduction of the list's elements (`sum`, `avg`) or the values its
  * window picks (`pick`), compared. The elements are narrowed by the shared `condition`
- * sub-builder, and ordered and cut by the window where every target takes one.
+ * sub-builder, and ordered and cut by the window, where {@link ArrayNode} offers them.
  */
 export type AggregateControl = {
   /** A mode an aggregate rule compares, of json-rules' `AGGREGATE_MODES`. Element *count* is not

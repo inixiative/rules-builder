@@ -4,7 +4,7 @@ import type { Decoration } from '../../schema/decoration';
 import { type BuilderField, type ViewAt, visitOf } from '../../schema/surface';
 import type { Ctx, Rec } from './context';
 
-/** An array rule, and which of its two sub-conditions a row stands in. */
+/** An array rule, and which of its two sub-conditions a scope's rules stand in. */
 export type EnclosingArrayRule = { rule: Rec; key: 'condition' | 'filter' };
 
 /** What a node sees: the visit it sits on, and the facets and fields its pickers draw from. On descent into an

@@ -273,3 +273,13 @@ test('under positive an `if` is marked, not what stands in it', () => {
     true,
   ]);
 });
+
+test('under positive an array rule is marked, not what stands in it', () => {
+  const amount = { field: 'amount', operator: Operator.equals, value: 1 };
+  const root = build(
+    { all: [{ field: 'deals', arrayOperator: 'any', condition: { all: [amount] } }] } as Condition,
+    'strict',
+  ) as GroupNode;
+  const deals = root.children[0] as ArrayNode;
+  expect([deals.valid, deals.condition?.children[0].valid]).toEqual([false, true]);
+});
