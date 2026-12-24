@@ -90,6 +90,14 @@ describe('a leaf operator switch and its operand', () => {
     expect(emitted()).toEqual({ field: 'score', operator: 'between' });
   });
 
+  test('a typed value replaces a path or a binding', () => {
+    leafOf({ field: 'score', operator: 'equals', path: '$.other' }).value?.set(5);
+    expect(emitted()).toEqual({ field: 'score', operator: 'equals', value: 5 });
+
+    leafOf({ field: 'score', operator: 'equals', bind: 'limit' }).value?.set(5);
+    expect(emitted()).toEqual({ field: 'score', operator: 'equals', value: 5 });
+  });
+
   test('an operator the catalog no longer knows still builds and can be switched away', () => {
     const leaf = leafOf({ field: 'score', operator: 'someLegacyOp', value: 5 });
     expect(leaf.value.shape).toBe('none');
@@ -122,6 +130,28 @@ describe('an aggregate threshold switch and its operand', () => {
     a.aggregate?.operator.set('lessThanEquals');
     expect(emitted().operator).toBe('lessThanEquals');
     expect(emitted().value).toBe(1000);
+  });
+
+  test('a path or a binding follows the operator as a value does', () => {
+    for (const source of [{ path: '$.score' }, { bind: 'limit' }]) {
+      const a = build(aggRule({ value: undefined, ...source })).children[0] as ArrayNode;
+      a.aggregate?.operator.set('lessThan');
+      expect(emitted()).toMatchObject({ operator: 'lessThan', ...source });
+      for (const operator of ['between', 'exists']) {
+        a.aggregate?.operator.set(operator);
+        expect(emitted().operator).toBe(operator);
+        expect(emitted()).not.toHaveProperty(Object.keys(source)[0]);
+      }
+    }
+  });
+
+  test('a typed value replaces a path or a binding', () => {
+    for (const source of [{ path: '$.score' }, { bind: 'limit' }]) {
+      const a = build(aggRule({ value: undefined, ...source })).children[0] as ArrayNode;
+      a.aggregate?.value.set(5);
+      expect(emitted().value).toBe(5);
+      expect(emitted()).not.toHaveProperty(Object.keys(source)[0]);
+    }
   });
 
   test('an operator the catalog no longer knows still builds and can be switched away', () => {

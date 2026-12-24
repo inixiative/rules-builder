@@ -1,7 +1,13 @@
 import { type Condition, type ValueShape, validateRuleInLens } from '@inixiative/json-rules';
+import { comparisonOf, withComparison } from '../../core/comparison';
 import { type RulePath, setNode } from '../../core/tree';
 import { isPreset, matchFacet } from '../../schema/decoration';
-import { genericOperators, knownValueShape, operandClass } from '../../schema/surface';
+import {
+  genericOperators,
+  knownValueShape,
+  operandClass,
+  operandSurvives,
+} from '../../schema/surface';
 import { buildValueInputControl } from '../buildValueInputControl';
 import { labelledOptions } from '../labelledOptions';
 import { defaultRule, ruleForField } from '../nodes';
@@ -97,7 +103,7 @@ export const buildLeaf = (
     return vals.every((x) => x == null || typeof x !== 'string' || allowed.includes(x));
   })();
   const setLeafValue = (value: unknown) =>
-    ctx.commit(setNode(ctx.root, path, { ...rec, value } as Condition));
+    ctx.commit(setNode(ctx.root, path, withComparison(rec, { value }) as Condition));
   const valueMode: 'value' | 'path' | 'bind' =
     rec.bind !== undefined ? 'bind' : rec.path !== undefined ? 'path' : 'value';
   const leafMatch = scope.decoration ? matchFacet(scope.at, scope.decoration, node) : undefined;
@@ -157,19 +163,10 @@ export const buildLeaf = (
         // still commits and the operand is left as it is.
         const next = operandClass(op, isDate ? 'date' : 'field');
         const prev = operator === undefined ? undefined : operandClass(operator, family);
-        const dropOperand =
-          next === 'none' || (prev !== undefined && next !== undefined && prev !== next);
-        const { operator: _o, dateOperator: _d, value: v, path: p, bind: b, ...rest } = rec;
+        const { operator: _o, dateOperator: _d, ...rest } = rec;
         ctx.commit(
           setNode(ctx.root, path, {
-            ...rest,
-            ...(dropOperand
-              ? {}
-              : {
-                  ...(v !== undefined ? { value: v } : {}),
-                  ...(p !== undefined ? { path: p } : {}),
-                  ...(b !== undefined ? { bind: b } : {}),
-                }),
+            ...withComparison(rest, operandSurvives(prev, next) ? comparisonOf(rec) : {}),
             [isDate ? 'dateOperator' : 'operator']: op,
           } as Condition),
         );

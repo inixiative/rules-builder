@@ -260,6 +260,15 @@ describe('buildRoot — aggregate nodes', () => {
     expect(child.__id).toBe('agg'); // identity preserved
   });
 
+  test('re-pointing the relation keeps a path or a binding as it keeps a value', () => {
+    for (const source of [{ path: '$.tier' }, { bind: 'limit' }]) {
+      (build(aggRule({ value: undefined, ...source })).children[0] as ArrayNode).field.set(
+        'orders',
+      );
+      expect((committed as { all: unknown[] }).all[0]).toMatchObject(source);
+    }
+  });
+
   test('round-trips through stringify/parse without shape drift', () => {
     const saved: SavedRule = {
       source: { maps: { app: map }, mapName: 'app', model: 'User' },

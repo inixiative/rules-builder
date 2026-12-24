@@ -10,6 +10,7 @@ import {
   validateRuleInLens,
   type WindowFields,
 } from '@inixiative/json-rules';
+import { comparisonOf, withComparison } from '../../core/comparison';
 import { isRedundantOptionalSubCondition } from '../../core/decorate';
 import { asGroupRoot, groupChildren, type RulePath, setNode } from '../../core/tree';
 import { AGGREGATE_MODE_LABELS } from '../../schema/aggregateModeLabels';
@@ -33,6 +34,7 @@ import {
   knownValueShape,
   listRelationScopeAt,
   operandClass,
+  operandSurvives,
   viewAt,
 } from '../../schema/surface';
 import { buildSortControl } from '../buildSortControl';
@@ -263,7 +265,7 @@ export const buildArray = (
       ? valueOptionsOf(rel ? aggTargetField : field)
       : undefined;
   const setAggregateValue = (v: unknown) =>
-    ctx.commit(setNode(ctx.root, path, { ...rec, value: v } as Condition));
+    ctx.commit(setNode(ctx.root, path, withComparison(rec, { value: v }) as Condition));
   // json-rules gives a mode's comparisons.
   const aggOperators = getAggregateOperators(aggMode, { list: aggSeveral });
   // The modes every declared target runs — json-rules decides (`pick` is check() only).
@@ -375,7 +377,7 @@ export const buildArray = (
                   field: name,
                   aggregate: { mode: aggMode },
                   ...(rec.operator !== undefined ? { operator: rec.operator } : {}),
-                  ...(rec.value !== undefined ? { value: rec.value } : {}),
+                  ...comparisonOf(rec),
                   ...id,
                 },
                 [],
@@ -475,11 +477,9 @@ export const buildArray = (
                   ? undefined
                   : operandClass(String(rec.operator), 'field');
               const next = operandClass(nextOp, 'field');
-              const sameShape = prev === undefined || next === undefined || prev === next;
-              const { value: _v, ...rest } = rec;
               ctx.commit(
                 setNode(ctx.root, path, {
-                  ...(sameShape ? rec : rest),
+                  ...withComparison(rec, operandSurvives(prev, next) ? comparisonOf(rec) : {}),
                   operator: nextOp,
                 } as Condition),
               );
