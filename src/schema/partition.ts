@@ -5,7 +5,7 @@ import type { Condition } from '@inixiative/json-rules';
 const keysHeld = (clause: Condition): Set<string> | undefined => {
   if (typeof clause !== 'object' || clause === null) return undefined;
   const { operator, value } = clause as { operator?: string; value?: unknown };
-  if (value === undefined || value === '') return undefined;
+  if (value === undefined || value === null || value === '') return undefined;
   if (operator === 'equals') return new Set([String(value)]);
   return operator === 'in' && Array.isArray(value) ? new Set(value.map(String)) : undefined;
 };

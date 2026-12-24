@@ -135,6 +135,28 @@ describe('sibling-derived pin — surface axes narrow the value picker', () => {
     expect(leaf.value?.options?.map((o) => o.value)).toEqual(['Retail']);
   });
 
+  test('an axis held to null pins nothing, as an option of such a row has no partition', () => {
+    const cond = eavBlock([
+      { field: 'source', operator: 'equals', value: null },
+      { field: 'value', operator: 'equals', value: '' },
+    ]);
+    const leaf = valueLeafOf(
+      buildRoot(cond, lens, fields, 4, () => {}),
+      1,
+    );
+    const unpinned = valueLeafOf(
+      buildRoot(
+        eavBlock([{ field: 'value', operator: 'equals', value: '' }]),
+        lens,
+        fields,
+        4,
+        () => {},
+      ),
+      0,
+    );
+    expect(leaf.value?.options).toEqual(unpinned.value?.options);
+  });
+
   test('the current row named with `$.` pins as a bare name does', () => {
     const cond = eavBlock([
       { field: 'source', operator: 'equals', value: 'HubSpot' },
