@@ -135,6 +135,18 @@ describe('column refs are gated by the builder targets (A2)', () => {
     ]).toEqual([false, true, false]);
   });
 
+  test('a window is offered on an element rule where every target takes one', () => {
+    const present = (rule: Record<string, unknown>, targets?: RuleTarget[]) =>
+      build({ field: 'orders', arrayOperator: 'notEmpty', ...rule } as Condition, targets)
+        .children[0] as ArrayNode;
+    expect(present({}).window).toBeDefined();
+    expect([present({}, ['toSql']).valid, present({}, ['toSql']).window]).toEqual([
+      true,
+      undefined,
+    ]);
+    expect(present({ take: 1 }, ['toSql']).window?.take).toBe(1);
+  });
+
   test('the path picker offers only same-type refs', () => {
     const leaf = build({ field: 'name', operator: 'equals', path: '' }).children[0] as LeafNode;
     const scopes = leaf.value?.path?.scopes ?? [];

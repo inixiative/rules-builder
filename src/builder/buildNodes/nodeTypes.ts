@@ -156,9 +156,9 @@ export type ArrayNode = {
   /** Predicate (all/any/none, required), count and aggregate (optional) → a sub-condition over
    *  the elements. */
   condition?: GroupNode;
-  /** Window filter: restrict the elements before the operator applies. On an aggregate,
-   *  offered where every target takes a window (json-rules `validateRule`), and shown where
-   *  one refuses the authored one, to be dropped. */
+  /** Window filter: restrict the elements before the operator applies. Offered where every
+   *  target takes a window (json-rules `validateRule`), and shown where one refuses the
+   *  authored window, to be dropped. */
   filter?: GroupNode;
   /** Drop the filter sub-condition entirely. */
   removeFilter?: () => void;

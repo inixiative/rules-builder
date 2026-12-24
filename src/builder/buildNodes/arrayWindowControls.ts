@@ -6,6 +6,7 @@ import { isAggregateNode } from '../nodes';
 import { buildGroup } from './buildGroup';
 import type { Rec } from './context';
 import type { WindowControl } from './controls';
+import { enclosedPath } from './encloseInArrayRules';
 import { fieldOptions } from './fieldOptions';
 import { fitAggregateComparison } from './fitAggregateComparison';
 import { targetIssues } from './issues';
@@ -18,14 +19,15 @@ import { warnOnlyWhenAuthored } from './warnOnlyWhenAuthored';
 import { withKey } from './withKey';
 
 const refusesWindow = (site: NodeSite, rule: Rec): boolean =>
-  targetIssues(site, rule as Condition).some((issue) => issue.code.endsWith('_window'));
+  targetIssues(site, rule as Condition).some(
+    ({ path, code }) => path === enclosedPath(site.scope) && code.endsWith('_window'),
+  );
 
-/** An element rule always takes a window. An aggregate takes one where every target does
- *  (json-rules decides), and an authored one a target refuses is shown, to be dropped. */
-const takesWindow = (site: NodeSite): boolean => {
+/** Shown where every target takes a window (json-rules decides), and where one refuses the authored
+ *  window, to be dropped. */
+const showsWindow = (site: NodeSite): boolean => {
   const rec = site.node as Rec;
-  if (!isAggregateNode(site.node) || refusesWindow(site, rec)) return true;
-  return !refusesWindow(site, { ...rec, filter: { all: [] } });
+  return refusesWindow(site, rec) || !refusesWindow(site, { ...rec, filter: { all: [] } });
 };
 
 const windowControl = (site: NodeSite, elements: Scope, list: AggregateList): WindowControl => {
@@ -54,7 +56,7 @@ export const arrayWindowControls = (
   list: AggregateList,
 ): Pick<ArrayNode, 'filter' | 'removeFilter' | 'window'> => {
   const { elements } = list;
-  if (!elements || !takesWindow(site)) return {};
+  if (!elements || !showsWindow(site)) return {};
   const rec = site.node as Rec;
   const filter = buildGroup(subConditionSite(site, 'filter', elements));
   return {
