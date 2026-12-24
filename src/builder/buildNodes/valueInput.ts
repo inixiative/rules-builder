@@ -1,3 +1,4 @@
+import { own } from '@inixiative/field-map';
 import type { FieldKind, ValueShape } from '@inixiative/json-rules';
 import type { BuilderField } from '../../schema/surface';
 import { buildValueInputControl } from '../buildValueInputControl';
@@ -9,10 +10,10 @@ export const valueOptionsOf = (field: BuilderField | undefined): PickOption[] | 
   field?.options
     ? field.options.map((o) => ({
         value: o.value,
-        label: field.enumLabels?.[o.value] ?? o.label ?? o.value,
+        label: own(field.enumLabels, o.value) ?? o.label ?? o.value,
         groups: o.groups,
       }))
-    : field?.enumValues?.map((v) => ({ value: v, label: field.enumLabels?.[v] ?? v }));
+    : field?.enumValues?.map((v) => ({ value: v, label: own(field.enumLabels, v) ?? v }));
 
 /** What a leaf's value and an aggregate's threshold have in common. */
 export const valueInput = (

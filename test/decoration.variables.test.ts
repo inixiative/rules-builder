@@ -531,3 +531,21 @@ describe("variables — labels come from the slot's own scope", () => {
     expect(status.variables?.[0].options?.map((o) => o.label)).toEqual(['Paid out', 'pending']);
   });
 });
+
+test('a preset with no label of its own is named as the picker names it', () => {
+  const unnamed: Facet = {
+    condition: { all: [{ field: 'tier', operator: 'equals', value: 'gold' }] },
+  };
+  const decoration: Decoration = { facets: [unnamed] };
+  const node = buildRoot(
+    presetSeed(unnamed),
+    lens,
+    describeFacets(viewRoot(lens), decoration),
+    4,
+    () => {},
+    {
+      decoration,
+    },
+  ) as GroupNode;
+  expect(node.label).toBe('preset');
+});
