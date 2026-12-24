@@ -6,15 +6,15 @@ import { isAggregateNode } from '../nodes';
 import { buildGroup } from './buildGroup';
 import type { Rec } from './context';
 import type { WindowControl } from './controls';
-import { clearSyntheticEmpty } from './emptyGroup';
 import { fieldOptions } from './fieldOptions';
 import { fitAggregate } from './fitAggregate';
 import { targetIssues } from './issues';
-import { type NodeSite, replaceNode } from './nodeSite';
+import { commitNode, type NodeSite } from './nodeSite';
 import type { ArrayNode } from './nodeTypes';
 import type { AggregateList } from './readAggregate';
 import type { Scope } from './scope';
-import { subSite } from './subSite';
+import { subConditionSite } from './subConditionSite';
+import { warnOnlyWhenAuthored } from './warnOnlyWhenAuthored';
 import { withKey } from './withKey';
 
 const refusesWindow = (site: NodeSite, rule: Rec): boolean =>
@@ -35,31 +35,31 @@ const windowControl = (site: NodeSite, elements: Scope, list: AggregateList): Wi
       (rec.orderBy as WindowControl['orderBy'] | undefined) ?? [],
       fieldOptions(elements.fields.filter(isValueColumn)),
       labelledOptions(site.ctx.controlLabels, 'sortDirection'),
-      (orderBy) => replaceNode(site, withKey(rec, 'orderBy', orderBy.length ? orderBy : undefined)),
+      (orderBy) => commitNode(site, withKey(rec, 'orderBy', orderBy.length ? orderBy : undefined)),
     ),
     take: rec.take as number | undefined,
     // `take` decides whether a pick is one value or a list.
     setTake: (take) => {
       const next = withKey(rec, 'take', take);
-      replaceNode(site, isAggregateNode(site.node) ? fitAggregate(site, next, list) : next);
+      commitNode(site, isAggregateNode(site.node) ? fitAggregate(site, next, list) : next);
     },
     skip: rec.skip as number | undefined,
-    setSkip: (skip) => replaceNode(site, withKey(rec, 'skip', skip)),
+    setSkip: (skip) => commitNode(site, withKey(rec, 'skip', skip)),
   };
 };
 
 /** Which elements an array rule reads: a filter, an order, and how many to skip and take. */
-export const windowSurface = (
+export const arrayWindowControls = (
   site: NodeSite,
   elements: Scope,
   list: AggregateList,
 ): Pick<ArrayNode, 'filter' | 'removeFilter' | 'window'> => {
   if (!takesWindow(site)) return {};
   const rec = site.node as Rec;
-  const filter = buildGroup(subSite(site, 'filter', elements));
+  const filter = buildGroup(subConditionSite(site, 'filter', elements));
   return {
-    filter: clearSyntheticEmpty(rec.filter, filter),
-    removeFilter: () => replaceNode(site, withKey(rec, 'filter', undefined)),
+    filter: warnOnlyWhenAuthored(rec.filter, filter),
+    removeFilter: () => commitNode(site, withKey(rec, 'filter', undefined)),
     window: windowControl(site, elements, list),
   };
 };

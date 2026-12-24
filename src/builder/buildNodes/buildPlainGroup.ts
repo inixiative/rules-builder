@@ -4,11 +4,11 @@ import { labelledOptions } from '../labelledOptions';
 import { defaultRule } from '../nodes';
 import { buildNode } from './buildNode';
 import { nodeId } from './nodeId';
-import { type NodeSite, replaceNode } from './nodeSite';
+import { commitNode, type NodeSite } from './nodeSite';
 import type { GroupNode } from './nodeTypes';
 
 /** An `all` or `any` over its children, with nothing a facet or a preset would add. */
-export const plainGroup = (site: NodeSite): GroupNode => {
+export const buildPlainGroup = (site: NodeSite): GroupNode => {
   const { node, path, depth, ctx, scope } = site;
   const children = groupChildren(node) ?? [];
   return {
@@ -18,7 +18,7 @@ export const plainGroup = (site: NodeSite): GroupNode => {
     depth,
     operator: {
       value: groupOperator(node) ?? 'all',
-      set: (operator) => replaceNode(site, switchGroupOperator(node, operator)),
+      set: (operator) => commitNode(site, switchGroupOperator(node, operator)),
       options: labelledOptions(ctx.controlLabels, 'groupOperator'),
     },
     children: children.map((child, i) =>

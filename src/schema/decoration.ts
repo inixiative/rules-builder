@@ -14,7 +14,6 @@ import {
 import { compact } from 'es-toolkit';
 import { useEffect, useMemo } from 'react';
 import { ruleForField } from '../builder/nodes';
-import { comparisonOf, withComparison } from '../core/comparison';
 import {
   asGroupRoot,
   getNode,
@@ -24,8 +23,9 @@ import {
   type RulePath,
   setNode,
 } from '../core/tree';
+import { valueSourceOf, withValueSource } from '../core/valueSource';
 import type { Decor, DecorationLabels } from './decor';
-import { partitionOptions } from './partition';
+import { optionsInPartition } from './partition';
 import {
   anchorPathOf,
   type BuilderField,
@@ -206,7 +206,7 @@ const maskAt = (template: Condition, paths: RulePath[]): Condition =>
     const at = getNode(acc, path);
     if (!at || typeof at !== 'object') return acc;
     const { variable: _variable, ...rest } = at as Record<string, unknown>;
-    return setNode(acc, path, withComparison(rest, {}) as Condition);
+    return setNode(acc, path, withValueSource(rest, {}) as Condition);
   }, template);
 
 /** The condition a preset inserts: every slot filled with its default; an open
@@ -226,7 +226,7 @@ export const presetSeed = (facet: Facet): Condition => {
 const fillVariables = (template: Condition, slots: VariableSlot[], node: Condition): Condition => {
   const shaped = normalizeGroups(node);
   return mapSlots(template, slots, ({ path }) =>
-    comparisonOf((getNode(shaped, path) ?? {}) as Record<string, unknown>),
+    valueSourceOf((getNode(shaped, path) ?? {}) as Record<string, unknown>),
   );
 };
 
@@ -594,7 +594,7 @@ const activeTypedValueField = (
     const axis = entry?.groupBy?.indexOf(tv.keyBy) ?? -1;
     if (axis < 0 || !entry) continue;
     const siblings = conds.filter((c) => c !== clause);
-    const option = partitionOptions(
+    const option = optionsInPartition(
       entry.options ?? [],
       selector.field,
       entry.groupBy ?? [],
@@ -967,9 +967,8 @@ export const describeFacets = (
 };
 
 /** Top-level fields a decoration consumes *wholesale* — a bare relation/field
- *  facet with no `where` and no deeper leaf. These are removed from the root
- *  selector so a moved thing lives in one place; `where`/deep facets leave their
- *  origin intact. */
+ *  facet with no `where` and no deeper leaf — for a caller drawing its own picker;
+ *  `where`/deep facets leave their origin intact. */
 export const consumedTopFields = (decoration: Decoration | undefined): Set<string> => {
   const consumed = new Set<string>();
   for (const facet of decoration?.facets ?? [])
@@ -978,7 +977,10 @@ export const consumedTopFields = (decoration: Decoration | undefined): Set<strin
 };
 
 /** What a picker offers: the facets, which lead, then every column none of them names whole. */
-export const ledByFacets = (facets: BuilderField[], columns: BuilderField[]): BuilderField[] => {
+export const withFacetsFirst = (
+  facets: BuilderField[],
+  columns: BuilderField[],
+): BuilderField[] => {
   const named = new Set(facets.filter((f) => f.selectable !== false).map((f) => f.name));
   return [...facets, ...columns.filter((f) => !named.has(f.name))];
 };

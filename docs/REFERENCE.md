@@ -354,7 +354,7 @@ A path facet's kind is determined by walking `path` against the narrowed `LensVi
 - **Branch** (ends at a to-one relation, such as `organization`): seeds a top-level scoped `GroupNode` whose field picker is scoped to the related model and emits `organization.*` dotted paths (including nested to-one fields and nested list relations). Rehydrates with `GroupNode.hoist`.
 - **Preset** (`condition` instead of `path`): a named alias for a complete pre-authored `FacetCondition`. Inserts as an atomic node (`atomic: true`) with no field/operator/value pickers.
 
-**Move, not copy:** A bare top-level path facet with no `where` and no deeper leaf removes its original field from the root picker (`consumedTopFields`) so the field appears once. Filtered or multi-hop facets leave their origin field available.
+**Move, not copy:** A bare top-level path facet with no `where` and no deeper leaf removes its original field from the root picker so the field appears once. Filtered or multi-hop facets leave their origin field available.
 
 ### Preset variables
 

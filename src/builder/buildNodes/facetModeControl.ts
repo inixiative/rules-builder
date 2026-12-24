@@ -1,12 +1,12 @@
 import type { Facet } from '../../schema/decoration';
 import type { Rec } from './context';
 import type { FacetModeControl } from './controls';
-import { type NodeSite, replaceNode } from './nodeSite';
+import { commitNode, type NodeSite } from './nodeSite';
 import { withKey } from './withKey';
 
 /**
  * The faceted ⇄ raw toggle — the session escape hatch from facet capture. `raw`
- * writes `__facetId: null`: recognition suspends, hoist/lock drop, and the
+ * writes `__facetId: null`: recognition suspends, the hoist drops, and the
  * identity rows render as plain editable children. `faceted` deletes the key,
  * reopening the node to search — recognition resumes iff the rows still form
  * the facet. Offered whenever a facet governs the node or a detach is active.
@@ -22,7 +22,7 @@ export const facetModeControl = (
     value,
     set: (mode) => {
       if (mode === value) return;
-      replaceNode(site, withKey(rec, '__facetId', mode === 'raw' ? null : undefined));
+      commitNode(site, withKey(rec, '__facetId', mode === 'raw' ? null : undefined));
     },
   };
 };

@@ -3,20 +3,20 @@ import {
   type AggregateMode,
   isCompiledAggregateMode,
 } from '@inixiative/json-rules';
-import { withComparison } from '../../core/comparison';
+import { withValueSource } from '../../core/valueSource';
 import { AGGREGATE_MODE_LABELS } from '../../schema/aggregateModeLabels';
-import { columnCompilesToPrisma, modeReadsColumn } from './aggregateColumns';
+import { columnCompilesToPrisma, modeReadsColumn } from './aggregateMode';
 import type { Rec } from './context';
 import type { AggregateControl } from './controls';
 import { fieldOptions } from './fieldOptions';
 import { fitAggregate } from './fitAggregate';
 import { targetsOf } from './issues';
-import { type NodeSite, replaceNode } from './nodeSite';
+import { commitNode, type NodeSite } from './nodeSite';
 import { operatorOptions } from './operatorOptions';
 import { type AggregateList, readAggregate } from './readAggregate';
 import { readsColumn } from './readsColumn';
 import { valueShapeOf, withOperator } from './ruleOperator';
-import { valueInput, valueOptionsOf } from './valueInput';
+import { sharedValueControl, valueOptionsOf } from './sharedValueControl';
 
 /** The modes every declared target runs (json-rules decides: `pick` is check() only), and the
  *  authored one. */
@@ -29,17 +29,17 @@ const modeOptionsOf = (site: NodeSite, authored: string | undefined) => {
 
 export const aggregateControl = (site: NodeSite, list: AggregateList): AggregateControl => {
   const rec = site.node as Rec;
-  const target = (rec.aggregate ?? {}) as { mode?: string; field?: string };
+  const aggregate = (rec.aggregate ?? {}) as { mode?: string; field?: string };
   const operator = rec.operator as string | undefined;
   const reading = readAggregate(rec, list);
-  const { mode, read, kind } = reading;
+  const { mode, aggregatedField, kind } = reading;
   const edit = (change: { mode?: AggregateMode; field?: string }) =>
-    replaceNode(
+    commitNode(
       site,
-      fitAggregate(site, { ...rec, aggregate: { ...target, mode, ...change } }, list),
+      fitAggregate(site, { ...rec, aggregate: { ...aggregate, mode, ...change } }, list),
     );
 
-  const columns = list.columns?.filter((f) => modeReadsColumn(f, mode)) ?? [];
+  const columns = list.elementFields?.filter((f) => modeReadsColumn(f, mode)) ?? [];
   const options = fieldOptions(columns).map((option, i) => ({
     ...option,
     compilesToPrisma: columnCompilesToPrisma(columns[i], mode),
@@ -47,28 +47,29 @@ export const aggregateControl = (site: NodeSite, list: AggregateList): Aggregate
   const isRawPick = mode === 'pick' && rec.coerceType === undefined;
   return {
     mode,
-    modeOptions: modeOptionsOf(site, target.mode),
+    modeOptions: modeOptionsOf(site, aggregate.mode),
     setMode: (next) => edit({ mode: next }),
     field: {
-      value: target.field,
+      value: aggregate.field,
       options,
       set: (field) => edit({ field }),
       valid: readsColumn(site, rec, list),
-      compilesToPrisma: options.find((option) => option.value === target.field)?.compilesToPrisma,
+      compilesToPrisma: options.find((option) => option.value === aggregate.field)
+        ?.compilesToPrisma,
     },
     operator: {
       value: operator,
       options: operatorOptions(reading.operators, site.ctx),
-      set: (next) => replaceNode(site, withOperator(rec, next, 'field')),
+      set: (next) => commitNode(site, withOperator(rec, next, 'field')),
     },
-    value: valueInput(
+    value: sharedValueControl(
       {
         current: rec.value,
         // A list pick's `contains` takes one member of the list, not a substring.
-        shape: operator && reading.isSeveral ? 'scalar' : valueShapeOf(rec),
+        shape: operator && reading.isList ? 'scalar' : valueShapeOf(rec),
         kind,
-        options: isRawPick ? valueOptionsOf(read) : undefined,
-        set: (value) => replaceNode(site, withComparison(rec, { value })),
+        options: isRawPick ? valueOptionsOf(aggregatedField) : undefined,
+        set: (value) => commitNode(site, withValueSource(rec, { value })),
       },
       site.ctx,
     ),

@@ -13,14 +13,19 @@ const isOneValue = (at: ViewAt, name: string): boolean => {
 
 /** Whether an aggregate can read what it names. json-rules says what its mode and `coerceType`
  *  take; over rows it also has to name one value on each, which json-rules does not ask. */
-export const readsColumn = (site: NodeSite, rule: Rec, { columns, at }: AggregateList): boolean => {
+export const readsColumn = (
+  site: NodeSite,
+  rule: Rec,
+  { elementFields, elementsAt }: AggregateList,
+): boolean => {
   const { field: column } = (rule.aggregate ?? {}) as { field?: string };
-  if (columns && !(at && column !== undefined && isOneValue(at, column))) return false;
+  if (elementFields && !(elementsAt && column !== undefined && isOneValue(elementsAt, column)))
+    return false;
   const alone = {
     ...pick(rule, ['field', 'aggregate', 'coerceType']),
     operator: 'equals',
     value: 0,
   };
-  const read = column ?? rule.field;
-  return !lensIssues(site, alone as Rec as Condition).some((issue) => issue.path === read);
+  const named = column ?? rule.field;
+  return !lensIssues(site, alone as Rec as Condition).some((issue) => issue.path === named);
 };

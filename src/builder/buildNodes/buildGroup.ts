@@ -1,15 +1,15 @@
 import { facetBranchScope, selectorsApply } from '../../schema/decoration';
-import { facetBlockOf, facetRows } from './facetBlock';
-import { facetModeControl } from './facetMode';
+import { atomicWhenPreset } from './atomicWhenPreset';
+import { buildPlainGroup } from './buildPlainGroup';
+import { buildFacetRowsGroup, facetBlockOf } from './facetBlock';
+import { facetModeControl } from './facetModeControl';
 import { facetOf } from './facetOf';
+import { facetSelectorControls } from './facetSelectorControls';
 import { hoistBadge } from './hoistBadge';
+import { makeGroupRemove } from './makeRemove';
 import type { NodeSite } from './nodeSite';
 import type { GroupNode } from './nodeTypes';
-import { plainGroup } from './plainGroup';
-import { asPreset } from './preset';
-import { makeGroupRemove } from './removeControl';
-import { rootLabel } from './scope';
-import { selectorSurface } from './selectorSurface';
+import { modelLabel } from './scope';
 
 export const buildGroup = (site: NodeSite): GroupNode => {
   const { node, path, ctx, scope } = site;
@@ -26,12 +26,12 @@ export const buildGroup = (site: NodeSite): GroupNode => {
   const hoist = hoistBadge(facet, scope.fields, branch?.prefix ?? '');
 
   const group: GroupNode = {
-    ...(block ? facetRows(inside, block) : plainGroup(inside)),
-    label: hoist?.label ?? (isRoot ? rootLabel(scope, ctx) : undefined),
+    ...(block ? buildFacetRowsGroup(inside, block) : buildPlainGroup(inside)),
+    label: hoist?.label ?? (isRoot ? modelLabel(scope, ctx) : undefined),
     hoist,
     facetMode: facetModeControl(site, facet),
-    ...(hasSelectors && selectorSurface(inside, facet, block)),
+    ...(hasSelectors && facetSelectorControls(inside, facet, block)),
     remove: makeGroupRemove(site),
   };
-  return asPreset(group, facet);
+  return atomicWhenPreset(group, facet);
 };

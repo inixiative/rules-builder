@@ -6,18 +6,18 @@ import {
   validateRule,
 } from '@inixiative/json-rules';
 import { difference, omit } from 'es-toolkit';
-import { withoutComparison } from '../../core/comparison';
+import { withoutValueSource } from '../../core/valueSource';
 import { knownValueShape, operandClass } from '../../schema/surface';
 import type { Rec } from './context';
 
 /** A field or aggregate rule's operator, and the family the key it sits under puts it in. */
-export const operatorOf = (rule: Rec): { operator?: string; family: OperatorFamily } =>
+export const operatorAndFamilyOf = (rule: Rec): { operator?: string; family: OperatorFamily } =>
   rule.dateOperator === undefined
     ? { operator: rule.operator as string | undefined, family: 'field' }
     : { operator: rule.dateOperator as string, family: 'date' };
 
 export const valueShapeOf = (rule: Rec): ValueShape => {
-  const { operator, family } = operatorOf(rule);
+  const { operator, family } = operatorAndFamilyOf(rule);
   return knownValueShape(operator ?? '', family) ?? 'none';
 };
 
@@ -40,12 +40,12 @@ const takesOffset = (rule: Rec): boolean =>
  *  shape (`between` over a bare string is an invalid rule with no visible cause) or nothing at all.
  *  An operator the catalog does not know (a persisted legacy rule) has no shape to disagree with. */
 export const withOperator = (rule: Rec, operator: string, family: OperatorFamily): Rec => {
-  const before = operatorOf(rule);
+  const before = operatorAndFamilyOf(rule);
   const from = operandClass(before.operator ?? '', before.family);
   const to = operandClass(operator, family);
-  const survives = to !== 'none' && (from === undefined || to === undefined || from === to);
+  const keepsValueSource = to !== 'none' && (from === undefined || to === undefined || from === to);
   const next: Rec = {
-    ...omit(survives ? rule : withoutComparison(rule), foreignKeys(family)),
+    ...omit(keepsValueSource ? rule : withoutValueSource(rule), foreignKeys(family)),
     [family === 'date' ? 'dateOperator' : 'operator']: operator,
   };
   return takesOffset(next) ? next : omit(next, ['offset']);

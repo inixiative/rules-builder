@@ -1,18 +1,18 @@
 import { labelledOptions } from '../labelledOptions';
 import { defaultRule } from '../nodes';
+import { atomicWhenPreset } from './atomicWhenPreset';
 import { facetOf } from './facetOf';
-import { enclosingScopes } from './fieldOptions';
+import { enclosingScopeOptions } from './fieldOptions';
 import { hoistBadge } from './hoistBadge';
 import { isLeafValid } from './issues';
 import { leafColumnOf } from './leafColumn';
 import { leafFieldControl } from './leafFieldControl';
 import { leafOperatorControl } from './leafOperatorControl';
 import { leafValueControl } from './leafValueControl';
+import { makeRemove } from './makeRemove';
 import { nodeId } from './nodeId';
-import { type NodeSite, replaceNode } from './nodeSite';
+import { commitNode, type NodeSite } from './nodeSite';
 import type { LeafNode } from './nodeTypes';
-import { asPreset } from './preset';
-import { makeRemove } from './removeControl';
 
 export const buildLeaf = (site: NodeSite): LeafNode => {
   const { node, path, depth, ctx, scope } = site;
@@ -21,7 +21,7 @@ export const buildLeaf = (site: NodeSite): LeafNode => {
     id: nodeId(site),
     path,
     depth,
-    setLeafKind: (kind) => replaceNode(site, kind === 'boolean' ? true : defaultRule(scope.fields)),
+    setLeafKind: (kind) => commitNode(site, kind === 'boolean' ? true : defaultRule(scope.fields)),
     remove: makeRemove(site),
   } satisfies Partial<LeafNode>;
 
@@ -31,7 +31,7 @@ export const buildLeaf = (site: NodeSite): LeafNode => {
       leafKind: 'boolean',
       literal: {
         value: node,
-        set: (value) => replaceNode(site, value),
+        set: (value) => commitNode(site, value),
         options: labelledOptions(ctx.controlLabels, 'literal'),
       },
       valid: true,
@@ -46,10 +46,10 @@ export const buildLeaf = (site: NodeSite): LeafNode => {
     field: leafFieldControl(site, column),
     operator: leafOperatorControl(site, column),
     value,
-    hoist: hoistBadge(facet, scope.fields, column.name ?? '', column.declared),
-    scopes: enclosingScopes(scope, ctx),
+    hoist: hoistBadge(facet, scope.fields, column.name ?? '', column.declaredField),
+    scopes: enclosingScopeOptions(scope, ctx),
     // The lens knows no fetched options, so the value's own set is asked beside it.
     valid: value.valid && isLeafValid(site),
   };
-  return asPreset(leaf, facet);
+  return atomicWhenPreset(leaf, facet);
 };

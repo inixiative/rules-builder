@@ -13,5 +13,5 @@ export type NodeSite = {
 };
 
 /** Commits the tree with the node at this site replaced. */
-export const replaceNode = ({ ctx, path }: NodeSite, next: Condition | Rec): void =>
+export const commitNode = ({ ctx, path }: NodeSite, next: Condition | Rec): void =>
   ctx.commit(setNode(ctx.root, path, next as Condition));

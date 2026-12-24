@@ -2,8 +2,8 @@ import type { ValueShape } from '@inixiative/json-rules';
 import { omit } from 'es-toolkit';
 import { knownValueShape } from '../../schema/surface';
 import type { Rec } from './context';
-import type { ListColumn } from './listColumn';
-import { type NodeSite, replaceNode } from './nodeSite';
+import type { ListField } from './listField';
+import { commitNode, type NodeSite } from './nodeSite';
 import type { ArrayNode } from './nodeTypes';
 import { operatorOptions } from './operatorOptions';
 
@@ -14,7 +14,7 @@ export const arrayShapeOf = (operator: string | undefined): ValueShape =>
 
 export const arrayOperatorControl = (
   site: NodeSite,
-  { field }: ListColumn,
+  { field }: ListField,
   isHoisted: boolean,
 ): ArrayNode['arrayOperator'] => {
   const rec = site.node as Rec;
@@ -29,7 +29,7 @@ export const arrayOperatorControl = (
         ...(next === 'none' ? ['condition'] : []),
         ...(next === 'count' ? [] : ['count']),
       ];
-      replaceNode(site, { ...omit(rec, dropped), arrayOperator: operator });
+      commitNode(site, { ...omit(rec, dropped), arrayOperator: operator });
     },
   };
 };

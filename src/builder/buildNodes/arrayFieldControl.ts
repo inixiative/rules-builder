@@ -1,19 +1,19 @@
 import { pick } from 'es-toolkit';
-import { comparisonOf } from '../../core/comparison';
+import { valueSourceOf } from '../../core/valueSource';
 import { isAggregateNode } from '../nodes';
+import { commitRuleForField } from './commitRuleForField';
 import type { Rec } from './context';
 import type { FieldControl } from './controls';
 import { scopeFieldOptions } from './fieldOptions';
 import { fitAggregate } from './fitAggregate';
-import type { ListColumn } from './listColumn';
-import { type NodeSite, replaceNode } from './nodeSite';
-import { pickField } from './pickField';
+import type { ListField } from './listField';
+import { commitNode, type NodeSite } from './nodeSite';
 import type { AggregateList } from './readAggregate';
-import { locate } from './scope';
+import { locateField } from './scope';
 
 export const arrayFieldControl = (
   site: NodeSite,
-  { name, field }: ListColumn,
+  { name, field }: ListField,
   list: AggregateList,
 ): FieldControl => {
   const rec = site.node as Rec;
@@ -21,13 +21,13 @@ export const arrayFieldControl = (
     value: name,
     options: scopeFieldOptions(site.scope),
     set: (picked) => {
-      const next = locate(picked, site.scope)?.field;
+      const next = locateField(picked, site.scope)?.field;
       if (!isAggregateNode(site.node) || !next?.isList || !next.relation)
-        return pickField(site, picked);
+        return commitRuleForField(site, picked);
       // Another relation's elements have other columns: the aggregate stays with its comparison,
       // and its column, window and condition go with the old list.
-      const kept = { ...pick(rec, ['aggregate', 'operator', '__id']), ...comparisonOf(rec) };
-      replaceNode(site, fitAggregate(site, { ...kept, field: picked }, list, { columns: [] }));
+      const kept = { ...pick(rec, ['aggregate', 'operator', '__id']), ...valueSourceOf(rec) };
+      commitNode(site, fitAggregate(site, { ...kept, field: picked }, list, { elementFields: [] }));
     },
     valid: field !== undefined,
   };

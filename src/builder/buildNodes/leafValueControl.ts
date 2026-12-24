@@ -1,13 +1,13 @@
 import { pick } from 'es-toolkit';
-import { withComparison } from '../../core/comparison';
+import { withValueSource } from '../../core/valueSource';
 import { labelledOptions } from '../labelledOptions';
 import type { Rec } from './context';
 import type { ValueControl } from './controls';
 import type { LeafColumn } from './leafColumn';
-import { type NodeSite, replaceNode } from './nodeSite';
+import { commitNode, type NodeSite } from './nodeSite';
 import { pathChoices } from './pathChoices';
 import { valueShapeOf } from './ruleOperator';
-import { valueInput, valueOptionsOf } from './valueInput';
+import { sharedValueControl, valueOptionsOf } from './sharedValueControl';
 
 const modeOf = (rec: Rec): ValueControl['mode'] => {
   if (rec.bind !== undefined) return 'bind';
@@ -18,32 +18,32 @@ export const leafValueControl = (site: NodeSite, column: LeafColumn): ValueContr
   const { ctx } = site;
   const rec = site.node as Rec;
   const mode = modeOf(rec);
-  const compareWith = (comparison: Rec) => replaceNode(site, withComparison(rec, comparison));
+  const commitValueSource = (comparison: Rec) => commitNode(site, withValueSource(rec, comparison));
   return {
-    ...valueInput(
+    ...sharedValueControl(
       {
         current: rec.value,
         shape: valueShapeOf(rec),
-        kind: column.declared?.kind,
-        options: valueOptionsOf(column.declared),
-        set: (value) => compareWith({ value }),
+        kind: column.declaredField?.kind,
+        options: valueOptionsOf(column.declaredField),
+        set: (value) => commitValueSource({ value }),
       },
       ctx,
     ),
     mode,
     modeOptions: labelledOptions(ctx.controlLabels, 'valueMode'),
     setMode: (next) => {
-      if (next !== mode) compareWith({ [next]: rec[next] ?? '' });
+      if (next !== mode) commitValueSource({ [next]: rec[next] ?? '' });
     },
     path:
       mode === 'path'
-        ? { set: (path) => compareWith({ path }), ...pathChoices(site, column) }
+        ? { set: (path) => commitValueSource({ path }), ...pathChoices(site, column) }
         : undefined,
     bind:
       mode === 'bind'
         ? {
             value: rec.bind as string | undefined,
-            set: (bind) => compareWith({ ...pick(rec, ['bindOptional']), bind }),
+            set: (bind) => commitValueSource({ ...pick(rec, ['bindOptional']), bind }),
           }
         : undefined,
   };

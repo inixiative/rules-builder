@@ -19,7 +19,7 @@ const isAllowed = (value: unknown, options: PickOption[] | undefined): boolean =
   [value].flat().every((v) => typeof v !== 'string' || options.some((o) => o.value === v));
 
 /** What a leaf's value and an aggregate's threshold have in common. */
-export const valueInput = (
+export const sharedValueControl = (
   value: Pick<ValueControl, 'current' | 'shape' | 'kind' | 'options' | 'set'>,
   ctx: Ctx,
 ): AggregateControl['value'] => ({

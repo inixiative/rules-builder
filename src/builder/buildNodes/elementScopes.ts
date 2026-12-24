@@ -4,20 +4,20 @@ import {
   describeFacets,
   type Facet,
   facetElementLeaf,
-  ledByFacets,
   scopedDecoration,
   typedValueFieldFor,
+  withFacetsFirst,
 } from '../../schema/decoration';
 import { type BuilderField, describeScopeFields } from '../../schema/surface';
 import type { Rec } from './context';
-import type { ListColumn } from './listColumn';
+import type { ListField } from './listField';
 import type { NodeSite } from './nodeSite';
 import type { Scope } from './scope';
 
 /** An array rule's elements: the related model as the lens shows it at the relation's path, with
  *  only the relations turned on there. */
 export type ElementScopes = {
-  /** What an element rule's `condition` sees: the model's own facets are recognised in it. */
+  /** What an element rule's `condition` sees: the model's own facets are recognized in it. */
   faceted: Scope;
   /** What a filter, a sort and an aggregate see, where none is: a facet that would write a whole
    *  rule is not offered, and the column it stood for is. */
@@ -26,7 +26,7 @@ export type ElementScopes = {
 
 export const elementScopesOf = (
   { node, scope, ctx }: NodeSite,
-  { relation, elementsAt: at }: ListColumn,
+  { relation, elementsAt: at }: ListField,
   facet: Facet | undefined,
 ): ElementScopes | undefined => {
   if (!relation || !at) return undefined;
@@ -39,10 +39,10 @@ export const elementScopesOf = (
   // A new row starts on the first field: the value column of the custom field picked.
   const valueField =
     facet && typedValueFieldFor(scope.at, facet, (node as Rec).condition as Condition | undefined);
-  const scopeOf = (offered: BuilderField[], recognised?: Scope['decoration']): Scope => ({
+  const scopeOf = (offered: BuilderField[], recognizedDecoration?: Scope['decoration']): Scope => ({
     at,
-    fields: partition(ledByFacets(offered, columns), (f) => f.name === valueField).flat(),
-    decoration: recognised,
+    fields: partition(withFacetsFirst(offered, columns), (f) => f.name === valueField).flat(),
+    decoration: recognizedDecoration,
     ancestors: [...scope.ancestors, scope],
   });
   return {

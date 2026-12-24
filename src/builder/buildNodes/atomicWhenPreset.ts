@@ -5,7 +5,7 @@ import type { ArrayNode, BuilderNode, GroupNode, LeafNode } from './nodeTypes';
 
 /** The built descriptor at a slot `path` (paths address the builder's own shape —
  *  {@link normalizeGroups}). */
-const descend = (built: BuilderNode, path: RulePath): BuilderNode | undefined => {
+const builderNodeAt = (built: BuilderNode, path: RulePath): BuilderNode | undefined => {
   let b: BuilderNode | undefined = built;
   for (const seg of path) {
     if (!b) return undefined;
@@ -19,9 +19,9 @@ const descend = (built: BuilderNode, path: RulePath): BuilderNode | undefined =>
 /** One control per variable slot of the preset governing an atomic node: the
  *  slot's own value control, found in the already-built subtree by the slot's
  *  path — never re-derived from the catalog. */
-const presetVariables = (facet: Facet, built: BuilderNode): VariableControl[] =>
+const variableControls = (facet: Facet, built: BuilderNode): VariableControl[] =>
   variableSlots(facet.condition as FacetCondition).flatMap(({ path, variable }) => {
-    const slot = descend(built, path);
+    const slot = builderNodeAt(built, path);
     const rule = slot?.kind === 'array' ? slot.aggregate : slot?.kind === 'leaf' ? slot : undefined;
     if (!rule?.value) return [];
     const { field, value } = rule;
@@ -42,10 +42,10 @@ const presetVariables = (facet: Facet, built: BuilderNode): VariableControl[] =>
   });
 
 /** A node a preset governs shows the preset's name and its variable slots, nothing else. */
-export const asPreset = <T extends LeafNode | GroupNode | ArrayNode>(
+export const atomicWhenPreset = <T extends LeafNode | GroupNode | ArrayNode>(
   built: T,
   facet: Facet | undefined,
 ): T =>
   facet && isPreset(facet)
-    ? { ...built, atomic: true, variables: presetVariables(facet, built) }
+    ? { ...built, atomic: true, variables: variableControls(facet, built) }
     : built;

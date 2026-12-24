@@ -1,11 +1,11 @@
 import type { Condition } from '@inixiative/json-rules';
 import { getNode, groupChildren, groupOperator, type RulePath } from '../../core/tree';
-import { partitionOptions } from '../../schema/partition';
+import { optionsInPartition } from '../../schema/partition';
 import type { BuilderField } from '../../schema/surface';
 
 /** The clauses conjoined with the node at a path, through the groups above it. An `any` holds its
  *  own children apart, but what is conjoined above it holds on every branch. */
-export const axisSiblings = (root: Condition, path: RulePath): Condition[] => {
+export const conjoinedClauses = (root: Condition, path: RulePath): Condition[] => {
   const out: Condition[] = [];
   for (let d = path.length - 1; d >= 0; d--) {
     const parent = getNode(root, path.slice(0, d)) as Condition;
@@ -16,14 +16,14 @@ export const axisSiblings = (root: Condition, path: RulePath): Condition[] => {
   return out;
 };
 
-/** A grouped field offering, and admitting, only the partition its siblings select. The pin is read
+/** A grouped field offering, and admitting, only the partition the clauses conjoined with it select. The pin is read
  *  from the rule itself, so the picker never promises less than the rule enforces. */
 export const pinField = (
   field: BuilderField,
   name: string,
-  siblings: Condition[],
+  conjoined: Condition[],
 ): BuilderField => {
   if (!field.groupBy || !field.options) return field;
-  const options = partitionOptions(field.options, name, field.groupBy, siblings);
+  const options = optionsInPartition(field.options, name, field.groupBy, conjoined);
   return { ...field, options, enumValues: options.map((o) => o.value) };
 };

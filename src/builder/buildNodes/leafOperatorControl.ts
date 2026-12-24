@@ -3,9 +3,9 @@ import { type BuilderField, genericOperators } from '../../schema/surface';
 import type { Ctx, Rec } from './context';
 import type { OperatorControl } from './controls';
 import type { LeafColumn } from './leafColumn';
-import { type NodeSite, replaceNode } from './nodeSite';
+import { commitNode, type NodeSite } from './nodeSite';
 import { operatorOptions } from './operatorOptions';
-import { operatorOf, withOperator } from './ruleOperator';
+import { operatorAndFamilyOf, withOperator } from './ruleOperator';
 
 const operatorsOffered = ({ subPath, field }: LeafColumn, ctx: Ctx): BuilderField['operators'] => {
   const { targets, positive } = ctx.surfaceOpts;
@@ -17,11 +17,11 @@ export const leafOperatorControl = (site: NodeSite, column: LeafColumn): Operato
   const rec = site.node as Rec;
   const { field, date } = operatorsOffered(column, site.ctx);
   return {
-    value: operatorOf(rec).operator,
+    value: operatorAndFamilyOf(rec).operator,
     options: operatorOptions([...new Set([...field, ...date])], site.ctx),
     set: (operator) => {
       const family = date.includes(operator as DateOperator) ? 'date' : 'field';
-      replaceNode(site, withOperator(rec, operator, family));
+      commitNode(site, withOperator(rec, operator, family));
     },
   };
 };

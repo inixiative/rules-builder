@@ -1,13 +1,13 @@
 import { type FieldKind, NUMERIC_KINDS } from '@inixiative/json-rules';
 import { isEqual, omit } from 'es-toolkit';
-import { withoutComparison } from '../../core/comparison';
+import { withoutValueSource } from '../../core/valueSource';
 import { operandClass } from '../../schema/surface';
 import type { Rec } from './context';
 import type { NodeSite } from './nodeSite';
 import { type AggregateList, readAggregate } from './readAggregate';
 import { readsColumn } from './readsColumn';
 
-const compareAlike = (a: FieldKind | undefined, b: FieldKind | undefined): boolean =>
+const kindsCompareAlike = (a: FieldKind | undefined, b: FieldKind | undefined): boolean =>
   a === b || [a, b].every((kind) => kind !== undefined && NUMERIC_KINDS.includes(kind));
 
 const withReadableColumn = (site: NodeSite, edited: Rec, list: AggregateList): Rec => {
@@ -35,8 +35,8 @@ export const fitAggregate = (
   editedList = list,
 ): Rec => {
   const rule = site.node as Rec;
-  const isSameRead = editedList === list && isEqual(edited.aggregate, rule.aggregate);
-  const fitted = isSameRead ? edited : withReadableColumn(site, edited, editedList);
+  const aggregatesSameField = editedList === list && isEqual(edited.aggregate, rule.aggregate);
+  const fitted = aggregatesSameField ? edited : withReadableColumn(site, edited, editedList);
 
   const before = readAggregate(rule, list);
   const after = readAggregate(fitted, editedList);
@@ -44,7 +44,7 @@ export const fitAggregate = (
   const keepsOperator =
     operator === undefined ||
     operandClass(operator, 'field') === undefined ||
-    (after.isSeveral === before.isSeveral && after.operators.includes(operator));
-  if (!keepsOperator) return withoutComparison(omit(fitted, ['operator']));
-  return compareAlike(before.kind, after.kind) ? fitted : withoutComparison(fitted);
+    (after.isList === before.isList && after.operators.includes(operator));
+  if (!keepsOperator) return withoutValueSource(omit(fitted, ['operator']));
+  return kindsCompareAlike(before.kind, after.kind) ? fitted : withoutValueSource(fitted);
 };

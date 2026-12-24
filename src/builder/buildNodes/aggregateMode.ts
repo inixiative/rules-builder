@@ -20,5 +20,5 @@ export const columnCompilesToPrisma = (
     ? aggregateModesForKind(kind, { compiled: true }).includes(mode)
     : undefined;
 
-export const aggregateModeOf = (mode: string | undefined): AggregateMode =>
+export const aggregateModeOrDefault = (mode: string | undefined): AggregateMode =>
   AGGREGATE_MODES.find((known) => known === mode) ?? AGGREGATE_MODES[0];

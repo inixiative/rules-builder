@@ -19,17 +19,17 @@ export const scopeFieldOptions = (scope: Scope): PickOption[] =>
 export const scopeOptions = (
   scope: Scope,
   ctx: Ctx,
-  offers: (field: BuilderField, frame: Scope, prefix: string) => boolean,
+  offers: (field: BuilderField, namedScope: Scope, prefix: string) => boolean,
 ): ScopeOption[] =>
-  [scope, ...[...scope.ancestors].reverse()].map((frame, i) => {
+  [scope, ...[...scope.ancestors].reverse()].map((namedScope, i) => {
     const prefix = `${'$'.repeat(i + 1)}.`;
-    const fields = frame.fields.filter((f) => offers(f, frame, prefix));
-    return { prefix, label: scopeLabel(frame, ctx), options: fieldOptions(fields, prefix) };
+    const fields = namedScope.fields.filter((f) => offers(f, namedScope, prefix));
+    return { prefix, label: scopeLabel(namedScope, ctx), options: fieldOptions(fields, prefix) };
   });
 
 /** Enclosing scopes a prefixed `field` may name, nearest first. A hoisted facet
  *  seeds a whole bare-field node, so it is never offered under a prefix. */
-export const enclosingScopes = (scope: Scope, ctx: Ctx): ScopeOption[] | undefined =>
+export const enclosingScopeOptions = (scope: Scope, ctx: Ctx): ScopeOption[] | undefined =>
   scope.ancestors.length
     ? scopeOptions(scope, ctx, (f) => isRuleable(f) && !f.seed).slice(1)
     : undefined;

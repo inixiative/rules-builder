@@ -1,5 +1,5 @@
 import type { Condition } from '@inixiative/json-rules';
-import { withComparison } from '../../core/comparison';
+import { withValueSource } from '../../core/valueSource';
 import { type BuilderField, describeFieldPath, isValueColumn } from '../../schema/surface';
 import type { Rec } from './context';
 import type { PickOption } from './controls';
@@ -10,16 +10,17 @@ import type { NodeSite } from './nodeSite';
 import type { Scope } from './scope';
 
 /** The type a column is declared as, which names an enum column's enum. */
-const declaredType = (frame: Scope, name: string): string | undefined =>
-  describeFieldPath(frame.at, name)?.hops.at(-1)?.entry.type;
+const declaredType = (namedScope: Scope, name: string): string | undefined =>
+  describeFieldPath(namedScope.at, name)?.hops.at(-1)?.entry.type;
 
 /** A leaf whose column is unknown compares with a field of any type. */
-const isSameType = (frame: Scope, field: BuilderField, column: LeafColumn): boolean => {
-  if (!column.declared || !column.frame) return true;
-  if (field.kind !== column.declared.kind) return false;
+const isSameType = (namedScope: Scope, field: BuilderField, column: LeafColumn): boolean => {
+  if (!column.declaredField || !column.namedScope) return true;
+  if (field.kind !== column.declaredField.kind) return false;
   return (
     field.kind !== 'Enum' ||
-    declaredType(frame, field.name) === declaredType(column.frame, column.declared.name)
+    declaredType(namedScope, field.name) ===
+      declaredType(column.namedScope, column.declaredField.name)
   );
 };
 
@@ -33,16 +34,16 @@ export const pathChoices = (site: NodeSite, column: LeafColumn) => {
   const rec = site.node as Rec;
   const value = rec.path as string | undefined;
   const everyTargetTakes = (path: string): boolean =>
-    !targetIssues(site, withComparison(rec, { path }) as Condition).some((issue) =>
+    !targetIssues(site, withValueSource(rec, { path }) as Condition).some((issue) =>
       issue.path.endsWith('.path'),
     );
   const scopes = scopeOptions(
     scope,
     ctx,
-    (f, frame, prefix) =>
+    (f, namedScope, prefix) =>
       f.selectable !== false &&
       isValueColumn(f) &&
-      isSameType(frame, f, column) &&
+      isSameType(namedScope, f, column) &&
       everyTargetTakes(`${prefix}${f.name}`),
   ).filter((s) => s.options.length > 0);
   const isOffered = scopes.some((s) => s.options.some((option) => option.value === value));

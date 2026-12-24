@@ -10,7 +10,12 @@ import {
 } from '@inixiative/json-rules';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { stripMeta, withIds } from '../core/decorate';
-import { type Decoration, ledByFacets, stampFacetIds, useFacetFields } from '../schema/decoration';
+import {
+  type Decoration,
+  stampFacetIds,
+  useFacetFields,
+  withFacetsFirst,
+} from '../schema/decoration';
 import {
   describeScopeFields,
   type LensView,
@@ -84,7 +89,7 @@ export const useRuleBuilder = (opts: UseRuleBuilderOptions): UseRuleBuilder => {
   );
   const hoisted = useFacetFields(view, opts.decoration, surfaceOpts);
   const fields = useMemo(
-    () => ledByFacets(hoisted, describeScopeFields(viewRoot(view), surfaceOpts)),
+    () => withFacetsFirst(hoisted, describeScopeFields(viewRoot(view), surfaceOpts)),
     [hoisted, view, surfaceOpts],
   );
   const maxDepth = opts.maxDepth ?? 4;

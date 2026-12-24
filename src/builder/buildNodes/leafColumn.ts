@@ -1,8 +1,8 @@
 import type { BuilderField } from '../../schema/surface';
 import type { Rec } from './context';
 import type { NodeSite } from './nodeSite';
-import { axisSiblings, pinField } from './pinField';
-import { locate, type Scope } from './scope';
+import { conjoinedClauses, pinField } from './pinField';
+import { locateField, type Scope } from './scope';
 
 /** The column a leaf names, and the path below it where the column is Json. */
 export type LeafColumn = {
@@ -14,22 +14,24 @@ export type LeafColumn = {
   /** What the field says of the value compared: its kind, options and operators. A sub-path lands
    *  on a value the Json column does not declare, so nothing is said of it: the generic operators
    *  stand, and the column's allowed values do not gate it. The lens checker reads it the same. */
-  declared?: BuilderField;
+  declaredField?: BuilderField;
   /** The scope the name resolves in. */
-  frame?: Scope;
+  namedScope?: Scope;
 };
 
 export const leafColumnOf = ({ node, path, ctx, scope }: NodeSite): LeafColumn => {
   const name = (node as Rec).field as string | undefined;
-  const located = locate(name, scope);
+  const located = locateField(name, scope);
   if (name === undefined || !located) return { name };
-  const { frame } = located;
+  const { namedScope } = located;
   if (located.field) {
-    const field = pinField(located.field, name, axisSiblings(ctx.root, path));
-    return { name, field, declared: field, frame };
+    const field = pinField(located.field, name, conjoinedClauses(ctx.root, path));
+    return { name, field, declaredField: field, namedScope };
   }
-  const json = frame.fields.find((f) => f.acceptsSubPath && located.name.startsWith(`${f.name}.`));
-  if (!json) return { name, frame };
+  const json = namedScope.fields.find(
+    (f) => f.acceptsSubPath && located.name.startsWith(`${f.name}.`),
+  );
+  if (!json) return { name, namedScope };
   const subPath = located.name.slice(json.name.length + 1);
-  return { name: name.slice(0, -subPath.length - 1), subPath, field: json, frame };
+  return { name: name.slice(0, -subPath.length - 1), subPath, field: json, namedScope };
 };

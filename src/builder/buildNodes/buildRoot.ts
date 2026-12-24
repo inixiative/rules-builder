@@ -12,20 +12,20 @@ import {
 } from '../../schema/surface';
 import { buildNode } from './buildNode';
 import type { Ctx } from './context';
-import { clearSyntheticEmpty } from './emptyGroup';
 import type { BuilderNode } from './nodeTypes';
+import { warnOnlyWhenAuthored } from './warnOnlyWhenAuthored';
 
 /** The root is the condition itself — never synthetically wrapped. Only an absent condition
  *  becomes `empty` — a blank group by default (a first-class, add-into-able container), or a
  *  caller-supplied scaffold; a bare leaf or `true`/`false` stays bare. Absence is `undefined`
- *  only: a `null` from a DB row is the caller's to normalize at its own boundary. */
+ *  only: {@link buildRoot} reads a `null` from a DB row as absent, any other caller normalizes it. */
 export const asRoot = (cond: Condition | undefined, empty: Condition = { all: [] }): Condition =>
   cond === undefined ? empty : cond;
 
 /**
  * Build the headless descriptor tree from a condition + the view it is authored in. The root is
- * whatever the condition is — a group, a field leaf, an array rule, or a `true`/`false` literal
- * leaf — never force-wrapped. Pure: every action computes the next condition and calls `commit`.
+ * whatever the condition is — a group, a field leaf, an array rule, an `if`, or a `true`/`false`
+ * literal leaf — never force-wrapped. Pure: every action computes the next condition and calls `commit`.
  */
 export const buildRoot = (
   root: Condition | undefined,
@@ -48,7 +48,7 @@ export const buildRoot = (
       ? validateRule(stripMeta(normalized), ruleContextOf(view.lens, surfaceOpts)).errors
       : undefined,
   };
-  return clearSyntheticEmpty(
+  return warnOnlyWhenAuthored(
     root,
     buildNode({
       node: normalized,

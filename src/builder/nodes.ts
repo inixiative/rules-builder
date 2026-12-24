@@ -13,7 +13,7 @@ export const isArrayNode = (n: Condition): boolean =>
 
 /** An aggregate rule (`sum`/`avg`/`pick` over a list) — carries an `aggregate`
  *  descriptor instead of an `arrayOperator`. Built as an {@link ArrayNode} with its
- *  `aggregate` facet populated. */
+ *  `aggregate` control populated. */
 export const isAggregateNode = (n: Condition): boolean =>
   typeof n === 'object' && n !== null && 'aggregate' in n;
 

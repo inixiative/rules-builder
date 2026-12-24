@@ -4,7 +4,7 @@ import type { Decoration } from '../../schema/decoration';
 import { type BuilderField, type ViewAt, visitOf } from '../../schema/surface';
 import type { Ctx, Rec } from './context';
 
-/** What a node sees: the visit it sits on, and every field the lens shows there. On descent into an
+/** What a node sees: the visit it sits on, and the facets and fields its pickers draw from. On descent into an
  *  array node's elements, this swaps to the relation's own visit; the scopes it descended through
  *  stay reachable as `ancestors` (root first), and `enclosing` is the array rule that opened this
  *  one, with the key its elements are tested under. */
@@ -18,18 +18,18 @@ export type Scope = {
 
 /** Where a (possibly `$`-prefixed) field name resolves: the scope it names, the name within it, and
  *  the field that scope has under it. Undefined when the prefix reaches past the root. */
-export const locate = (name: string | undefined, scope: Scope) => {
+export const locateField = (name: string | undefined, scope: Scope) => {
   if (name === undefined) return undefined;
   const target = readScopeRef(name, [...scope.ancestors, scope]);
   if ('outOfBounds' in target) return undefined;
-  const { scope: frame, path } = target;
-  return { frame, name: path, field: frame.fields.find((f) => f.name === path) };
+  const { scope: namedScope, path } = target;
+  return { namedScope, name: path, field: namedScope.fields.find((f) => f.name === path) };
 };
 
-export const rootLabel = (scope: Scope, ctx: Ctx): string | undefined => {
+export const modelLabel = (scope: Scope, ctx: Ctx): string | undefined => {
   const visit = visitOf(scope.at);
   return visit ? modelDecor(ctx.surfaceOpts.labels, visit.mapName, visit.model).label : undefined;
 };
 
 export const scopeLabel = (scope: Scope, ctx: Ctx): string =>
-  rootLabel(scope, ctx) ?? visitOf(scope.at)?.model ?? scope.at.at;
+  modelLabel(scope, ctx) ?? visitOf(scope.at)?.model ?? scope.at.at;

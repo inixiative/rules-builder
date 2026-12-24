@@ -40,8 +40,8 @@ export type LeafNode = {
   /** Enclosing array-element scopes a `$`-prefixed `field` may name, nearest first
    *  (`$$.` is the element this leaf's array sits in). Absent at the root. */
   scopes?: ScopeOption[];
-  /** Gated against the allowed value set (sourced/enum) via validateRuleInLens, and runnable
-   *  on every target (json-rules `validateRule` with the lens's schema). */
+  /** The lens admits the rule (`validateRuleInLens`), its value is in the field's allowed set
+   *  ({@link ValueControl.valid}), and every target runs it (json-rules `validateRule`). */
   valid: boolean;
   remove: () => void;
 };
@@ -79,7 +79,7 @@ export type GroupNode = {
   /** On an atomic group: one control per variable slot of the preset. */
   variables?: VariableControl[];
   /** Present when a facet governs this node or a detach is active. `raw` suspends
-   *  recognition for the session — hoist/lock drop and the identity rows render
+   *  recognition for the session — the hoist drops and the identity rows render
    *  as plain editable children. Session-only: the `__facetId` meta backing it is
    *  stripped before `value` emits, so a saved rule always reloads faceted. */
   facetMode?: FacetModeControl;
@@ -98,7 +98,7 @@ export type GroupNode = {
 
 /**
  * A list/relation field rule: a predicate / count / presence over the field's
- * elements. `condition` (predicate + count) and `filter` (window: keep elements
+ * elements. `condition` (predicate, count or aggregate) and `filter` (window: keep elements
  * matching it first) are nested sub-builders scoped to the *related* model's
  * surface — author them like any other group.
  */
@@ -153,11 +153,12 @@ export type ArrayNode = {
   relation?: { mapName: string; modelName: string };
   /** Count operators (atLeast/atMost/exactly) → a numeric threshold. */
   count?: { value?: number; set: (n: number | undefined) => void };
-  /** Predicate (all/any/none, required) + count (optional) → a sub-condition over the elements. */
+  /** Predicate (all/any/none, required), count and aggregate (optional) → a sub-condition over
+   *  the elements. */
   condition?: GroupNode;
   /** Window filter: restrict the elements before the operator applies. On an aggregate,
-   *  offered where every target takes a window (json-rules `validateRule`) or one is
-   *  already authored. */
+   *  offered where every target takes a window (json-rules `validateRule`), and shown where
+   *  one refuses the authored one, to be dropped. */
   filter?: GroupNode;
   /** Drop the filter sub-condition entirely. */
   removeFilter?: () => void;
@@ -167,8 +168,8 @@ export type ArrayNode = {
   /** Enclosing array-element scopes a `$`-prefixed `field` may name, nearest first —
    *  a prefixed list field iterates an ancestor's collection. Absent at the root. */
   scopes?: ScopeOption[];
-  /** Gated via validateRuleInLens (validates field + nested condition) and json-rules
-   *  `validateRule` on every target. */
+  /** The lens admits the rule and all inside it (`validateRuleInLens`), every target runs it
+   *  (json-rules `validateRule`), and an aggregate's column and value are valid. */
   valid: boolean;
   remove: () => void;
 };

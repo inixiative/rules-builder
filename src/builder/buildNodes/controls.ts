@@ -92,14 +92,14 @@ export type FacetModeControl = {
 };
 
 /**
- * The aggregate facet of an {@link ArrayNode} — present instead of `arrayOperator` when the node
+ * The aggregate control of an {@link ArrayNode} — present instead of `arrayOperator` when the node
  * is an `AggregateRule`: a reduction of the list's elements (`sum`, `avg`) or the values its
  * window picks (`pick`), compared. The elements are narrowed by the shared `condition`
  * sub-builder, and ordered and cut by the window where every target takes one.
  */
 export type AggregateControl = {
   /** A mode an aggregate rule compares, of json-rules' `AGGREGATE_MODES`. Element *count* is not
-   *  a mode: it is the {@link ArrayNode.count} facet on a `count` operator. */
+   *  a mode: it is the {@link ArrayNode.count} control on a `count` operator. */
   mode: AggregateMode;
   /** Switch the mode. A column the new mode does not read, and a comparison it does not take,
    *  are dropped with it. */

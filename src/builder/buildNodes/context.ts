@@ -13,7 +13,7 @@ export type Ctx = {
   surfaceOpts: SurfaceOptions;
   /** {@link CONTROL_LABELS} under the caller's `controlLabels`, merged once per build. */
   controlLabels: ControlLabels;
-  /** Under `positive`: json-rules' refusals of the whole root, each at its path. A comparison
+  /** Under `positive`: json-rules' issues with the whole root, each at its path. A comparison
    *  is positive by what is conjoined with it (an `exists` beside a match, a row key beside a
    *  null check), so a leaf is judged in the rule, not alone. Absent inside an array rule's
    *  sub-builder, whose leaves are judged alone. */

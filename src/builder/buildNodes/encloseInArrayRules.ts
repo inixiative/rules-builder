@@ -6,13 +6,13 @@ const enclosingOf = (scope: Scope) =>
   [...scope.ancestors, scope].flatMap(({ enclosing }) => enclosing ?? []);
 
 /** A rule as the engine meets it: inside the array rules around its scope. */
-export const enclose = (scope: Scope, rule: Condition): Condition =>
+export const encloseInArrayRules = (scope: Scope, rule: Condition): Condition =>
   enclosingOf(scope).reduceRight(
     (inner, outer) => ({ ...outer.rule, [outer.key]: inner }) as Condition,
     rule,
   );
 
-/** Where {@link enclose} puts the rule. */
+/** Where {@link encloseInArrayRules} puts the rule. */
 export const enclosedPath = (scope: Scope): string =>
   ['$', ...enclosingOf(scope).map(({ key }) => key)].join('.');
 

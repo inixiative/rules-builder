@@ -1,35 +1,35 @@
 import { isAggregateNode } from '../nodes';
 import { aggregateControl } from './aggregateControl';
+import { arrayConditionControls } from './arrayConditionControls';
 import { arrayFieldControl } from './arrayFieldControl';
 import { arrayOperatorControl, arrayShapeOf } from './arrayOperatorControl';
-import { conditionSurface } from './conditionSurface';
+import { arrayWindowControls } from './arrayWindowControls';
+import { atomicWhenPreset } from './atomicWhenPreset';
 import type { Rec } from './context';
-import { elementScopesOf } from './elementScope';
-import { facetModeControl } from './facetMode';
+import { elementScopesOf } from './elementScopes';
+import { facetModeControl } from './facetModeControl';
 import { facetOf } from './facetOf';
-import { enclosingScopes } from './fieldOptions';
+import { enclosingScopeOptions } from './fieldOptions';
 import { hoistBadge } from './hoistBadge';
 import { isRuleValid } from './issues';
-import { listColumnOf } from './listColumn';
+import { listFieldOf } from './listField';
+import { makeRemove } from './makeRemove';
 import { nodeId } from './nodeId';
-import { type NodeSite, replaceNode } from './nodeSite';
+import { commitNode, type NodeSite } from './nodeSite';
 import type { ArrayNode } from './nodeTypes';
-import { asPreset } from './preset';
 import type { AggregateList } from './readAggregate';
-import { makeRemove } from './removeControl';
-import { windowSurface } from './windowSurface';
 
 export const buildArray = (site: NodeSite): ArrayNode => {
   const { node, path, depth, ctx, scope } = site;
   const rec = node as Rec;
   // A path facet without a `where` would match an aggregate by its field alone.
   const facet = facetOf(site, isAggregateNode(node));
-  const column = listColumnOf(site);
-  const elements = elementScopesOf(site, column, facet);
+  const listField = listFieldOf(site);
+  const elements = elementScopesOf(site, listField, facet);
   const list: AggregateList = {
-    field: column.field,
-    columns: elements?.plain.fields,
-    at: elements?.plain.at,
+    field: listField.field,
+    elementFields: elements?.plain.fields,
+    elementsAt: elements?.plain.at,
   };
 
   const aggregate = isAggregateNode(node) ? aggregateControl(site, list) : undefined;
@@ -41,26 +41,28 @@ export const buildArray = (site: NodeSite): ArrayNode => {
     id: nodeId(site),
     path,
     depth,
-    relation: column.relation,
-    field: arrayFieldControl(site, column, list),
-    hoist: hoistBadge(facet, scope.fields, column.name ?? ''),
+    relation: listField.relation,
+    field: arrayFieldControl(site, listField, list),
+    hoist: hoistBadge(facet, scope.fields, listField.name ?? ''),
     facetMode: facetModeControl(site, facet),
-    arrayOperator: aggregate ? undefined : arrayOperatorControl(site, column, facet !== undefined),
+    arrayOperator: aggregate
+      ? undefined
+      : arrayOperatorControl(site, listField, facet !== undefined),
     aggregate,
     count:
       shape === 'count'
         ? {
             value: rec.count as number | undefined,
-            set: (count) => replaceNode(site, { ...rec, count }),
+            set: (count) => commitNode(site, { ...rec, count }),
           }
         : undefined,
     ...(elements &&
       readsElements &&
-      conditionSurface(site, aggregate ? elements.plain : elements.faceted, facet)),
-    ...(elements && windowSurface(site, elements.plain, list)),
-    scopes: enclosingScopes(scope, ctx),
+      arrayConditionControls(site, aggregate ? elements.plain : elements.faceted, facet)),
+    ...(elements && arrayWindowControls(site, elements.plain, list)),
+    scopes: enclosingScopeOptions(scope, ctx),
     valid: isRuleValid(site) && (!aggregate || (aggregate.field.valid && aggregate.value.valid)),
     remove: makeRemove(site),
   };
-  return asPreset(array, facet);
+  return atomicWhenPreset(array, facet);
 };
