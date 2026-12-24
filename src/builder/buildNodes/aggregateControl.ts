@@ -16,7 +16,7 @@ import { targetsOf } from './issues';
 import { commitNode, type NodeSite } from './nodeSite';
 import { operatorOptions } from './operatorOptions';
 import { valueShapeOf, withOperator } from './ruleOperator';
-import { sharedValueControl, valueOptionsOf } from './sharedValueControl';
+import { sharedValueControl } from './sharedValueControl';
 
 /** The modes every declared target runs (json-rules decides: `pick` is check() only), and the
  *  authored one. */
@@ -32,7 +32,7 @@ export const aggregateControl = (site: NodeSite, list: AggregateList): Aggregate
   const aggregate = (rec.aggregate ?? {}) as { mode?: string; field?: string };
   const operator = rec.operator as string | undefined;
   const reading = aggregateReadingOf(rec, list, site.ctx.surfaceOpts);
-  const { mode, aggregatedField, kind } = reading;
+  const { mode, kind } = reading;
   const edit = (change: { mode?: AggregateMode; field?: string }) => {
     const edited = withAggregate(site, { ...aggregate, mode, ...change }, list);
     commitNode(site, fitAggregateComparison(site, edited, list));
@@ -43,7 +43,6 @@ export const aggregateControl = (site: NodeSite, list: AggregateList): Aggregate
     ...option,
     compilesToPrisma: columnCompilesToPrisma(columns[i], mode),
   }));
-  const isRawPick = mode === 'pick' && rec.coerceType === undefined;
   return {
     mode,
     modeOptions: modeOptionsOf(site, aggregate.mode),
@@ -67,7 +66,7 @@ export const aggregateControl = (site: NodeSite, list: AggregateList): Aggregate
         // A list pick's `contains` takes one member of the list, not a substring.
         shape: operator && reading.isList ? 'scalar' : valueShapeOf(rec),
         kind,
-        options: isRawPick ? valueOptionsOf(aggregatedField) : undefined,
+        options: reading.options,
         set: (value) => commitNode(site, withValueSource(rec, { value })),
       },
       site.ctx,

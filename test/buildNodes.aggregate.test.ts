@@ -387,12 +387,22 @@ describe('buildRoot — a pick: the values the window of an aggregate rule picks
         ],
       },
     );
-    const pickOf = (value: string) =>
-      buildRoot(pickRule({ value }), fetched, describeScopeFields(viewRoot(fetched)), 4, () => {})
-        .children[0] as ArrayNode;
+    let moved: Condition | undefined;
+    const pickOf = (value: string, field = 'label') =>
+      buildRoot(
+        pickRule({ aggregate: { mode: 'pick', field }, value }),
+        fetched,
+        describeScopeFields(viewRoot(fetched)),
+        4,
+        (next) => {
+          moved = next;
+        },
+      ).children[0] as ArrayNode;
     expect(pickOf('gold').aggregate?.value.options?.map((o) => o.value)).toEqual(['gold', 'tin']);
     expect([pickOf('gold').valid, pickOf('gold').aggregate?.value.valid]).toEqual([true, true]);
     expect([pickOf('iron').valid, pickOf('iron').aggregate?.value.valid]).toEqual([false, false]);
+    pickOf('u1', 'userId').aggregate?.field.set('label');
+    expect((moved as { all: unknown[] }).all[0]).not.toHaveProperty('value');
   });
 
   test('sum → pick keeps the window and a comparison the pick still takes', () => {
@@ -635,17 +645,20 @@ describe('buildRoot — a pick: the values the window of an aggregate rule picks
     ]);
   });
 
-  test('a value goes with its enum when a pick moves to a column of another', () => {
+  test('a value goes with its options when a pick moves to a column with others', () => {
     const status = pickRule({ aggregate: { mode: 'pick', field: 'status' }, value: 'paid' });
     agg(status).field.set('shop.tier');
     expect((committed as { all: unknown[] }).all[0]).not.toHaveProperty('value');
-    node(status).window?.setSkip(1);
+    node(status).window?.setTake(1);
     expect((committed as { all: unknown[] }).all[0]).toMatchObject({ value: 'paid' });
   });
 
-  test('no column of a list the lens does not show is readable', () => {
-    const unknown = agg(aggRule({ field: 'nope' }));
-    expect(unknown.field.valid).toBe(false);
+  test('no column of a list the lens does not show, or of no list, is readable', () => {
+    for (const field of ['nope', '', undefined])
+      for (const aggregate of [{ mode: 'sum', field: 'total' }, { mode: 'sum' }]) {
+        const array = node(aggRule({ field, aggregate }));
+        expect([field, array.valid, array.aggregate?.field.valid]).toEqual([field, false, false]);
+      }
   });
 
   test('an aggregate over rows names one value on each', () => {
