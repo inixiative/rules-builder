@@ -27,7 +27,7 @@ operator catalog directly, so it can only offer what the engine can run.
 - **`src/schema/decor.ts`**: shared presentation types (`Decor`, `FieldDecor`,
   `DecorationLabels`, `PathHop`) and the single hop/model decor resolver (`hopDecor`,
   `modelDecor`, using `@inixiative/field-map`'s `own`) consumed by `surface.ts`,
-  `lensScopeSurface.ts`, and `buildNodes.ts`.
+  `lensScopeSurface.ts`, and `buildNodes/`.
 - **`src/schema/surface.ts`**: sources and views. `composeNarrowed`, `builderSource`,
   `withAllRelations`, `resolve`, `createView`, `rawView` (every relation on, the raw record
   that permissions and transitions gate), `viewRoot` / `viewAt`, `describeScopeFields`
@@ -36,7 +36,7 @@ operator catalog directly, so it can only offer what the engine can run.
   `describeFieldPath` (hop-by-hop path description over json-rules' `walkLensPath` with
   right-to-left leaf-first span compaction).
   `valueShapeForOperator` gives the value slot to render.
-- **`src/schema/decoration.ts`**: the presentational `Decoration`. Path and preset facets
+- **`src/schema/decoration/`**: the presentational `Decoration`. Path and preset facets
   hoisted to the root selector, per-model facets (`models`), relabeling (`labels`), preset
   variables, and inner `selectors`. Also the pure functions behind them:
   `describeFacets`, `matchFacet` (rehydration), `presetSeed`, `variableSlots`,

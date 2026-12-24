@@ -6,34 +6,42 @@
 
 Lost a facet, or showed another, once a rule was saved and loaded:
 
-- **A preset holding a rule that is another facet's.** That rule was put in the other facet's shape, and the preset was no longer recognized. Where it was, the preset's variables lost their controls.
+- **A preset, or a facet's fixed `where`, holding a rule that is another facet's.** That rule was put in the other facet's shape, and the one around it was no longer recognized. Where a preset still was, its variables lost their controls.
 - **A preset holding a date or a pattern.** Any two of either also counted as the same value.
-- **A preset that is an `if`.** It was never shown as the preset. An `IfNode` now has `hoist`, `atomic`, `variables` and `facetMode`, as the other nodes do.
+- **A preset that is an `if`.** It was never shown as the preset. An `IfNode` now has `hoist`, `atomic`, `variables` and `facetMode`, as a group and an array rule do.
 - **A facet inside an `if`, a `filter`, an aggregate, a list named from an outer scope (`$$.orders`), or a list whose model has no facets of its own.** Its fixed clause showed as an editable row.
 - **A path that ends one relation past its list (`orders.region.code`).** It was matched by its last name alone, so it also claimed rules on `orders.code`. Its rows can now pick that column.
 - **A facet whose `where` did not come first in a branch, or not in order.** It is now found in any order, as a collection's is.
-- **A rule that several facets could be.** It was the first listed. It is now the one with the most fixed clauses, then the one whose value it reads, then the one with the longer path: `account.region` over `account`.
-- **A facet without a `where`, once its rows were in a group.** Its rules are now found at any depth. A branch no longer claims a group with rules on other fields.
+- **A rule that several facets could be.** Among branches, or lists with as many fixed clauses, it was the first listed. It is now the one with the most fixed clauses, then the one whose value it reads, then the one with the longer path: `account.region` over `account`.
+- **A facet without a `where`, once its rows were in a group.** Its rules are now found at any depth, in an `if` too.
+- **A branch claimed a group with rules on other fields,** which its picker does not have.
 - **An array rule whose `condition` was saved without a group**, and a `Json` value column read with a bracket (`meta["color"]`).
+
+Turned into another facet it could also be, or into none, in a session:
+
+- **A facet just picked,** once its rows moved to another's fields: `account` to `account.owner`.
+- **A branch without a `where`,** once all its rows were in one group.
+- **A preset that is one rule,** once its variable was set to what another preset is fixed at.
 
 Changed the rule or how it shows:
 
 - **A flat rule gained a group on load** at the root, inside a branch, or in a facet's own rows, where the builder shows no facet.
 - **Picking from a facet's dropdown** hid the fixed `where` among the rows if it did not come first, and replaced it if it was on the dropdown's own field. A pick that replaced a row left the dropdown blank, and one beside a last row on the same field asked for both values at once.
 - **Clearing a dropdown** left the other rows on its field to be replaced by the next pick.
+- **Picking a facet that is a whole list** inserted a plain list rule where a facet on one of its columns was listed first.
 
 Offered or passed a facet that makes no valid rule:
 
 - **A path over a list that leads to no value, or to one the lens hides.** `validateDecoration` reports it, and the picker does not offer it.
 - **A selector on no field or through a list, and a `where` the lens refuses.** All are reported.
-- **A facet's `kind` offered operators its stored column refuses**, as `before` on text.
-- **A preset's list option (`in`) with a value the field does not offer.** It is reported.
+- **A facet's `kind` offered operators its stored column refuses**, as `before` on text. A `Json` column takes all of a kind's.
+- **A preset's option its column does not offer,** in a list (`in`), on a field named by scope (`$.status`), or on what an aggregate picks. It is reported.
 - **Two facets whose `where` has the same clauses in another order.** They are reported as colliding.
 - **A model's facets under `Model`, where those under `map:Model` take their place,** were checked against that model and reported.
-- **A preset that also has a `path`** lost its variables' labels and took that field out of the picker.
+- **A preset that also has a `path` or a `where`,** which are not read, lost its variables' labels or controls, and took that field out of the picker.
 - **A model named `constructor`** had a facet list in every decoration.
 
-For callers: `scopedDecoration` gives a decoration with no facets, not `undefined`, for a model that has none; and `validateDecoration` lists its messages in another order, with the one for a collision reworded.
+For callers: `scopedDecoration` gives a decoration with no facets, not `undefined`, for a model that has none; and `validateDecoration` lists its messages in another order, with those for a collision and a misplaced `typedValue` or `where` reworded.
 
 ## 0.42.3
 

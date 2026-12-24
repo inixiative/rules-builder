@@ -157,7 +157,7 @@ buildRoot(
 - `id`, `path` (`RulePath`), `depth`
 - `operator`: `{ value: 'all' | 'any', set(op), options: PickOption<'all' | 'any'>[] }`
 - `children`: `BuilderNode[]`
-- `warnWhenEmpty`: `boolean`. `true` for authored empty groups (`all: []` always matches; `any: []` never matches). `false` for non-empty groups, absent/invalid sub-condition placeholders, and canonical faceted groups whose hidden identity clauses still apply (still `true` if a faceted group's user-rows tail is `any: []`).
+- `warnWhenEmpty`: `boolean`. `true` for authored empty groups (`all: []` always matches; `any: []` never matches). `false` for non-empty groups, absent/invalid sub-condition placeholders, and the rows of a facet whose hidden identity clauses still apply (still `true` if a faceted group's user-rows tail is `any: []`).
 - `addRule()`, `addGroup()`, `canAddGroup`
 - `label?`: anchor model label (from `labels.models`) or branch facet label
 - `hoist?` (`HoistBadge`), `atomic?`, `variables?` (`VariableControl[]`), `facetMode?` (`FacetModeControl`)
@@ -397,7 +397,7 @@ Collection facets keep identity separate from traversal defaults:
 
 - **`where`**: fixed, non-editable clauses on the destination model, written before the user's rows. Rehydration matches solely on these clauses, wherever they stand in the rule's `all`. Of several facets that match, the one with the most fixed clauses wins, then one whose own value the rule reads, then the one with the longer `path`. Fixed `where` clauses are hidden from the user-rows group so reopened rules display as the named facet.
 - **`defaultWhere`**: one `ArrayOperator` per list boundary crossed along `path`, each defaulting to `'any'`. Its length must equal the number of list boundaries (`validateDecoration` enforces this). Editable (via `arrayOperator.hidden`), not part of identity, and never matched on rehydration.
-- **`kind`**: overrides an untyped column (for example, an EAV string `value` column retyped as `'Int'`) so operators and value controls match the intended type. Of that kind's operators, it offers those the stored column takes too.
+- **`kind`**: overrides an untyped column (for example, an EAV string `value` column retyped as `'Int'`) so operators and value controls match the intended type. Of that kind's operators, it offers those the stored column takes too; a `Json` column takes them all.
 
 Outside the minimal `dbMap` above, when a `Document` model also carries a `customFields` EAV list (`{ key: String, system: String, value: String }`) narrowed on in its source, collection facets slice it by `where`:
 
@@ -446,8 +446,8 @@ Each slice seeds its own locked leading clause, stays collision-free under `vali
 
 - **`Decoration.models`**: per-model facets keyed `map:Model` or `Model` (`map:Model` wins), with paths relative to that model. Applied in the `condition` of any array rule over that model, and nowhere else: not at the anchor root, in a `filter`, or in an aggregate.
 - **`selectors`** (`FacetSelector[]`: `{ field, label?, anyLabel? }`, for a branch or a path over one list): declared inner rows rendered as dedicated dropdowns. Matched `GroupNode` / `ArrayNode` instances expose `selectors`, hoisted `selectorClauses` (kept out of the user-rows group so toggling `all`/`any` cannot absorb them), and `setSelectorClause(field, value | null)`. A grouped sourced field (`groupBy` axes) pins its options to the partition selected by conjoined sibling selector clauses.
-- **`typedValue`** (`FacetTypedValue`: `{ keyBy, types }`, only for a path to a column of one list's own elements, with selectors): maps a picked selector option's value-type key on `keyBy` (one of the selector field's `groupBy` axes) to the element value column holding that type (for example, `{ keyBy: 'valueType', types: { number: 'valueNumber', date: 'valueDate', json: 'valueJson' } }`). Changing the selector pick migrates user rows on sibling value columns (including dotted `Json` sub-paths) onto the active column as fresh rules while preserving identity clauses and unrelated fields. Unlisted keys, multi-picks, or cleared picks keep the facet path's own value column.
-- **`facetMode`**: `{ value: 'faceted' | 'raw', set }` on a facet-governed `GroupNode` or `ArrayNode`. Switching to `'raw'` suspends facet recognition for the current session so identity clauses render as plain editable children. Backed by `__facetId` metadata, which `stripMeta` drops before emitting `value`, so saved rules always reload faceted.
+- **`typedValue`** (`FacetTypedValue`: `{ keyBy, types }`, only for a path over one list, ending on it or on a column of its own elements, with selectors): maps a picked selector option's value-type key on `keyBy` (one of the selector field's `groupBy` axes) to the element value column holding that type (for example, `{ keyBy: 'valueType', types: { number: 'valueNumber', date: 'valueDate', json: 'valueJson' } }`). Changing the selector pick migrates user rows on sibling value columns (including dotted `Json` sub-paths) onto the active column as fresh rules while preserving identity clauses and unrelated fields. Unlisted keys, multi-picks, or cleared picks keep the facet path's own value column.
+- **`facetMode`**: `{ value: 'faceted' | 'raw', set }` on a facet-governed `GroupNode` or `ArrayNode`, and on an `IfNode` that is a preset. Switching to `'raw'` suspends facet recognition for the current session so identity clauses render as plain editable children. Backed by `__facetId` metadata, which `stripMeta` drops before emitting `value`, so saved rules always reload faceted.
 
 ### Describing a field path (`describeFieldPath`)
 
