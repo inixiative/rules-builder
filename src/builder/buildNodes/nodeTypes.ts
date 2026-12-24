@@ -154,8 +154,8 @@ export type ArrayNode = {
   relation?: { mapName: string; modelName: string };
   /** Count operators (atLeast/atMost/exactly) → a numeric threshold. */
   count?: { value?: number; set: (n: number | undefined) => void };
-  /** Predicate (all/any/none, required), count and aggregate (optional) → a sub-condition over
-   *  the elements. Absent where a target refuses one and the rule has none. */
+  /** Predicate (all/any/none) and count (required), aggregate (optional) → a sub-condition over
+   *  the elements. An aggregate's is absent where a target refuses one and the rule has none. */
   condition?: GroupNode;
   /** Window filter: restrict the elements before the operator applies. Offered where every
    *  target takes a filter (json-rules `validateRule`), and shown where one refuses the

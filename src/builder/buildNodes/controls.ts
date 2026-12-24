@@ -23,8 +23,8 @@ export type FieldControl = {
   value?: string;
   options: PickOption[];
   set: (name: string) => void;
-  /** False when the picker's scope does not have the selected field. A dotted column the lens
-   *  admits is one, and the rule on it is still valid. */
+  /** False when the scope the field names does not list it. A dotted column is listed only where a
+   *  facet offers it; elsewhere the rule on it can still be valid. */
   valid: boolean;
   /** The selected base field is a `Json` column → a freeform sub-path may be appended. */
   acceptsSubPath?: boolean;

@@ -222,7 +222,7 @@ describe('buildRoot — aggregate nodes', () => {
     a.aggregate?.setMode('avg');
     const child = (committed as { all: Condition[] }).all[0] as Record<string, unknown>;
     expect((child.aggregate as { mode: string }).mode).toBe('avg');
-    expect((child.aggregate as { field: string }).field).toBe('total'); // target preserved
+    expect((child.aggregate as { field: string }).field).toBe('total'); // column preserved
   });
 
   test('aggregate.field.set commits the new numeric column', () => {

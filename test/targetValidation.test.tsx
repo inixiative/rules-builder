@@ -122,7 +122,7 @@ describe('column refs are gated by the builder targets (A2)', () => {
     }
   });
 
-  test('a rule inside an array rule is not marked for what its other sub-condition refuses', () => {
+  test("a rule in an array rule's `condition` is not marked for what is refused in its `filter`", () => {
     const elements = (name: string) => ({ all: [{ field: name, operator: 'equals', value: 1 }] });
     const array = build({
       field: 'orders',
@@ -137,7 +137,7 @@ describe('column refs are gated by the builder targets (A2)', () => {
     ]).toEqual([false, true, false]);
   });
 
-  test('a window is offered on an element rule where every target takes one', () => {
+  test('a window is offered on an element rule where every target takes a filter', () => {
     const present = (rule: Record<string, unknown>, targets?: RuleTarget[]) =>
       build({ field: 'orders', arrayOperator: 'notEmpty', ...rule } as Condition, targets)
         .children[0] as ArrayNode;
@@ -212,6 +212,13 @@ describe('aggregates defer to json-rules (A3)', () => {
     expect(built(agg(), ['toSql']).condition).toBeUndefined();
     const authored = built(agg({ condition }), ['toSql']);
     expect([authored.valid, authored.condition?.children.length]).toEqual([false, 1]);
+    expect(built(agg({ condition: null }), ['toSql']).condition).toBeDefined();
+
+    const summed = { field: 'lines', aggregate: { mode: 'sum', field: 'quantity' } } as Condition;
+    const nested = built(inOrders(summed), ['toSql']).condition?.children[0] as ArrayNode;
+    expect(nested.condition).toBeUndefined();
+    const uncounted = { field: 'orders', arrayOperator: 'atLeast' } as Condition;
+    expect(built(uncounted, ['toSql']).condition).toBeDefined();
   });
 
   test('an ordered window on an aggregate is refused by toPrisma, accepted by check', () => {

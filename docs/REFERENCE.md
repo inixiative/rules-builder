@@ -188,12 +188,12 @@ Represents either an element rule (`arrayOperator` present) or an aggregate rule
   - `arrayOperator.hidden`: `true` on hoisted collection facets so renderers can place the traversal operator behind an advanced toggle
 - **Aggregate rules (`aggregate: AggregateControl`):**
   - `mode` (`'sum' | 'avg' | 'pick'`), `setMode(mode)`, `modeOptions` (intersected across `targets`; `pick` is `check()` only)
-  - `field`: picker over the related model's columns (`value?`, `options`, `set`, `valid`, `compilesToPrisma?`; no `options` for a scalar list)
+  - `field`: picker over the related model's columns (`value?`, `options`, `set`, `valid`, `compilesToPrisma?`; `options` is empty for a scalar list)
   - `operator`: comparisons from `@inixiative/json-rules` `getAggregateOperators` (a `take: 1` `pick` compares as its column type; a multi-value `pick` takes `contains` / `notContains`)
   - `value`: typed threshold control (`Pick<ValueControl, 'current' | 'shape' | 'kind' | 'options' | 'valid' | 'set' | keyof ValueInputControl>`)
-  - `condition?`: narrows the elements read (offered where every target takes one, `toSql` does not, or where the rule has one)
+- **Condition:** `condition?` (`GroupNode`): what the elements are held to (`all` / `any` / `none`), or which of them a count or an aggregate reads. An aggregate offers it where every target takes one, which `toSql` does not, or where the rule has one.
 - **Windowing:**
-  - `filter?` (`GroupNode`, plus `removeFilter?`): pre-filter elements before applying the operator or aggregate (offered where every target takes a `filter`, `toSql` does not, or where one refuses the window already authored)
+  - `filter?` (`GroupNode`, plus `removeFilter?`): pre-filter elements before applying the operator or aggregate (offered where every target takes a `filter`, which `toSql` does not, or where one refuses the window already authored)
   - `window?` (`WindowControl`): `orderBy`, `orderByOptions`, `directionOptions`, `setOrderBy`, `primarySort`, `take`, `setTake`, `skip`, `setSkip`
 - **Facet controls:** `hoist?`, `atomic?`, `variables?`, `facetMode?`, `selectors?`, `selectorClauses?`, `setSelectorClause?`.
 
@@ -241,7 +241,7 @@ Pass typed values (`true`, `42`) via `control.set(control.parseText(raw))`, not 
 ### Per-control validity and compilation targets
 
 Each `LeafNode` exposes:
-- `field.valid`: whether this scope's picker has the selected field. A dotted column the lens admits is `false` here, and the rule on it is still valid.
+- `field.valid`: whether the scope the field names lists it. A dotted column is listed only where a facet offers it (`account.name` in an `account` branch); elsewhere this is `false`, and the rule on it can still be valid.
 - `value.valid`: whether the current value belongs to the enum or per-path fetched `sourceValues` set.
 - `valid`: the lens admits the rule inside the lists around it (`validateRuleInLens`), every target in `targets` runs it (`validateRule`, with the lens root schema), nothing in it breaks `positive`, and `value.valid` is true.
 

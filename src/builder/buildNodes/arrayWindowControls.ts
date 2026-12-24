@@ -23,8 +23,8 @@ const refusesWindow = (site: NodeSite, rule: Rec): boolean =>
     ({ path, code }) => path === enclosedPath(site.scope) && code.endsWith('_window'),
   );
 
-/** Shown where every target takes a window (json-rules decides), and where one refuses the authored
- *  window, to be dropped. */
+/** Shown where every target takes a `filter` (json-rules decides), and where one refuses the
+ *  authored window, to be dropped. */
 const showsWindow = (site: NodeSite): boolean => {
   const rec = site.node as Rec;
   return refusesWindow(site, rec) || !refusesWindow(site, { ...rec, filter: { all: [] } });

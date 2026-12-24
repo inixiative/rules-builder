@@ -12,20 +12,20 @@ Threw:
 Made or kept an invalid rule:
 
 - **Picking a `Json` or `Bytes` field** wrote an empty value beside `isEmpty`, which takes none.
-- **Editing an aggregate compared with a path or a binding.** A typed value now replaces either, an operator that takes nothing drops it, and re-pointing the list keeps it. A leaf's typed value replaces either too.
+- **Editing an aggregate compared with a path or a binding.** A typed value now replaces either, an operator that takes nothing drops it, and re-pointing the list of a `sum` or an `avg` keeps it. A leaf's typed value replaces either too.
 - **Editing a rule with `bindOptional` or an `offset`.** `bindOptional` goes with its binding. An `offset` stays until the operator takes none or the comparison goes.
 - **Changing a field operator to a date operator** kept `coerceType`, `caseInsensitive` and `fuzzy`, which a date rule does not take.
 
 Marked an invalid rule valid:
 
 - **`useRuleBuilder`'s `validate` ignored `positive`**, so it passed rules the builder marked invalid.
-- **A column comparison inside a count or an aggregate** that `toPrisma` compiles only inside an `any`. The picker offered such columns too.
+- **A column comparison inside a count or an aggregate, where `toPrisma` refuses it.** The picker offered such columns too.
 - **An aggregate's value outside the options of the column it picks**, an enum's or fetched ones. `aggregate.value` now has `valid`, as a leaf's value does.
 
 Marked a valid rule invalid:
 
-- **An aggregate over a column read through `coerceType`, through a relation (`account.balance`) or below a `Json` column (`meta.amount`).** Editing it also dropped the column.
-- **Every rule inside an array rule that a target or `positive` refuses, and every array rule, aggregate or `if` inside an `if` that `positive` refuses.** Only the outer rule is marked now.
+- **An aggregate over a column read through `coerceType`, through a relation (`account.balance`) or below a `Json` column (`meta.amount`).** Changing its mode or its `take` also dropped the column.
+- **Every rule inside an array rule that `toSql` or `positive` refuses, and every array rule, aggregate or `if` inside an `if` that `positive` refuses.** Only the rule refused is marked now.
 
 Offered the wrong things, or nothing:
 

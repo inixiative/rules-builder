@@ -17,7 +17,7 @@ type ArrayConditionControls = Pick<
   'condition' | 'selectors' | 'selectorClauses' | 'setSelectorClause'
 >;
 
-/** Shown where every target takes a condition (json-rules decides), and where the rule has one. */
+/** Shown where no target refuses one (json-rules decides), and where the rule has one. */
 const showsCondition = (site: NodeSite): boolean => {
   const rec = site.node as Rec;
   if (rec.condition !== undefined) return true;
