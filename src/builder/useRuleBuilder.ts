@@ -142,7 +142,8 @@ export const useRuleBuilder = (opts: UseRuleBuilderOptions): UseRuleBuilder => {
     lens,
     view,
     setCondition: (c) => setTree(ingest(c)),
-    validate: (target) => validateRule(value, { target, ...schemaOf(lens) }),
+    validate: (target) =>
+      validateRule(value, { target, ...schemaOf(lens), positive: opts.positive }),
     describe: () => describeRule(value, lens),
   };
 };

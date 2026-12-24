@@ -132,7 +132,7 @@ Sourced options attach to the visit at their own path: the picker offers them at
 - `lens`: the composed narrowed lens (`Lens | LensNarrowing`).
 - `view`: the resolved `LensView`.
 - `setCondition(clean: Condition | undefined)`: reseeds the editor tree (`undefined` resets to `empty`).
-- `validate(target: RuleTarget)`: runs `@inixiative/json-rules`' `validateRule(value, { target })` with the narrowed lens's root schema.
+- `validate(target: RuleTarget)`: runs `@inixiative/json-rules`' `validateRule(value, { target, positive })` with the narrowed lens's root schema and the builder's own `positive`.
 - `describe()`: runs `describeRule(value, lens)`.
 
 **Pure root builder:**
