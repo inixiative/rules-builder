@@ -32,7 +32,7 @@ export const arrayFieldControl = (
         ...valueSourceOf(rec),
         field: picked,
       };
-      commitNode(site, fitAggregateComparison(rec, edited, list, { elementFields: [] }));
+      commitNode(site, fitAggregateComparison(rec, edited, list, {}));
     },
     valid: field !== undefined,
   };

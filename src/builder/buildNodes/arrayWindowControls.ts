@@ -51,10 +51,10 @@ const windowControl = (site: NodeSite, elements: Scope, list: AggregateList): Wi
 /** Which elements an array rule reads: a filter, an order, and how many to skip and take. */
 export const arrayWindowControls = (
   site: NodeSite,
-  elements: Scope,
   list: AggregateList,
 ): Pick<ArrayNode, 'filter' | 'removeFilter' | 'window'> => {
-  if (!takesWindow(site)) return {};
+  const { elements } = list;
+  if (!elements || !takesWindow(site)) return {};
   const rec = site.node as Rec;
   const filter = buildGroup(subConditionSite(site, 'filter', elements));
   return {

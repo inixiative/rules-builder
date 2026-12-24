@@ -26,11 +26,7 @@ export const buildArray = (site: NodeSite): ArrayNode => {
   const facet = facetOf(site, isAggregateNode(node));
   const listField = listFieldOf(site);
   const elements = elementScopesOf(site, listField, facet);
-  const list: AggregateList = {
-    field: listField.field,
-    elementFields: elements?.plain.fields,
-    elementsAt: elements?.plain.at,
-  };
+  const list: AggregateList = { field: listField.field, elements: elements?.plain };
 
   const aggregate = isAggregateNode(node) ? aggregateControl(site, list) : undefined;
   const shape = arrayShapeOf(rec.arrayOperator as string | undefined);
@@ -59,7 +55,7 @@ export const buildArray = (site: NodeSite): ArrayNode => {
     ...(elements &&
       readsElements &&
       arrayConditionControls(site, aggregate ? elements.plain : elements.faceted, facet)),
-    ...(elements && arrayWindowControls(site, elements.plain, list)),
+    ...arrayWindowControls(site, list),
     scopes: enclosingScopeOptions(scope, ctx),
     valid: isRuleValid(site) && (!aggregate || (aggregate.field.valid && aggregate.value.valid)),
     remove: makeRemove(site),

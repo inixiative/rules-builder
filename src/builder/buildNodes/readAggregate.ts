@@ -6,17 +6,14 @@ import {
   isCompiledAggregateMode,
   picksOne,
 } from '@inixiative/json-rules';
-import type { BuilderField, ViewAt } from '../../schema/surface';
+import type { BuilderField } from '../../schema/surface';
 import { aggregateModeOrDefault } from './aggregateMode';
 import type { Rec } from './context';
+import type { Scope } from './scope';
 
-/** The list an aggregate reads: its elements' columns and the visit the lens shows them on, or
- *  neither where its elements are plain values and the list field itself is what is read. */
-export type AggregateList = {
-  field?: BuilderField;
-  elementFields?: BuilderField[];
-  elementsAt?: ViewAt;
-};
+/** The list an aggregate reads: its elements, or none where they are plain values and the list
+ *  field itself is what is read. */
+export type AggregateList = { field?: BuilderField; elements?: Scope };
 
 /** What an aggregate rule reads, and how what comes out compares. */
 export type AggregateReading = {
@@ -30,14 +27,11 @@ export type AggregateReading = {
   kind?: FieldKind;
 };
 
-export const readAggregate = (
-  rec: Rec,
-  { field, elementFields }: AggregateList,
-): AggregateReading => {
+export const readAggregate = (rec: Rec, { field, elements }: AggregateList): AggregateReading => {
   const aggregate = (rec.aggregate ?? {}) as { mode?: string; field?: string };
   const mode = aggregateModeOrDefault(aggregate.mode);
-  const aggregatedField = elementFields
-    ? elementFields.find((f) => f.name === aggregate.field)
+  const aggregatedField = elements
+    ? elements.fields.find((f) => f.name === aggregate.field)
     : field;
   const isList = mode === 'pick' && !picksOne(rec);
   const result = aggregateResultType(mode, aggregatedField?.kind, {

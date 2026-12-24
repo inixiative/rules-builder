@@ -38,7 +38,7 @@ export const aggregateControl = (site: NodeSite, list: AggregateList): Aggregate
     commitNode(site, fitAggregateComparison(rec, edited, list));
   };
 
-  const columns = list.elementFields?.filter((f) => modeReadsColumn(f, mode)) ?? [];
+  const columns = list.elements?.fields.filter((f) => modeReadsColumn(f, mode)) ?? [];
   const options = fieldOptions(columns).map((option, i) => ({
     ...option,
     compilesToPrisma: columnCompilesToPrisma(columns[i], mode),
