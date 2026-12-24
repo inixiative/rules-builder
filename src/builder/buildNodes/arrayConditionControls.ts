@@ -1,9 +1,14 @@
 import type { Condition } from '@inixiative/json-rules';
-import { type Facet, retargetTypedValueRows, selectorsApply } from '../../schema/decoration';
+import {
+  type Facet,
+  facetBlockOf,
+  retargetTypedValueRows,
+  selectorsApply,
+} from '../../schema/decoration';
+import { buildFacetRowsGroup } from './buildFacetRowsGroup';
 import { buildGroup } from './buildGroup';
 import type { Rec } from './context';
 import { enclosedPath } from './encloseInArrayRules';
-import { buildFacetRowsGroup, facetBlockOf } from './facetBlock';
 import { facetSelectorControls } from './facetSelectorControls';
 import { targetIssues } from './issues';
 import type { NodeSite } from './nodeSite';

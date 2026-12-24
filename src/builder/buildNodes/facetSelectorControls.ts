@@ -1,6 +1,5 @@
-import { type Facet, writeSelectorClause } from '../../schema/decoration';
+import { type Facet, type FacetBlock, writeSelectorClause } from '../../schema/decoration';
 import { buildNode } from './buildNode';
-import type { FacetBlock } from './facetBlock';
 import { commitNode, type NodeSite } from './nodeSite';
 import type { GroupNode } from './nodeTypes';
 

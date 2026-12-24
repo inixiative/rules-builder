@@ -1,7 +1,12 @@
-import { facetBranchScope, selectorsApply, withoutFacets } from '../../schema/decoration';
+import {
+  facetBlockOf,
+  facetBranchScope,
+  selectorsApply,
+  withoutFacets,
+} from '../../schema/decoration';
 import { atomicWhenPreset } from './atomicWhenPreset';
+import { buildFacetRowsGroup } from './buildFacetRowsGroup';
 import { buildPlainGroup } from './buildPlainGroup';
-import { buildFacetRowsGroup, facetBlockOf } from './facetBlock';
 import { facetModeControl } from './facetModeControl';
 import { facetOf } from './facetOf';
 import { facetSelectorControls } from './facetSelectorControls';
