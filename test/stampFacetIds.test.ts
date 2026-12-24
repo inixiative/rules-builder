@@ -1,6 +1,12 @@
 import { describe, expect, test } from 'bun:test';
 import type { Condition, FieldMap } from '@inixiative/json-rules';
-import { type ArrayNode, buildRoot, type GroupNode } from '../src/builder/buildNodes';
+import {
+  type ArrayNode,
+  buildRoot,
+  type GroupNode,
+  type IfNode,
+  type LeafNode,
+} from '../src/builder/buildNodes';
 import { normalizeGroups } from '../src/core/tree';
 import { type Decoration, describeFacets, stampFacetIds } from '../src/schema/decoration';
 import { describeScopeFields, resolve, viewRoot, withAllRelations } from '../src/schema/surface';
@@ -12,8 +18,10 @@ const map: FieldMap = {
   models: {
     User: { fields: { name: text, account: to('Account'), orders: to('Order', true) } },
     Account: { fields: { name: text, tier: text, contracts: to('Contract', true) } },
-    Contract: { fields: { amount: number, status: text } },
-    Order: { fields: { total: number, status: text, items: to('Item', true) } },
+    Contract: { fields: { amount: number, status: text, orders: to('Order', true) } },
+    Order: {
+      fields: { total: number, status: text, buyer: to('Account'), items: to('Item', true) },
+    },
     Item: { fields: { quantity: number, status: text } },
   },
 };
@@ -33,6 +41,9 @@ const load = (saved: Condition, decoration: Decoration) => {
   ];
   return buildRoot(stamped, lens, fields, 4, () => {}, { decoration });
 };
+
+const rowFieldsOf = (list: ArrayNode) =>
+  list.condition?.children.map((row) => (row as LeafNode).field?.value);
 
 describe('a preset that holds what another facet stands for', () => {
   const paidTotal = { path: 'orders.total', label: 'Paid total', where: paid };
@@ -55,5 +66,95 @@ describe('a preset that holds what another facet stands for', () => {
     const { children } = load({ all: [rule] }, decoration) as GroupNode;
     expect((children[0] as ArrayNode).hoist?.label).toBe('Bulk buyer');
     expect(normalizeGroups(rule)).toEqual(rule);
+  });
+});
+
+describe('a saved facet with its fixed clause among the rows', () => {
+  const paidItems = { path: 'items.quantity', label: 'Paid quantity', where: paid };
+  const saved = some('items', { ...over5, field: 'quantity' }, paid);
+
+  test('hides the clause in every slot of an if', () => {
+    const paidTotal = { path: 'orders.total', label: 'Paid total', where: paid };
+    const slot = { all: [some('orders', over5, paid)] };
+    const root = load({ if: slot, then: slot, else: slot }, { facets: [paidTotal] }) as IfNode;
+    for (const group of [root.if, root.then, root.else] as GroupNode[]) {
+      const list = group.children[0] as ArrayNode;
+      expect(list.hoist?.label).toBe('Paid total');
+      expect(rowFieldsOf(list)).toEqual(['total']);
+    }
+  });
+
+  test('hides it below a list whose model has no facets of its own', () => {
+    const rule = some('account.contracts', some('orders', saved));
+    const decoration: Decoration = { facets: [], models: { Order: [paidItems] } };
+    const { children } = load({ all: [rule] }, decoration) as GroupNode;
+    const orders = (children[0] as ArrayNode).condition?.children[0] as ArrayNode;
+    const items = orders.condition?.children[0] as ArrayNode;
+    expect(items.hoist?.label).toBe('Paid quantity');
+    expect(rowFieldsOf(items)).toEqual(['quantity']);
+  });
+
+  test('hides it in an array rule inside a filter or an aggregate', () => {
+    const nested = { all: [some('orders', saved)] };
+    const decoration: Decoration = { facets: [], models: { Order: [paidItems] } };
+    const { children } = load(
+      {
+        all: [
+          { ...some('account.contracts'), filter: nested } as Condition,
+          {
+            field: 'account.contracts',
+            aggregate: { mode: 'sum', field: 'amount' },
+            operator: 'greaterThan',
+            value: 1,
+            condition: nested,
+          } as Condition,
+        ],
+      },
+      decoration,
+    ) as GroupNode;
+    const [filtered, summed] = children as ArrayNode[];
+    for (const group of [filtered.filter, summed.condition]) {
+      const items = (group?.children[0] as ArrayNode).condition?.children[0] as ArrayNode;
+      expect(items.hoist?.label).toBe('Paid quantity');
+      expect(rowFieldsOf(items)).toEqual(['quantity']);
+    }
+  });
+});
+
+describe('a node the builder never shows as a facet', () => {
+  const gold = { field: 'account.tier', operator: 'equals', value: 'gold' } as const;
+  const named = { field: 'account.name', operator: 'equals', value: 'Acme' } as const;
+  const goldAccount = { path: 'account', label: 'Gold account', where: gold };
+
+  test('keeps its shape at the root, where a group is no branch', () => {
+    const saved: Condition = { all: [gold, named] };
+    expect(stampFacetIds(saved, viewRoot(lens), { facets: [goldAccount] })).toEqual(saved);
+  });
+
+  test('keeps its shape at the root of a list, where a group is no branch either', () => {
+    const saved = some(
+      'orders',
+      { ...gold, field: 'buyer.tier' },
+      { ...named, field: 'buyer.name' },
+    );
+    const buyer = { path: 'buyer', label: 'Gold buyer', where: { ...gold, field: 'buyer.tier' } };
+    const decoration: Decoration = { facets: [], models: { Order: [buyer] } };
+    expect(stampFacetIds(saved, viewRoot(lens), decoration)).toEqual(saved);
+  });
+
+  test('keeps its shape inside a branch, whose rows are its own fields', () => {
+    const contracts = some('account.contracts', { ...over5, field: 'amount' }, paid);
+    const decoration: Decoration = {
+      facets: [
+        { path: 'account', label: 'Account' },
+        { path: 'account.contracts.amount', label: 'Paid contract', where: paid },
+      ],
+    };
+    const { children } = load({ all: [{ all: [named, contracts] }] }, decoration) as GroupNode;
+    const branch = children[0] as GroupNode;
+    expect(branch.hoist?.label).toBe('Account');
+    const list = branch.children[1] as ArrayNode;
+    expect(list.hoist).toBeUndefined();
+    expect(rowFieldsOf(list)).toEqual(['amount', 'status']);
   });
 });

@@ -1,4 +1,4 @@
-import { facetBranchScope, selectorsApply } from '../../schema/decoration';
+import { facetBranchScope, selectorsApply, withoutFacets } from '../../schema/decoration';
 import { atomicWhenPreset } from './atomicWhenPreset';
 import { buildPlainGroup } from './buildPlainGroup';
 import { buildFacetRowsGroup, facetBlockOf } from './facetBlock';
@@ -14,12 +14,11 @@ import { modelLabel } from './scope';
 export const buildGroup = (site: NodeSite): GroupNode => {
   const { node, path, ctx, scope } = site;
   const isRoot = path.length === 0;
-  // A branch, a to-one relation shown as a scoped group, is always a nested one: at the root it
-  // would swap the whole picker to the branch's fields.
-  const facet = facetOf(site, isRoot);
+  const facet = facetOf(site);
   const branch = facet && facetBranchScope(scope.at, facet, ctx.surfaceOpts);
+  const decoration = scope.decoration && withoutFacets(scope.decoration);
   const inside: NodeSite = branch
-    ? { ...site, scope: { ...scope, fields: branch.fields, decoration: undefined } }
+    ? { ...site, scope: { ...scope, fields: branch.fields, decoration } }
     : site;
   const block = facet && branch && facetBlockOf(scope.at, facet, node);
   const hasSelectors = facet && branch && selectorsApply(scope.at, facet);

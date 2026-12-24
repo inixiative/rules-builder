@@ -1,6 +1,6 @@
 import type { Condition } from '@inixiative/json-rules';
 import { maxBy, partition, sortBy } from 'es-toolkit';
-import { isArrayNode } from '../../builder/nodes';
+import { isAggregateNode, isArrayNode } from '../../builder/nodes';
 import { groupChildren } from '../../core/tree';
 import type { ViewAt } from '../surface';
 import { canonicalKey, claimClauses, isLeadingPrefix } from './canonical';
@@ -55,9 +55,10 @@ const isCollectionNode = (
   return fieldsOf(rows).some((field) => columns.some((column) => matchesValueField(field, column)));
 };
 
+/** An aggregate is no path facet, though it may be over the same list. */
 const isPathFacetNode = (scope: ViewAt, facet: Facet, node: Condition): boolean => {
   const resolved = resolvePath(scope, facet.path);
-  if (!resolved) return false;
+  if (!resolved || isAggregateNode(node)) return false;
   if (resolved.kind === 'branch') return isBranchNode(facet, resolved.prefix, node);
   if (resolved.kind === 'collection') return isCollectionNode(facet, resolved, node);
   return fieldsOf([node])[0] === resolved.path && !isArrayNode(node);

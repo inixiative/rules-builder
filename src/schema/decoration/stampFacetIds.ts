@@ -1,21 +1,69 @@
 import type { Condition } from '@inixiative/json-rules';
-import { isArrayNode } from '../../builder/nodes';
-import { groupChildren, groupOperator } from '../../core/tree';
+import { isUndefined, mapValues, omitBy, pick } from 'es-toolkit';
+import { isAggregateNode, isArrayNode, isIfNode } from '../../builder/nodes';
+import { groupChildren, groupOperator, type SubConditionKey } from '../../core/tree';
 import { listRelationScopeAt, type ViewAt } from '../surface';
+import { facetAt } from './facetAt';
 import { scopedFacetId } from './facetId';
-import { matchFacet } from './matchFacet';
 import { normalizeFacetShape } from './normalizeFacetShape';
 import { isPreset } from './preset';
-import { scopedDecoration } from './scopedDecoration';
+import { modelFacets, withoutFacets } from './scopedDecoration';
 import type { Decoration, Facet } from './types';
 
 type Rec = Record<string, unknown>;
 
-const isMarked = (node: Condition): boolean => (node as Rec).__facetId !== undefined;
+/** Where a node stands: what its fields may name, and the facets it may be. */
+type Place = { scope: ViewAt; decoration: Decoration };
 
-const markedAs = (scope: ViewAt, facet: Facet, node: Condition): Condition => {
-  const marked: Rec = { ...(node as Rec), __facetId: scopedFacetId(scope, facet) };
-  return isMarked(node) ? node : (marked as Condition);
+const stampFacet = (node: Condition, facet: Facet, scope: ViewAt): Condition => {
+  if ((node as Rec).__facetId !== undefined) return node;
+  // A preset is its rule as written, so it has no other shape to be put in.
+  const shaped = isPreset(facet) ? node : normalizeFacetShape(scope, facet, node);
+  const stamped: Rec = { ...(shaped as Rec), __facetId: scopedFacetId(scope, facet) };
+  return stamped as Condition;
+};
+
+const stampKeys = (
+  node: Condition,
+  keys: SubConditionKey[],
+  stamp: (child: Condition) => Condition,
+): Condition => {
+  const rec = node as Rec;
+  const held = omitBy(pick(rec, keys), isUndefined);
+  return { ...rec, ...mapValues(held, (child) => stamp(child as Condition)) } as Condition;
+};
+
+/** The elements of the list a rule is over. Its model's facets are offered in an array rule's
+ *  `condition`, and none in a `filter` or in an aggregate. */
+const stampElements = (rule: Condition, { scope, decoration }: Place): Condition => {
+  const list = listRelationScopeAt(scope, (rule as { field?: string }).field);
+  if (!list) return rule;
+  const { mapName, modelName } = list.target;
+  const facets = isArrayNode(rule) ? modelFacets(decoration, mapName, modelName) : [];
+  const filtered = stampKeys(rule, ['filter'], (root) =>
+    stampFacetIds(root, list.at, withoutFacets(decoration)),
+  );
+  return stampKeys(filtered, ['condition'], (root) =>
+    stampFacetIds(root, list.at, { ...decoration, facets }),
+  );
+};
+
+const stampNode = (node: Condition, place: Place, isRoot = false): Condition => {
+  if (isIfNode(node))
+    return stampKeys(node, ['if', 'then', 'else'], (slot) => stampNode(slot, place));
+  const operator = groupOperator(node);
+  if (!operator && !isArrayNode(node) && !isAggregateNode(node)) return node;
+
+  const { scope, decoration } = place;
+  const facet = facetAt(scope, decoration, node, isRoot);
+  const stamped = facet ? stampFacet(node, facet, scope) : node;
+  if (facet && isPreset(facet)) return stamped;
+  if (!operator) return stampElements(stamped, place);
+  // No facet is offered inside a branch.
+  const inside = facet ? { scope, decoration: withoutFacets(decoration) } : place;
+  const children = groupChildren(stamped)?.map((child) => stampNode(child, inside));
+  const rebuilt: Rec = { ...(stamped as Rec), [operator]: children };
+  return rebuilt as Condition;
 };
 
 /**
@@ -23,29 +71,9 @@ const markedAs = (scope: ViewAt, facet: Facet, node: Condition): Condition => {
  * one (`__facetId`) and put in its shape, so that a node stays the facet it was as the rows beside
  * it change. A mark already there is kept, as is the `null` of a node the user detached. It lasts
  * the session: stripMeta drops it from what is saved, and a load searches again.
- *
- * An array rule's `condition` is read with its model's own facets. A `filter` and an aggregate have
- * none.
  */
 export const stampFacetIds = (
   condition: Condition,
   scope: ViewAt,
   decoration: Decoration,
-): Condition => {
-  const operator = groupOperator(condition);
-  if (!operator && !isArrayNode(condition)) return condition;
-  const facet = matchFacet(scope, decoration, condition);
-  // A preset is its rule as written, so nothing in it is put in another facet's shape.
-  if (facet && isPreset(facet)) return markedAs(scope, facet, condition);
-  const stampChild = (child: Condition) => stampFacetIds(child, scope, decoration);
-  const children = operator ? { [operator]: groupChildren(condition)?.map(stampChild) } : {};
-  const node = { ...(condition as Rec), ...children } as Rec as Condition;
-  const shaped = facet && !isMarked(node) ? normalizeFacetShape(scope, facet, node) : node;
-  const stamped = (facet ? markedAs(scope, facet, shaped) : node) as Rec;
-
-  const list = listRelationScopeAt(scope, stamped.field as string | undefined);
-  const own = list && scopedDecoration(decoration, list.target.mapName, list.target.modelName);
-  if (!own || stamped.condition === undefined) return stamped as Condition;
-  const elements = stampFacetIds(stamped.condition as Condition, list.at, own);
-  return { ...stamped, condition: elements } as Condition;
-};
+): Condition => stampNode(condition, { scope, decoration }, true);

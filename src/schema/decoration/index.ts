@@ -1,5 +1,6 @@
 export { branchFields, facetBranchScope } from './branchFields';
 export { describeFacets, surfaceOptionsWithLabels } from './describeFacets';
+export { facetAt } from './facetAt';
 export { facetElementLeaf } from './facetElementLeaf';
 export { facetId, scopedFacetId } from './facetId';
 export {
@@ -14,7 +15,7 @@ export { consumedTopFields, withFacetsFirst } from './pickerFields';
 export type { VariableSlot } from './preset';
 export { isPreset, presetSeed, variableSlots } from './preset';
 export { retargetTypedValueRows } from './retargetTypedValueRows';
-export { modelFacets, scopedDecoration } from './scopedDecoration';
+export { modelFacets, scopedDecoration, withoutFacets } from './scopedDecoration';
 export { selectorsApply } from './selectorClause';
 export { stampFacetIds } from './stampFacetIds';
 export { typedValueFieldFor } from './typedValue';

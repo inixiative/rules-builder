@@ -9,12 +9,17 @@ export const modelFacets = (
   decoration?.models?.[`${mapName}:${modelName}`] ?? decoration?.models?.[modelName] ?? [];
 
 /** The decoration with a model's own facets in place of the anchor's, for the elements of a list of
- *  it. `undefined` where it has none. */
+ *  it. */
 export const scopedDecoration = (
   decoration: Decoration | undefined,
   mapName: string,
   modelName: string,
-): Decoration | undefined => {
-  const facets = modelFacets(decoration, mapName, modelName);
-  return facets.length ? { ...decoration, facets } : undefined;
-};
+): Decoration | undefined =>
+  decoration && { ...decoration, facets: modelFacets(decoration, mapName, modelName) };
+
+/** The decoration where no facet is offered: in a branch, a `filter` or an aggregate. The lists
+ *  below still have their models' own. */
+export const withoutFacets = (decoration: Decoration): Decoration => ({
+  ...decoration,
+  facets: [],
+});
