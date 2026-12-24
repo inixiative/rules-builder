@@ -1,5 +1,6 @@
 import type { Condition } from '@inixiative/json-rules';
-import { groupOperator } from '../../core/tree';
+import { isArrayNode } from '../../builder/nodes';
+import { groupChildren, groupOperator } from '../../core/tree';
 import { listRelationScopeAt, type ViewAt } from '../surface';
 import { scopedFacetId } from './facetId';
 import { matchFacet } from './matchFacet';
@@ -8,44 +9,40 @@ import { isPreset } from './preset';
 import { scopedDecoration } from './scopedDecoration';
 import type { Decoration } from './types';
 
+type Rec = Record<string, unknown>;
+
+const stampNode = (scope: ViewAt, decoration: Decoration, node: Condition): Condition => {
+  const facet = matchFacet(scope, decoration, node);
+  if (!facet) return node;
+  const shaped = isPreset(facet) ? node : normalizeFacetShape(scope, facet, node);
+  return { ...(shaped as Rec), __facetId: scopedFacetId(scope, facet) } as Rec as Condition;
+};
+
 /**
- * Ingest pass: stamp every recognizable node with its facet's id — `__facetId`,
- * the node's own session facet state (id = attached; `null` = detached to raw;
- * absent = open to search). Stamping pins recognition by id for the session, so
- * a node's facet-hood can't silently re-derive differently as siblings change.
- * Already-stamped (including detached) nodes pass through untouched. Session
- * meta only: stripMeta drops the key before `value` emits, so a saved rule
- * always reloads via a fresh search. Stamps are scope-qualified. The walk
- * re-anchors at each array node's `condition` with the related model's own
- * facets; `filter` and aggregate windows carry no facet machinery.
+ * A condition entering the builder, with each group and array rule that is a facet marked as that
+ * one (`__facetId`) and put in its shape, so that a node stays the facet it was as the rows beside
+ * it change. A mark already there is kept, as is the `null` of a node the user detached. It lasts
+ * the session: stripMeta drops it from what is saved, and a load searches again.
+ *
+ * An array rule's `condition` is read with its model's own facets. A `filter` and an aggregate have
+ * none.
  */
 export const stampFacetIds = (
   condition: Condition,
   scope: ViewAt,
   decoration: Decoration,
 ): Condition => {
-  if (!condition || typeof condition !== 'object') return condition;
-  let next = { ...(condition as Record<string, unknown>) };
   const operator = groupOperator(condition);
-  if (operator)
-    next[operator] = (next[operator] as Condition[]).map((c) =>
-      stampFacetIds(c, scope, decoration),
-    );
-  if ((operator !== undefined || 'arrayOperator' in next) && next.__facetId === undefined) {
-    const facet = matchFacet(scope, decoration, next as Condition);
-    if (facet) {
-      if (!isPreset(facet))
-        next = normalizeFacetShape(scope, facet, next as Condition) as Record<string, unknown>;
-      next.__facetId = scopedFacetId(scope, facet);
-    }
-  }
-  // Re-anchor after normalization so inner nodes stamp at final positions.
-  if ('arrayOperator' in next && next.condition !== undefined) {
-    const rel = listRelationScopeAt(scope, next.field as string | undefined);
-    const scoped = rel
-      ? scopedDecoration(decoration, rel.target.mapName, rel.target.modelName)
-      : undefined;
-    if (rel && scoped) next.condition = stampFacetIds(next.condition as Condition, rel.at, scoped);
-  }
-  return next as Condition;
+  if (!operator && !isArrayNode(condition)) return condition;
+  const stampChild = (child: Condition) => stampFacetIds(child, scope, decoration);
+  const children = operator ? { [operator]: groupChildren(condition)?.map(stampChild) } : {};
+  const node = { ...(condition as Rec), ...children } as Rec as Condition;
+  const isMarked = (node as Rec).__facetId !== undefined;
+  const stamped = (isMarked ? node : stampNode(scope, decoration, node)) as Rec;
+
+  const list = listRelationScopeAt(scope, stamped.field as string | undefined);
+  const own = list && scopedDecoration(decoration, list.target.mapName, list.target.modelName);
+  if (!own || stamped.condition === undefined) return stamped as Condition;
+  const elements = stampFacetIds(stamped.condition as Condition, list.at, own);
+  return { ...stamped, condition: elements } as Condition;
 };

@@ -7,83 +7,49 @@ import type {
 } from '@inixiative/json-rules';
 import type { Decor, DecorationLabels } from '../decor';
 
-/** A selector row of a path facet: a dropdown on `field` instead of a hardcoded path. */
+/** A field a facet's user picks from a dropdown of its own, above the rows. */
 export type FacetSelector = {
   field: string;
   label?: string;
   anyLabel?: string;
 };
 
-/**
- * Typed value field mapping for a single-hop collection facet: when a picked
- * selector option carries a value-type key on `keyBy` (one of the selector
- * field's `groupBy` axes), `types` maps that key to the element value field
- * holding values of that type (e.g. `{ number: 'valueNumber', date: 'valueDate',
- * json: 'valueJson' }`). No pick, a multi-pick, or an unlisted key keeps the
- * facet path's own value field.
- */
+/** Which element column a facet's rows compare, by the type of the option picked in a selector:
+ *  `keyBy` is the axis of the selector field's `groupBy` that holds the type, and `types` names the
+ *  column for each (`{ number: 'valueNumber', date: 'valueDate' }`). With no one option picked, or a
+ *  type not listed, it is the facet path's own column. */
 export type FacetTypedValue = {
   keyBy: string;
   types: Record<string, string>;
 };
 
 /**
- * A named entry moved up to the builder's root selector. Two forms:
+ * A named entry in the builder's picker. It changes what is offered and shown, never the rule: what
+ * it writes is what the engine runs, and a saved rule that is one of the facets shows as it.
  *
- * **Path facet** — a pre-traversed entry point. `path` is dotted from the lens
- * anchor and may traverse any number of to-one relations (including `map:Model`
- * bridges). Its shape decides the kind:
- *  - reaches a scalar/enum through only to-one hops → a **leaf**: `{ field: path }`.
- *  - crosses a *list* relation → a **collection**: a top-level array node (a
- *    scalar operator over a list path silently mis-evaluates, so it must be a node).
+ * With a `path`, dotted from the scope it is offered at, it is one of:
+ *  - a **leaf**, a value reached through to-one relations: `{ field: path }`;
+ *  - a **branch**, a to-one relation: a group of rules on that relation's fields;
+ *  - a **collection**, once the path crosses a list: an array rule, since an operator on a value
+ *    behind a list would misread it.
  *
- * Plus, on a path facet:
- *  - `where` — **fixed**, non-editable, the facet's *identity*. It sits on the model
- *    its fields reference (where the path travels to), as the leading condition(s),
- *    and it is the only thing rehydration reverse-matches on. For EAV this is the
- *    `key = 'nps'` that makes the list read as one field "NPS".
- *  - `defaultWhere` — the **array-traversal layer**: one {@link ArrayOperator} per
- *    array boundary the path crosses to reach that model. Its length must equal the
- *    path's array-traversal count ({@link validateDecoration} enforces it); each
- *    defaults to `any` (the "contains" semantic). Editable defaults, not identity.
- *  - `kind` overrides an untyped `value` column.
- *
- * **Preset facet** — `condition` instead of `path`: a named alias for a *complete*
- * pre-authored `Condition` (e.g. "Mature" = arr > 1M AND employees > 500 AND …).
- * Selecting it drops the whole condition in as one **atomic** node — no field,
- * operator, or value pickers; it just *is* a rule. A saved node equal to the
- * condition collapses back to the name.
- *
- * A preset may leave value slots to the author: a leaf (or an aggregate rule)
- * carrying {@link Variable} in its value-source position — `variable` beside
- * `value` / `path` / `bind`, mutually exclusive with them — is a slot the user
- * fills through the card while everything around it stays fixed. Inserting fills
- * each slot with its `default` (an open slot inserts with no value source — the
- * save gate blocks until filled); recognition accepts any value source at a slot
- * and exact equality everywhere else. `{ bind }` in a template is NOT a slot: the
- * server fills it, the user never sees it. Zero variables is the plain atomic case.
- *
- * Purely presentational — the emitted rule is exactly what the engine runs.
+ * With a `condition`, it is a **preset**: a whole rule under one name, with nothing to edit but the
+ * values it leaves to the user as a {@link Variable}.
  */
 export type Facet = {
   path?: string;
+  /** The clauses that make a rule this facet, fixed and hidden: `key = 'nps'` makes a list of custom
+   *  fields the one field "NPS". They read the model the path leads to. */
   where?: Condition;
+  /** The operator a new rule starts with at each list the path crosses, `any` for one not given. */
   defaultWhere?: ArrayOperator[];
+  /** The kind of a collection's value column, where the column itself is untyped. */
   kind?: FieldKind;
-  /** Declared inner selector rows (e.g. the field picker inside a source
-   *  container): ordinary editable conditions on these fields that a renderer
-   *  draws as dedicated dropdowns ("Field: [Any ▾]") instead of hardcoding the
-   *  paths. Surfaced verbatim on a matched node. Options for the row come from
-   *  the field's own source; a grouped value leaf pins off these siblings.
-   *  Path facets only — a preset's editable slots are its variables. */
+  /** The fields picked from dropdowns above the rows. For a branch, or a path over one list. */
   selectors?: FacetSelector[];
-  /** Maps a picked selector option's value-type key to the typed element value
-   *  field holding values of that type (e.g. `value`, `valueNumber`, `valueDate`).
-   *  Single-hop collection facets with selectors only. */
+  /** For a path over one list, with selectors. */
   typedValue?: FacetTypedValue;
-  /** A preset: the complete pre-authored condition this facet aliases, its value
-   *  slots optionally marked with {@link Variable}. When set, `path` and the
-   *  traversal fields are ignored. */
+  /** Makes the facet a preset, whose path and what goes with one are not read. */
   condition?: FacetCondition;
 } & Decor;
 
@@ -97,44 +63,28 @@ type Templated<T> = T extends string | number | boolean | null | undefined | Dat
           : unknown)
       : T;
 
-/** What a preset facet's `condition` is: a `Condition` whose rules (leaf or
- *  aggregate — anything with a `field`) may carry `variable` in their value-source
- *  position. A plain `Condition` is one; a template with slots is not a valid rule
- *  until {@link presetSeed} instantiates it, which is the only place it becomes a
- *  `Condition` again. */
+/** A `Condition` in which a rule may carry `variable` instead of its value source. It is a rule only
+ *  once {@link presetSeed} has filled those in. */
 export type FacetCondition = Templated<Condition>;
 
-/**
- * A value slot in a preset template — the value domain only. Everything else
- * lives where it already does: the control's label is the leaf's field decor,
- * option prose is the field's `values`, the value shape comes from the operator, the
- * allowed set from the lens.
- */
+/** A value a preset leaves to the user. What it is called, and the values its field allows, come
+ *  from the field and the lens. */
 export type Variable = {
-  /** What the slot starts as; absent = an open slot (required at save). A literal
-   *  `RuleValue` / `DateExpr` only — never a `bind` or `path` (the engine can't
-   *  resolve one nested in `value`, and a sibling one fails validation). */
+  /** What it starts as: a literal, never a `bind` or a `path`. Without one the rule starts blank, and
+   *  is not valid until it is filled. */
   default?: RuleValue | DateExpr;
-  /** A curated list of what the slot may be. For an enum/sourced field it must be
-   *  a subset of the lens's set ({@link validateDecoration} checks). A saved value
-   *  outside the list is shown untouched. */
+  /** The values to choose from, each one the lens allows. A saved value outside them still shows. */
   options?: (RuleValue | DateExpr)[];
-  /** Bounds on a numeric slot — a builder-side gate, the engine doesn't care. */
+  /** Bounds for a renderer's number input. Nothing here holds a value to them. */
   range?: { min?: number; max?: number; step?: number };
 };
 
-/**
- * A display decoration over a lens: hoisted facets plus model-rooted and anchor-rooted
- * relabeling. It renames and reorders what the builder *offers*; it never changes
- * what the lens admits or what the engine runs. Validate it with
- * {@link validateDecoration} so its facets can never collide on rehydration.
- */
+/** How a lens is presented: the facets offered, and the labels of its models and fields. It never
+ *  changes what the lens admits or what the engine runs. Check one with {@link validateDecoration}. */
 export type Decoration = {
   facets: Facet[];
-  /** Per-model facets, keyed `map:Model` or `Model` (`map:Model` wins). Applied
-   *  natively wherever an array `condition` surface for that model is built —
-   *  paths relative to the model, so every facet is single-hop at its level.
-   *  Never at the anchor root, in `filter` subtrees, or aggregate windows. */
+  /** A model's own facets, by `map:Model` or `Model` (`map:Model` wins), offered in the `condition`
+   *  of any array rule over that model. Not at the anchor, in a `filter` or in an aggregate. */
   models?: Record<string, Facet[]>;
   labels?: DecorationLabels;
 };

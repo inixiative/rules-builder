@@ -1,59 +1,60 @@
 import type { Condition } from '@inixiative/json-rules';
+import { groupChildren, groupOperator } from '../../core/tree';
 import type { ViewAt } from '../surface';
 import { isLeadingPrefix } from './canonical';
-import { selectorClauseAt, selectorsApply } from './selectorClause';
+import { selectorClauseField, selectorsApply } from './selectorClause';
 import type { Facet } from './types';
 
-/** A `where` may be a single condition or an `all` group — normalize to the flat
- *  list of leading conditions it contributes. */
+/** The clauses a fixed `where` holds a rule to: those of an `all`, else the one condition. */
 export const whereConditions = (where: Condition | undefined): Condition[] => {
   if (!where) return [];
-  const all = (where as { all?: Condition[] }).all;
-  return Array.isArray(all) ? all : [where];
+  return groupOperator(where) === 'all' ? (groupChildren(where) ?? []) : [where];
 };
 
-/** How many of a matched `node`'s leading conditions are the facet's fixed `where`
- *  (0 when it isn't at this node — e.g. an upstream traversal node whose `where`
- *  lives deeper). A renderer hides exactly this many. Reads an array node's
- *  `condition.all` or a group's own `all`/`any`. */
-export const leadingWhereCount = (facet: Facet, node: Condition): number => {
-  const lead = whereConditions(facet.where);
-  if (lead.length === 0) return 0;
-  const rec = node as { condition?: Condition; all?: Condition[] };
-  // Identity counts only inside an `all` compound — in an `any`, the clause is a
-  // disjunct, not identity.
-  const conds = rec.condition
-    ? ((rec.condition as { all?: Condition[] }).all ?? [])
-    : (rec.all ?? []);
-  return isLeadingPrefix(lead, conds) ? lead.length : 0;
+/** The group a facet's clauses stand in: an array rule's `condition`, or a branch's own node. */
+export const blockOf = (node: Condition): Condition =>
+  (node as { condition?: Condition }).condition ?? node;
+
+/** The clauses of an `all`. Of an `any` there are none: each of its clauses is an alternative, not
+ *  what the rule is about, so none makes the rule a facet. */
+export const conjoinedClauses = (block: Condition | undefined): Condition[] =>
+  (block !== undefined && groupOperator(block) === 'all' && groupChildren(block)) || [];
+
+const whereCountIn = (facet: Facet, clauses: Condition[]): number => {
+  const where = whereConditions(facet.where);
+  return isLeadingPrefix(where, clauses) ? where.length : 0;
 };
 
-/** {@link leadingWhereCount} generalized to the full identity block: the fixed
- *  `where` prefix plus — immediately after it — the first clause per declared
- *  selector field. A selector clause is identity the `where` machinery can't see
- *  (it's user-picked data, not decoration), yet absorbing it into an `any` breaks
- *  the facet's meaning exactly the same way — "answered the question at all OR
- *  gave one of these answers". Duplicate clauses on a selector field stay
- *  ordinary rows (only the first is the selector's own knob). Where selectors
- *  don't apply ({@link selectorsApply} — multi-hop collections, presets), this
- *  is exactly {@link leadingWhereCount}. */
+/** The selector field each clause is the pick of. The fixed `where` is not the user's, even on a
+ *  selector's field, and the last clause is always a row: a block in shape ends with the rows. */
+export const pickedFields = (facet: Facet, clauses: Condition[]): (string | undefined)[] => {
+  const whereCount = whereCountIn(facet, clauses);
+  return clauses.map((clause, i) =>
+    i < whereCount || i === clauses.length - 1 ? undefined : selectorClauseField(facet, clause),
+  );
+};
+
+/** How many clauses lead the rows: the fixed `where`, then the first pick of each selector field. A
+ *  second pick on a field is a row, or it would be hidden with nothing to show it. */
+export const identityCountIn = (facet: Facet, clauses: Condition[]): number => {
+  const whereCount = whereCountIn(facet, clauses);
+  const picked = pickedFields(facet, clauses);
+  const firstRow = picked.findIndex(
+    (field, i) => i >= whereCount && (field === undefined || picked.indexOf(field) < i),
+  );
+  return firstRow < 0 ? clauses.length : firstRow;
+};
+
+/** How many of a matched `node`'s leading clauses are the facet's fixed `where`. A renderer hides
+ *  exactly this many. */
+export const leadingWhereCount = (facet: Facet, node: Condition): number =>
+  whereCountIn(facet, conjoinedClauses(blockOf(node)));
+
+/** {@link leadingWhereCount} and the picked selectors after it: every clause that makes the node
+ *  the facet, and so stands outside the rows a user groups and toggles. */
 export const leadingIdentityCount = (scope: ViewAt, facet: Facet, node: Condition): number => {
-  if (!selectorsApply(scope, facet)) return leadingWhereCount(facet, node);
-  const whereLead = whereConditions(facet.where);
-  const rec = node as { condition?: Condition; all?: Condition[] };
-  // Identity counts only inside an `all` compound — in an `any`, the clauses are
-  // disjuncts, not identity.
-  const conds = rec.condition
-    ? ((rec.condition as { all?: Condition[] }).all ?? [])
-    : (rec.all ?? []);
-  if (whereLead.length > 0 && !isLeadingPrefix(whereLead, conds)) return 0;
-  let count = whereLead.length;
-  const seen = new Set<string>();
-  while (count < conds.length) {
-    const field = selectorClauseAt(facet, conds, count);
-    if (field === undefined || seen.has(field)) break;
-    seen.add(field);
-    count += 1;
-  }
-  return count;
+  const clauses = conjoinedClauses(blockOf(node));
+  const whereCount = whereCountIn(facet, clauses);
+  const isWhole = whereCount === whereConditions(facet.where).length;
+  return isWhole && selectorsApply(scope, facet) ? identityCountIn(facet, clauses) : whereCount;
 };

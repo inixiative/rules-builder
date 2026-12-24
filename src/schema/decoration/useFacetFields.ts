@@ -4,9 +4,8 @@ import { describeFacets } from './describeFacets';
 import type { Decoration } from './types';
 import { validateDecoration } from './validateDecoration';
 
-/** Memoized hook form of {@link describeFacets} at the view's anchor. In dev, surfaces
- *  {@link validateDecoration} violations as a `console.warn` so the collision-free
- *  invariant is enforced by the API, not just the docs. */
+/** {@link describeFacets} at the view's anchor, memoized. Outside production it warns of whatever
+ *  {@link validateDecoration} finds. */
 export const useFacetFields = (
   view: LensView,
   decoration: Decoration | undefined,

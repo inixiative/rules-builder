@@ -1,6 +1,10 @@
 import type { Condition } from '@inixiative/json-rules';
 
-export type RulePathSegment = number | 'if' | 'then' | 'else' | 'condition' | 'filter';
+/** The keys of a rule that each hold one condition. */
+export const SUB_CONDITION_KEYS = ['condition', 'filter', 'if', 'then', 'else'] as const;
+export type SubConditionKey = (typeof SUB_CONDITION_KEYS)[number];
+
+export type RulePathSegment = number | SubConditionKey;
 export type RulePath = RulePathSegment[];
 
 type CondObject = Exclude<Condition, boolean>;
