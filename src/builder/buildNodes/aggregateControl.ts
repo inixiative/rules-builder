@@ -5,16 +5,16 @@ import {
 } from '@inixiative/json-rules';
 import { withValueSource } from '../../core/valueSource';
 import { AGGREGATE_MODE_LABELS } from '../../schema/aggregateModeLabels';
+import { readsColumn, withAggregate } from './aggregateColumn';
 import { columnCompilesToPrisma, modeReadsColumn } from './aggregateMode';
 import type { Rec } from './context';
 import type { AggregateControl } from './controls';
 import { fieldOptions } from './fieldOptions';
-import { fitAggregate } from './fitAggregate';
+import { fitAggregateComparison } from './fitAggregateComparison';
 import { targetsOf } from './issues';
 import { commitNode, type NodeSite } from './nodeSite';
 import { operatorOptions } from './operatorOptions';
 import { type AggregateList, readAggregate } from './readAggregate';
-import { readsColumn } from './readsColumn';
 import { valueShapeOf, withOperator } from './ruleOperator';
 import { sharedValueControl, valueOptionsOf } from './sharedValueControl';
 
@@ -33,11 +33,10 @@ export const aggregateControl = (site: NodeSite, list: AggregateList): Aggregate
   const operator = rec.operator as string | undefined;
   const reading = readAggregate(rec, list);
   const { mode, aggregatedField, kind } = reading;
-  const edit = (change: { mode?: AggregateMode; field?: string }) =>
-    commitNode(
-      site,
-      fitAggregate(site, { ...rec, aggregate: { ...aggregate, mode, ...change } }, list),
-    );
+  const edit = (change: { mode?: AggregateMode; field?: string }) => {
+    const edited = withAggregate(site, { ...aggregate, mode, ...change }, list);
+    commitNode(site, fitAggregateComparison(rec, edited, list));
+  };
 
   const columns = list.elementFields?.filter((f) => modeReadsColumn(f, mode)) ?? [];
   const options = fieldOptions(columns).map((option, i) => ({

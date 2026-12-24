@@ -580,15 +580,19 @@ describe('buildRoot — a pick: the values the window of an aggregate rule picks
     expect(unparsed.aggregate?.field.valid).toBe(false);
   });
 
-  test('a coerceType that goes takes the column only it could read', () => {
+  test('a new mode keeps the coerceType it takes, and drops a column only that could read', () => {
     const parsed = aggRule({ aggregate: { mode: 'sum', field: 'label' }, coerceType: 'Float' });
     agg(parsed).setMode('avg');
-    const [next] = (committed as { all: Record<string, unknown>[] }).all;
-    expect(next.aggregate).toEqual({ mode: 'avg' });
-    expect(next).not.toHaveProperty('coerceType');
+    expect((committed as { all: unknown[] }).all[0]).toMatchObject({
+      aggregate: { mode: 'avg', field: 'label' },
+      coerceType: 'Float',
+      value: 1000,
+    });
 
-    agg(parsed).setMode('sum');
-    expect(committed).toEqual(parsed);
+    agg(pickRule({ coerceType: 'DateTime' })).setMode('sum');
+    const [next] = (committed as { all: Record<string, unknown>[] }).all;
+    expect(next.aggregate).toEqual({ mode: 'sum' });
+    expect(next).not.toHaveProperty('coerceType');
   });
 
   test('a column json-rules takes stays when the window changes', () => {

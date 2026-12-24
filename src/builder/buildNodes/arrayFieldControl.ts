@@ -5,10 +5,10 @@ import { commitRuleForField } from './commitRuleForField';
 import type { Rec } from './context';
 import type { FieldControl } from './controls';
 import { scopeFieldOptions } from './fieldOptions';
-import { fitAggregate } from './fitAggregate';
+import { fitAggregateComparison } from './fitAggregateComparison';
 import type { ListField } from './listField';
 import { commitNode, type NodeSite } from './nodeSite';
-import type { AggregateList } from './readAggregate';
+import { type AggregateList, readAggregate } from './readAggregate';
 import { locateField } from './scope';
 
 export const arrayFieldControl = (
@@ -26,8 +26,13 @@ export const arrayFieldControl = (
         return commitRuleForField(site, picked);
       // Another relation's elements have other columns: the aggregate stays with its comparison,
       // and its column, window and condition go with the old list.
-      const kept = { ...pick(rec, ['aggregate', 'operator', '__id']), ...valueSourceOf(rec) };
-      commitNode(site, fitAggregate(site, { ...kept, field: picked }, list, { elementFields: [] }));
+      const edited = {
+        aggregate: { mode: readAggregate(rec, list).mode },
+        ...pick(rec, ['operator', '__id']),
+        ...valueSourceOf(rec),
+        field: picked,
+      };
+      commitNode(site, fitAggregateComparison(rec, edited, list, { elementFields: [] }));
     },
     valid: field !== undefined,
   };

@@ -7,7 +7,7 @@ import { buildGroup } from './buildGroup';
 import type { Rec } from './context';
 import type { WindowControl } from './controls';
 import { fieldOptions } from './fieldOptions';
-import { fitAggregate } from './fitAggregate';
+import { fitAggregateComparison } from './fitAggregateComparison';
 import { targetIssues } from './issues';
 import { commitNode, type NodeSite } from './nodeSite';
 import type { ArrayNode } from './nodeTypes';
@@ -41,7 +41,7 @@ const windowControl = (site: NodeSite, elements: Scope, list: AggregateList): Wi
     // `take` decides whether a pick is one value or a list.
     setTake: (take) => {
       const next = withKey(rec, 'take', take);
-      commitNode(site, isAggregateNode(site.node) ? fitAggregate(site, next, list) : next);
+      commitNode(site, isAggregateNode(site.node) ? fitAggregateComparison(rec, next, list) : next);
     },
     skip: rec.skip as number | undefined,
     setSkip: (skip) => commitNode(site, withKey(rec, 'skip', skip)),

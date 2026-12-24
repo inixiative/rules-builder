@@ -1,5 +1,5 @@
-import type { Condition } from '@inixiative/json-rules';
-import { pick } from 'es-toolkit';
+import type { AggregateMode, Condition } from '@inixiative/json-rules';
+import { omit, pick } from 'es-toolkit';
 import { describeFieldPath, type ViewAt } from '../../schema/surface';
 import type { Rec } from './context';
 import { lensIssues } from './issues';
@@ -28,4 +28,24 @@ export const readsColumn = (
   };
   const named = column ?? rule.field;
   return !lensIssues(site, alone as Rec as Condition).some((issue) => issue.path === named);
+};
+
+/** An aggregate rule under another mode or over another column. `coerceType`, which says how the old
+ *  column is read, stays with it while the mode takes it; a column the mode cannot read goes. */
+export const withAggregate = (
+  site: NodeSite,
+  aggregate: { mode: AggregateMode; field?: string },
+  list: AggregateList,
+): Rec => {
+  const rec = site.node as Rec;
+  const asAuthored: Rec = { ...rec, aggregate };
+  const asStored = omit(asAuthored, ['coerceType']);
+  const isSameColumn = aggregate.field === (rec.aggregate as Rec | undefined)?.field;
+  const readings = isSameColumn ? [asAuthored, asStored] : [asStored];
+  return (
+    readings.find((reading) => readsColumn(site, reading, list)) ?? {
+      ...asStored,
+      aggregate: { mode: aggregate.mode },
+    }
+  );
 };
