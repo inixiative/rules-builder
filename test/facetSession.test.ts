@@ -24,7 +24,7 @@ const map: FieldMap = {
     User: { fields: { age: number, account: to('Account'), orders: to('Order', true) } },
     Account: { fields: { owner: to('Owner'), region: to('Region'), name: text, tier: text } },
     Owner: { fields: { name: text, email: text } },
-    Region: { fields: { code: text, name: text } },
+    Region: { fields: { code: text, name: text, shops: to('Item', true) } },
     Order: { fields: { code: text, status: text, buyer: to('Account'), items: to('Item', true) } },
     Item: { fields: { sku: text, status: text } },
   },
@@ -118,9 +118,20 @@ describe('a branch without a fixed where', () => {
     expect(rule.node().selectorClauses).toBeUndefined();
     expect((rule.node().children[0] as LeafNode).field?.value).toBe('account.owner.email');
   });
+
+  test('starts as a pick where every column has a dropdown, not on a list', () => {
+    const selectors = [{ field: 'account.region.code' }, { field: 'account.region.name' }];
+    const region: Facet = { path: 'account.region', label: 'Region', selectors };
+    const rule = open({ facets: [region] }, is('age', 5));
+    rule.node<LeafNode>().field?.set('account.region');
+    expect(labelOf(rule.node())).toBe('Region');
+    rule.node().setSelectorClause?.('account.region.code', 'EU');
+    expect(labelOf(rule.node())).toBe('Region');
+    expect(rule.saved()).toEqual({ all: [is('account.region.code', 'EU'), { all: [] }] });
+  });
 });
 
-test('a facet attached again is the one it was, with another it could become beside it', () => {
+test('a facet attached again stays that one when its rows move to where another is', () => {
   const facets: Facet[] = [
     { path: 'account.owner', label: 'Owner' },
     { path: 'account', label: 'Account' },

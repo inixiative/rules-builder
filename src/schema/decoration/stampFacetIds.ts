@@ -20,7 +20,7 @@ type Rec = Record<string, unknown>;
 
 /** Where a node stands: the scope its fields are read in, those around it, and the facets it may
  *  be. */
-export type Place = { scope: ViewAt; ancestors: ViewAt[]; decoration: Decoration };
+type Place = { scope: ViewAt; ancestors: ViewAt[]; decoration: Decoration };
 
 const stampFacet = (node: Condition, facet: Facet, scope: ViewAt): Condition => {
   if ((node as Rec).__facetId !== undefined) return node;

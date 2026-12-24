@@ -15,7 +15,8 @@ const seedBlock = (facet: Facet, column: BuilderField | undefined): Condition =>
   return { all: identity.length ? [...identity, { all: rows }] : rows };
 };
 
-/** A branch's block starts on the first field without a dropdown, where a row would be a pick. */
+/** A branch's block starts on the first column without a dropdown, since a row on one with it is a
+ *  pick. */
 export const branchSeed = (
   facet: Facet,
   { prefix, targetAt }: BranchResolved,
@@ -23,10 +24,8 @@ export const branchSeed = (
 ): Condition => {
   const selected = facet.selectors?.map(({ field }) => field) ?? [];
   const fields = branchFields(targetAt, prefix, opts);
-  return seedBlock(
-    facet,
-    fields.find(({ name }) => !selected.includes(name)),
-  );
+  const unselected = fields.find(({ name, isList }) => !isList && !selected.includes(name));
+  return seedBlock(facet, unselected ?? fields[0]);
 };
 
 /** One array rule per list the path crosses, each under the next of the facet's operators, around
