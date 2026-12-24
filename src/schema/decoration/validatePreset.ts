@@ -1,15 +1,16 @@
 import type { Condition } from '@inixiative/json-rules';
 import { combinations, isEqual, isSubsetWith } from 'es-toolkit';
 import { getNode, type RulePath } from '../../core/tree';
-import { listRelationScopeAt, type ViewAt } from '../surface';
+import type { ViewAt } from '../surface';
 import { canonicalKey } from './canonical';
 import { columnAt } from './columnAt';
 import { facetId } from './facetId';
 import { isAdmittedAt } from './isAdmittedAt';
-import { fillSlots, maskAt, presetSeed, templateOf, variableSlots } from './preset';
+import { fillSlots, fillVariables, presetSeed, templateOf, variableSlots } from './preset';
 import type { Facet } from './types';
 
-type RuleAt = { field?: string; aggregate?: unknown };
+const ruleAt = (template: Condition, path: RulePath) =>
+  getNode(template, path) as { field?: string; aggregate?: unknown };
 
 /** The values the field of the rule at `path` offers where that rule stands, its fetched ones
  *  included, which the lens does not know. `undefined` where it offers any. */
@@ -18,16 +19,15 @@ const offeredAt = (
   template: Condition,
   path: RulePath,
 ): readonly string[] | undefined => {
-  const at = path.reduce<ViewAt | undefined>((outer, segment, i) => {
-    if (segment !== 'condition' && segment !== 'filter') return outer;
-    const { field } = getNode(template, path.slice(0, i)) as RuleAt;
-    return outer && listRelationScopeAt(outer, field)?.at;
-  }, scope);
-  const { field, aggregate } = getNode(template, path) as RuleAt;
-  return at && field && aggregate === undefined ? columnAt(at, field)?.enumValues : undefined;
+  const lists = path.flatMap((segment, i) =>
+    segment === 'condition' || segment === 'filter' ? ruleAt(template, path.slice(0, i)).field : [],
+  );
+  const { field, aggregate } = ruleAt(template, path);
+  if (aggregate !== undefined) return undefined;
+  return columnAt(scope, [...lists, field].join('.'))?.enumValues;
 };
 
-const nameOf = (preset: Facet): string => preset.label ?? facetId(preset);
+export const nameOf = (facet: Facet): string => facet.label ?? facetId(facet);
 
 /** What is wrong with one preset: it must be a rule the lens admits as it is inserted, and with each
  *  option of each variable. */
@@ -52,7 +52,7 @@ export const presetViolations = (scope: ViewAt, preset: Facet): string[] => {
       );
       const isOffered = !offered || typeof option !== 'string' || offered.includes(option);
       if (isOffered && isAdmittedAt(scope, rule)) continue;
-      const { field } = getNode(template, path) as RuleAt;
+      const { field } = ruleAt(template, path);
       violations.push(
         `preset '${name}' option ${JSON.stringify(option)} at '${field}' is not allowed by the lens`,
       );
@@ -70,9 +70,8 @@ const isAmbiguous = ([one, other]: Facet[]): boolean => {
   );
   if (isSubsetWith(paths, otherPaths, isEqual) || isSubsetWith(otherPaths, paths, isEqual))
     return false;
-  const either = [...paths, ...otherPaths];
-  const [body, otherBody] = [one, other].map((preset) => maskAt(templateOf(preset), either));
-  return canonicalKey(body) === canonicalKey(otherBody);
+  const rule = fillVariables(templateOf(one), templateOf(other));
+  return canonicalKey(fillVariables(templateOf(other), rule)) === canonicalKey(rule);
 };
 
 export const ambiguousPresetViolations = (presets: Facet[]): string[] =>

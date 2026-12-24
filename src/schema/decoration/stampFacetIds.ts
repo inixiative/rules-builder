@@ -1,5 +1,5 @@
 import type { Condition } from '@inixiative/json-rules';
-import { isUndefined, mapValues, omitBy, pick } from 'es-toolkit';
+import { mapValues } from 'es-toolkit';
 import { isAggregateNode, isArrayNode, isIfNode } from '../../builder/nodes';
 import { groupChildren, groupOperator, type SubConditionKey } from '../../core/tree';
 import { listRelationScopeAt, type ViewAt } from '../surface';
@@ -29,11 +29,10 @@ const stampKeys = (
   node: Condition,
   keys: SubConditionKey[],
   stamp: (child: Condition) => Condition,
-): Condition => {
-  const rec = node as Rec;
-  const held = omitBy(pick(rec, keys), isUndefined);
-  return { ...rec, ...mapValues(held, (child) => stamp(child as Condition)) } as Condition;
-};
+): Condition =>
+  mapValues(node as Rec, (child, key) =>
+    keys.some((sub) => sub === key) && child !== undefined ? stamp(child as Condition) : child,
+  ) as Condition;
 
 /** The elements of the list a rule is over. Its model's facets are offered in an array rule's
  *  `condition`, and none in a `filter` or in an aggregate. */
@@ -65,11 +64,9 @@ const stampNode = (node: Condition, place: Place, isRoot = false): Condition => 
   const stamped = facet ? stampFacet(node, facet, scope) : node;
   if (facet && isPreset(facet)) return stamped;
   if (!operator) return stampElements(stamped, place, facet);
-  // No facet is offered inside a branch.
   const inside = facet ? { scope, decoration: withoutFacets(decoration) } : place;
   const children = groupChildren(stamped)?.map((child) => stampNode(child, inside));
-  const rebuilt: Rec = { ...(stamped as Rec), [operator]: children };
-  return rebuilt as Condition;
+  return { ...(stamped as Rec), [operator]: children } as Condition;
 };
 
 /**

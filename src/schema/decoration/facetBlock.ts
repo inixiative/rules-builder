@@ -1,7 +1,7 @@
 import type { Condition } from '@inixiative/json-rules';
 import { groupChildren, groupOperator } from '../../core/tree';
 import type { ViewAt } from '../surface';
-import { blockOf, facetParts, leadingIdentityCount, leadingWhereCount } from './identity';
+import { blockOf, facetParts, leadingIdentityCount } from './identity';
 import type { Facet } from './types';
 
 /** A facet's rule in its canonical shape: the clauses that make it the facet (its fixed `where`,
@@ -23,8 +23,7 @@ export const facetBlockOf = (
   const rowsIndex = leadingIdentityCount(scope, facet, node);
   const rows = clauses[rowsIndex];
   if (rowsIndex === 0 || clauses.length !== rowsIndex + 1 || !groupOperator(rows)) return undefined;
-  const whereCount = leadingWhereCount(facet, node);
-  const { picks } = facetParts(facet, clauses);
-  const selectorClauses = picks.map((pick, i) => ({ ...pick, index: whereCount + i }));
+  const { where, picks } = facetParts(facet, clauses);
+  const selectorClauses = picks.map((pick, i) => ({ ...pick, index: where.length + i }));
   return { rows, rowsIndex, selectorClauses };
 };

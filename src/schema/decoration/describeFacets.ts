@@ -1,9 +1,10 @@
+import type { Condition } from '@inixiative/json-rules';
 import { uniqBy } from 'es-toolkit';
-import type { DecorationLabels } from '../decor';
+import type { Decor, DecorationLabels } from '../decor';
 import { type BuilderField, describeFieldPath, type SurfaceOptions, type ViewAt } from '../surface';
 import { columnAt } from './columnAt';
 import { facetId } from './facetId';
-import { type BranchResolved, type CollectionResolved, resolvePath } from './facetPath';
+import { type CollectionResolved, resolvePath } from './facetPath';
 import { branchSeed, collectionSeed } from './facetSeed';
 import { isPreset, presetSeed } from './preset';
 import type { Decoration, Facet } from './types';
@@ -17,35 +18,19 @@ export const surfaceOptionsWithLabels = (
 /** A picker entry that inserts its `seed` whole, and so offers no operators. */
 const seedField = (
   facet: Facet,
-  entry: Pick<BuilderField, 'label' | 'seed'> & Partial<BuilderField>,
+  seed: Condition,
+  name: string,
+  labelled?: Decor,
 ): BuilderField => ({
   name: facetId(facet),
-  icon: facet.icon,
+  label: facet.label ?? labelled?.label ?? name,
+  icon: facet.icon ?? labelled?.icon,
   kind: 'String',
   isList: false,
   isBridge: false,
   operators: { field: [], date: [], array: [] },
-  ...entry,
+  seed,
 });
-
-/** What the labels say of the relation at `path`, for a facet that is the whole of it. */
-const relationDecor = (scope: ViewAt, facet: Facet, path: string, { labels }: SurfaceOptions) =>
-  facetId(facet) === path ? describeFieldPath(scope, path, labels)?.hops.at(-1) : undefined;
-
-const branchField = (
-  scope: ViewAt,
-  facet: Facet,
-  resolved: BranchResolved,
-  opts: SurfaceOptions,
-): BuilderField => {
-  const { prefix } = resolved;
-  const decor = relationDecor(scope, facet, prefix, opts);
-  return seedField(facet, {
-    label: facet.label ?? decor?.label ?? prefix,
-    icon: facet.icon ?? decor?.icon,
-    seed: branchSeed(facet, resolved, opts),
-  });
-};
 
 /** The entry of a collection facet, and a field no picker offers for the list its rule is over,
  *  which that rule's `field` resolves by. A facet that is the whole list is that field itself. */
@@ -55,27 +40,29 @@ const collectionFields = (
   resolved: CollectionResolved,
   opts: SurfaceOptions,
 ): BuilderField[] => {
-  const { listField, listPath, target, elementLeaf } = resolved;
-  const isWhole = facetId(facet) === listPath;
-  const decor = relationDecor(scope, facet, listPath, opts);
-  const list = isWhole ? undefined : columnAt(scope, listPath, opts);
-  const entry = seedField(facet, {
-    label: facet.label ?? decor?.label ?? elementLeaf ?? listField,
-    icon: facet.icon ?? decor?.icon,
+  const { listField, listPath, elementLeaf } = resolved;
+  const list = columnAt(scope, listPath, opts);
+  const whole = facetId(facet) === listPath ? list : undefined;
+  const seed = collectionSeed(facet, resolved, opts);
+  const entry: BuilderField = {
+    ...seedField(facet, seed, elementLeaf ?? listField, whole),
     kind: facet.kind ?? 'String',
     isList: true,
-    relation: isWhole ? target : undefined,
-    seed: collectionSeed(facet, resolved, opts),
-  });
-  return list ? [entry, { ...list, selectable: false }] : [entry];
+    relation: whole?.relation,
+  };
+  return whole || !list ? [entry] : [entry, { ...list, selectable: false }];
 };
 
 const facetFields = (scope: ViewAt, facet: Facet, opts: SurfaceOptions): BuilderField[] => {
-  if (isPreset(facet))
-    return [seedField(facet, { label: facet.label ?? 'preset', seed: presetSeed(facet) })];
+  if (isPreset(facet)) return [seedField(facet, presetSeed(facet), 'preset')];
   const resolved = resolvePath(scope, facet.path);
   if (!resolved) return [];
-  if (resolved.kind === 'branch') return [branchField(scope, facet, resolved, opts)];
+  if (resolved.kind === 'branch') {
+    const { prefix } = resolved;
+    const relation = describeFieldPath(scope, prefix, opts.labels)?.hops.at(-1);
+    const whole = facetId(facet) === prefix ? relation : undefined;
+    return [seedField(facet, branchSeed(facet, resolved, opts), prefix, whole)];
+  }
   if (resolved.kind === 'collection') return collectionFields(scope, facet, resolved, opts);
   const column = columnAt(scope, resolved.path, opts);
   if (!column) return [];

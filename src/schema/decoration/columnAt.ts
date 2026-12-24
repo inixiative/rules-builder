@@ -1,10 +1,11 @@
+import { last } from 'es-toolkit';
 import {
   type BuilderField,
   describeScopeFields,
   type SurfaceOptions,
   type ViewAt,
+  viewAt,
 } from '../surface';
-import { hopsOf } from './facetPath';
 
 /** The field a dotted path ends on, named by the whole path. */
 export const columnAt = (
@@ -12,7 +13,8 @@ export const columnAt = (
   path: string,
   opts?: SurfaceOptions,
 ): BuilderField | undefined => {
-  const hop = hopsOf(scope, path)[path.split('.').length - 1];
-  const column = hop && describeScopeFields(hop.at, opts).find(({ name }) => name === hop.name);
+  const names = path.split('.');
+  const at = viewAt(scope, names.slice(0, -1).join('.'));
+  const column = describeScopeFields(at, opts).find(({ name }) => name === last(names));
   return column && { ...column, name: path };
 };

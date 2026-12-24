@@ -3,7 +3,6 @@ import { getLensRoot, type LensFieldMap, relationTargetOf } from '@inixiative/js
 import { isEmptyObject } from 'es-toolkit';
 import type { DecorationLabels, FieldDecor } from '../decor';
 import { describeFieldPath, type LensView, viewRoot } from '../surface';
-import type { Model } from './facetPath';
 
 type Maps = Record<string, LensFieldMap>;
 
@@ -22,7 +21,7 @@ const pathViolations = (view: LensView, path: string): string[] => {
 /** Whether `fields` can be read from a model one after the other, each but the last a relation. */
 const isFieldChain = (
   maps: Maps,
-  { mapName, modelName }: Model,
+  { mapName, modelName }: { mapName: string; modelName: string },
   [field, ...rest]: string[],
 ): boolean => {
   const entry = fieldOf(own(maps, mapName), modelName, field);

@@ -2,7 +2,7 @@ import type { Condition } from '@inixiative/json-rules';
 import { last, takeWhile } from 'es-toolkit';
 import { groupChildren, groupOperator } from '../../core/tree';
 import type { ViewAt } from '../surface';
-import { claimClauses, isLeadingPrefix } from './canonical';
+import { canonicalKey, claimClauses } from './canonical';
 import { selectorClauseField, selectorsApply } from './selectorClause';
 import type { Facet } from './types';
 
@@ -39,10 +39,9 @@ export const facetParts = (
   const found = claimClauses(whereConditions(facet.where), clauses);
   const { claimed: where, rest } = found ?? { claimed: [], rest: clauses };
   const parts: FacetParts = { where, picks: [], rows: [] };
-  const end = last(rest);
-  const endRow = end !== undefined && isRow(end) ? rest.length - 1 : undefined;
   for (const [i, clause] of rest.entries()) {
-    const field = i === endRow ? undefined : selectorClauseField(facet, clause);
+    const isEndRow = i === rest.length - 1 && isRow(clause);
+    const field = isEndRow ? undefined : selectorClauseField(facet, clause);
     const isPicked = parts.picks.some((pick) => pick.field === field);
     if (field === undefined || isPicked) parts.rows.push(clause);
     else parts.picks.push({ field, clause });
@@ -54,7 +53,8 @@ export const facetParts = (
  *  exactly this many. */
 export const leadingWhereCount = (facet: Facet, node: Condition): number => {
   const where = whereConditions(facet.where);
-  return isLeadingPrefix(where, conjoinedClauses(blockOf(node))) ? where.length : 0;
+  const leading = conjoinedClauses(blockOf(node)).slice(0, where.length);
+  return canonicalKey(leading) === canonicalKey(where) ? where.length : 0;
 };
 
 /** {@link leadingWhereCount} and the picked selectors after it: every clause that makes the node

@@ -6,7 +6,7 @@ import { facetId } from './facetId';
 import {
   type BranchResolved,
   type CollectionResolved,
-  hopsOf,
+  collectionsOf,
   isDirectCollection,
   resolvePath,
 } from './facetPath';
@@ -14,7 +14,7 @@ import { whereConditions } from './identity';
 import { isAdmittedAt } from './isAdmittedAt';
 import { isPreset } from './preset';
 import type { Facet } from './types';
-import { ambiguousPresetViolations, presetViolations } from './validatePreset';
+import { ambiguousPresetViolations, nameOf, presetViolations } from './validatePreset';
 
 const typedValueViolations = (scope: ViewAt, facet: Facet): string[] => {
   const { path, typedValue, selectors } = facet;
@@ -37,9 +37,6 @@ const typedValueViolations = (scope: ViewAt, facet: Facet): string[] => {
   ];
 };
 
-const innermost = (collection: CollectionResolved): CollectionResolved =>
-  collection.inner ? innermost(collection.inner) : collection;
-
 /** A branch's clauses name their fields from its own scope, a collection's from the elements. */
 const clauseViolations = (
   scope: ViewAt,
@@ -47,7 +44,7 @@ const clauseViolations = (
   resolved: BranchResolved | CollectionResolved,
 ): string[] => {
   const isBranch = resolved.kind === 'branch';
-  const at = isBranch ? scope : innermost(resolved).targetAt;
+  const at = last(collectionsOf(resolved))?.targetAt ?? scope;
   const isReadable = (field: string): boolean => {
     const end = last(describeFieldPath(at, field)?.hops ?? []);
     return end !== undefined && !end.relation && (!isBranch || isPathAtOrUnder(field, path));
@@ -74,7 +71,7 @@ const pathFacetViolations = (scope: ViewAt, facet: Facet): string[] => {
       `leaf facet '${path}' cannot carry 'where'/'defaultWhere' — those are collection concepts`,
     );
   if (resolved.kind !== 'leaf') violations.push(...clauseViolations(scope, facet, resolved));
-  const crossed = hopsOf(scope, path).filter(({ entry }) => entry.isList).length;
+  const crossed = collectionsOf(resolved).length;
   if (defaultWhere && defaultWhere.length !== crossed)
     violations.push(
       `facet '${path}' has ${defaultWhere.length} traversal operator(s) but the path crosses ${crossed} array boundary(ies)`,
@@ -96,8 +93,7 @@ const collisionViolations = (target: string, facets: Facet[]): string[] =>
       (candidate, j) => i !== j && claimClauses(where, whereConditions(candidate.where)),
     );
     if (!where.length || !other) return [];
-    const [name, otherName] = [facet, other].map(({ label, ...rest }) => label ?? facetId(rest));
-    return `facets on '${target}' collide: every 'where' clause of '${name}' is also one of '${otherName}' — a saved rule could be either`;
+    return `facets on '${target}' collide: every 'where' clause of '${nameOf(facet)}' is also one of '${nameOf(other)}' — a saved rule could be either`;
   });
 
 /** What is wrong with the facets offered together at `scope`. */

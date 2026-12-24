@@ -4,7 +4,7 @@ import { ruleForField } from '../../builder/nodes';
 import { groupOperator, isPathAtOrUnder } from '../../core/tree';
 import type { BuilderField, ViewAt } from '../surface';
 import { conjoinedClauses, leadingIdentityCount } from './identity';
-import { activeTypedValueField, resolveTypedValue } from './typedValue';
+import { typedValueFieldFor } from './typedValue';
 import type { Facet } from './types';
 
 /** `condition` with each row on another of the facet's `typedValue` columns made a blank one on the
@@ -15,13 +15,12 @@ export const retargetTypedValueRows = (
   condition: Condition,
   fields: BuilderField[],
 ): Condition => {
-  const typedValue = resolveTypedValue(scope, facet);
-  if (!typedValue) return condition;
-  const activeName = activeTypedValueField(typedValue, facet, condition);
+  const activeName = typedValueFieldFor(scope, facet, condition);
   const active = fields.find(({ name }) => name === activeName);
   if (!active) return condition;
 
-  const columns = compact([typedValue.elementLeaf, ...Object.values(typedValue.types)]);
+  const ownColumn = typedValueFieldFor(scope, facet, undefined);
+  const columns = compact([ownColumn, ...Object.values(facet.typedValue?.types ?? {})]);
   const isOnAnother = (field: string): boolean =>
     !isPathAtOrUnder(field, active.name) &&
     columns.some((column) => isPathAtOrUnder(field, column));

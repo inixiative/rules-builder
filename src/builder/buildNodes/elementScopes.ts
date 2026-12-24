@@ -1,5 +1,5 @@
 import type { Condition } from '@inixiative/json-rules';
-import { compact, partition, uniqBy } from 'es-toolkit';
+import { compact, keyBy, partition } from 'es-toolkit';
 import {
   describeFacets,
   type Facet,
@@ -32,11 +32,10 @@ export const elementScopesOf = (
 ): ElementScopes | undefined => {
   if (!relation || !at) return undefined;
   const leaf = facet && facetElementLeaf(scope.at, facet, ctx.surfaceOpts);
-  const columns = describeScopeFields(at, ctx.surfaceOpts).map((f) =>
-    f.name === leaf?.name ? leaf : f,
-  );
-  // One relation past the list (`orders.region.code`), the facet's column is none of the elements'.
-  const readable = uniqBy([...columns, ...compact([leaf])], (f) => f.name);
+  // The facet's column stands in for the elements' own, or joins them where it is one relation past
+  // the list (`orders.region.code`).
+  const columns = [...describeScopeFields(at, ctx.surfaceOpts), ...compact([leaf])];
+  const readable = Object.values(keyBy(columns, (f) => f.name));
   const decoration = scopedDecoration(scope.decoration, relation.mapName, relation.modelName);
   const facets = decoration ? describeFacets(at, decoration, ctx.surfaceOpts) : [];
   // A new row starts on the first field: the value column of the custom field picked.

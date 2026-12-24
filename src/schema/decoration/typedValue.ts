@@ -1,28 +1,17 @@
 import { own } from '@inixiative/field-map';
 import type { Condition } from '@inixiative/json-rules';
-import { isEmptyObject, without } from 'es-toolkit';
+import { isEmptyObject } from 'es-toolkit';
 import { optionsInPartition } from '../partition';
 import type { ViewAt } from '../surface';
-import { isDirectCollection, resolvePath } from './facetPath';
+import { isDirectCollection, resolveFacet, resolvePath } from './facetPath';
 import { conjoinedClauses, facetParts } from './identity';
-import { selectorsApply } from './selectorClause';
 import type { Facet, FacetTypedValue } from './types';
-
-type ResolvedTypedValue = FacetTypedValue & { targetAt: ViewAt; elementLeaf?: string };
-
-export const resolveTypedValue = (scope: ViewAt, facet: Facet): ResolvedTypedValue | undefined => {
-  const { typedValue, path } = facet;
-  if (!typedValue || isEmptyObject(typedValue.types)) return undefined;
-  if (!selectorsApply(scope, facet)) return undefined;
-  const resolved = resolvePath(scope, path);
-  if (!isDirectCollection(resolved)) return undefined;
-  return { ...typedValue, targetAt: resolved.targetAt, elementLeaf: resolved.elementLeaf };
-};
 
 /** The value column for the type of the option `pick` names, among those the clauses beside it
  *  leave. */
 const pickedColumn = (
-  { targetAt, keyBy, types }: ResolvedTypedValue,
+  targetAt: ViewAt,
+  { keyBy, types }: FacetTypedValue,
   pick: Condition,
   clauses: Condition[],
 ): string | undefined => {
@@ -30,26 +19,11 @@ const pickedColumn = (
   const column = resolvePath(targetAt, field);
   if (operator !== 'equals' || value == null || column?.kind !== 'leaf') return undefined;
   const { options = [], groupBy = [] } = column.entry;
-  const option = optionsInPartition(options, field, groupBy, without(clauses, pick)).find(
+  const option = optionsInPartition(options, field, groupBy, clauses).find(
     (candidate) => candidate.value === String(value),
   );
   const type = option?.groups?.[groupBy.indexOf(keyBy)];
   return type === undefined ? undefined : own(types, type);
-};
-
-export const activeTypedValueField = (
-  typedValue: ResolvedTypedValue,
-  facet: Facet,
-  condition: Condition | undefined,
-): string | undefined => {
-  const clauses = conjoinedClauses(condition);
-  const { picks } = facetParts(facet, clauses);
-  for (const { field } of facet.selectors ?? []) {
-    const pick = picks.find((candidate) => candidate.field === field);
-    const column = pick && pickedColumn(typedValue, pick.clause, clauses);
-    if (column) return column;
-  }
-  return typedValue.elementLeaf;
 };
 
 /** The element column a collection facet compares under `condition`, its own block: the one
@@ -60,6 +34,16 @@ export const typedValueFieldFor = (
   facet: Facet,
   condition: Condition | undefined,
 ): string | undefined => {
-  const typedValue = resolveTypedValue(scope, facet);
-  return typedValue && activeTypedValueField(typedValue, facet, condition);
+  const { typedValue, selectors } = facet;
+  if (!selectors?.length || !typedValue || isEmptyObject(typedValue.types)) return undefined;
+  const resolved = resolveFacet(scope, facet);
+  if (!isDirectCollection(resolved)) return undefined;
+  const clauses = conjoinedClauses(condition);
+  const { picks } = facetParts(facet, clauses);
+  for (const { field } of selectors) {
+    const pick = picks.find((candidate) => candidate.field === field);
+    const column = pick && pickedColumn(resolved.targetAt, typedValue, pick.clause, clauses);
+    if (column) return column;
+  }
+  return resolved.elementLeaf;
 };

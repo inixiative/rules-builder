@@ -30,11 +30,8 @@ export const collectionSeed = (
   [arrayOperator = 'any', ...innerOperators] = facet.defaultWhere ?? [],
 ): Condition => {
   const { listPath, inner } = resolved;
-  const array = (condition: Condition) =>
-    ({ field: listPath, arrayOperator, condition }) as Condition;
-  return array(
-    inner
-      ? { all: [collectionSeed(facet, inner, opts, innerOperators)] }
-      : seedBlock(facet, elementColumn(facet, resolved, opts)),
-  );
+  const condition = inner
+    ? { all: [collectionSeed(facet, inner, opts, innerOperators)] }
+    : seedBlock(facet, elementColumn(facet, resolved, opts));
+  return { field: listPath, arrayOperator, condition } as Condition;
 };

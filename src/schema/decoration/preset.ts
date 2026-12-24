@@ -8,7 +8,7 @@ import {
   SUB_CONDITION_KEYS,
   setNode,
 } from '../../core/tree';
-import { valueSourceOf, withValueSource } from '../../core/valueSource';
+import { valueSourceOf } from '../../core/valueSource';
 import type { Facet, FacetCondition, Variable } from './types';
 
 /** A preset facet aliases a whole pre-authored condition (atomic; no pickers). */
@@ -25,7 +25,7 @@ export const templateOf = (facet: Facet): Condition =>
 export const variableSlots = (template: FacetCondition): VariableSlot[] => {
   const slots: VariableSlot[] = [];
   const walk = (node: unknown, path: RulePath) => {
-    if (!node || typeof node !== 'object' || Array.isArray(node)) return;
+    if (!node || typeof node !== 'object') return;
     const rec = node as Record<string, unknown>;
     if (rec.variable !== undefined) slots.push({ path, variable: rec.variable as Variable });
     for (const [i, child] of (groupChildren(node as Condition) ?? []).entries())
@@ -36,9 +36,6 @@ export const variableSlots = (template: FacetCondition): VariableSlot[] => {
   return slots;
 };
 
-const withoutVariable = (rule: Condition | undefined): Record<string, unknown> =>
-  omit(rule as Record<string, unknown>, ['variable']);
-
 /** The template with each variable replaced by the value source `sourceOf` gives, or by none, which
  *  leaves the rule as a new one is: blank, and not to be saved until it is filled. */
 export const fillSlots = (
@@ -48,20 +45,11 @@ export const fillSlots = (
   variableSlots(template).reduce<Condition>(
     (filled, slot) =>
       setNode(filled, slot.path, {
-        ...withoutVariable(getNode(filled, slot.path)),
+        ...omit(getNode(filled, slot.path) as Record<string, unknown>, ['variable']),
         ...sourceOf(slot),
       } as Condition),
     template,
   );
-
-/** The template with neither variables nor value sources at `paths`: what two presets with
- *  variables there are compared on. */
-export const maskAt = (template: Condition, paths: RulePath[]): Condition =>
-  paths.reduce<Condition>((masked, path) => {
-    const rule = getNode(masked, path);
-    if (!rule || typeof rule !== 'object') return masked;
-    return setNode(masked, path, withValueSource(withoutVariable(rule), {}) as Condition);
-  }, template);
 
 /** The condition a preset inserts: each variable at its default. */
 export const presetSeed = (facet: Facet): Condition =>

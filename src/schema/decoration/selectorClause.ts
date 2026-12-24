@@ -1,5 +1,4 @@
 import type { Condition } from '@inixiative/json-rules';
-import { uniq } from 'es-toolkit';
 import { isAggregateNode, isArrayNode } from '../../builder/nodes';
 import { groupChildren } from '../../core/tree';
 import type { ViewAt } from '../surface';
@@ -15,9 +14,9 @@ const comparedColumn = (rule: Condition): unknown =>
 /** The selector field a clause is on, whatever its operator: a rule on that field, or a group of
  *  rules all on it ("question is Q1 or Q2"). `undefined` for an ordinary row. */
 export const selectorClauseField = (facet: Facet, clause: Condition): string | undefined => {
-  const columns = uniq((groupChildren(clause) ?? [clause]).map(comparedColumn));
-  const selector = facet.selectors?.find(({ field }) => field === columns[0]);
-  return columns.length === 1 ? selector?.field : undefined;
+  const [first, ...rest] = (groupChildren(clause) ?? [clause]).map(comparedColumn);
+  if (rest.some((column) => column !== first)) return undefined;
+  return facet.selectors?.find(({ field }) => field === first)?.field;
 };
 
 /** Whether the facet's selectors can be read and written: where its block is the node's own, a
