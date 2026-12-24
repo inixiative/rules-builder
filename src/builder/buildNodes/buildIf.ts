@@ -6,6 +6,7 @@ import { asRoot } from './buildRoot';
 import type { Ctx, Rec } from './context';
 import { clearSyntheticEmpty } from './emptyGroup';
 import { isRuleValid } from './issues';
+import { nodeId } from './nodeId';
 import { type NodeSite, replaceNode } from './nodeSite';
 import type { BuilderNode, IfNode } from './nodeTypes';
 import { makeRemove } from './removeControl';
@@ -32,7 +33,7 @@ export const buildIf = (site: NodeSite): IfNode => {
   const hasElse = rec.else !== undefined;
   return {
     kind: 'if',
-    id: path.length ? path.join('.') : 'root',
+    id: nodeId(site),
     path,
     depth,
     if: buildSlot(site, 'if'),

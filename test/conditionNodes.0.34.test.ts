@@ -1,7 +1,14 @@
 import { beforeEach, describe, expect, test } from 'bun:test';
 import type { FieldMap } from '@inixiative/field-map';
 import { AGGREGATE_MODES, type Condition, Operator, type Positive } from '@inixiative/json-rules';
-import { type ArrayNode, buildRoot, type IfNode, type LeafNode } from '../src/builder/buildNodes';
+import {
+  type ArrayNode,
+  buildRoot,
+  type GroupNode,
+  type IfNode,
+  type LeafNode,
+} from '../src/builder/buildNodes';
+import { withIds } from '../src/core/decorate';
 import { describeScopeFields, resolve, viewRoot, withAllRelations } from '../src/schema/surface';
 
 const map: FieldMap = {
@@ -167,6 +174,16 @@ describe('an if node', () => {
     expect(node.then.remove).toBeUndefined();
     node.else?.remove?.();
     expect(committed).toEqual({ if: { all: [] }, then: { any: [] } });
+  });
+
+  test('keeps its id when the rule above it goes, as every other node does', () => {
+    const above: Condition = { field: 'seats', operator: Operator.equals, value: 1 };
+    const stamped = withIds({ all: [above, implication] });
+    const before = build(stamped) as GroupNode;
+    before.children[0].remove?.();
+    const after = build(committed as Condition) as GroupNode;
+    expect(after.children[0].kind).toBe('if');
+    expect(after.children[0].id).toBe(before.children[1].id);
   });
 
   test('nested in a group, it is a child like any other', () => {
