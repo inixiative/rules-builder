@@ -1,10 +1,11 @@
 import {
   type Condition,
+  getConditionShapeKeys,
   type OperatorFamily,
   type ValueShape,
   validateRule,
 } from '@inixiative/json-rules';
-import { omit } from 'es-toolkit';
+import { difference, omit } from 'es-toolkit';
 import { withoutComparison } from '../../core/comparison';
 import { knownValueShape, operandClass } from '../../schema/surface';
 import type { Rec } from './context';
@@ -20,6 +21,16 @@ export const valueShapeOf = (rule: Rec): ValueShape => {
   return knownValueShape(operator ?? '', family) ?? 'none';
 };
 
+const keysOf = (family: OperatorFamily): string[] => {
+  const { required, optional } = getConditionShapeKeys(family);
+  return [...required, ...optional];
+};
+
+/** The other family's keys this one has no place for: its operator, and `coerceType` and the like
+ *  on a date rule. */
+const foreignKeys = (family: OperatorFamily): string[] =>
+  difference(keysOf(family === 'date' ? 'field' : 'date'), keysOf(family));
+
 const takesOffset = (rule: Rec): boolean =>
   !validateRule(rule as Condition).errors.some(
     (issue) => issue.code === 'unsupported_offset_operator',
@@ -33,8 +44,8 @@ export const withOperator = (rule: Rec, operator: string, family: OperatorFamily
   const from = operandClass(before.operator ?? '', before.family);
   const to = operandClass(operator, family);
   const survives = to !== 'none' && (from === undefined || to === undefined || from === to);
-  const next = {
-    ...omit(survives ? rule : withoutComparison(rule), ['operator', 'dateOperator']),
+  const next: Rec = {
+    ...omit(survives ? rule : withoutComparison(rule), foreignKeys(family)),
     [family === 'date' ? 'dateOperator' : 'operator']: operator,
   };
   return takesOffset(next) ? next : omit(next, ['offset']);

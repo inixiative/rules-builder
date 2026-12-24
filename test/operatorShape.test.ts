@@ -109,6 +109,19 @@ describe('a leaf operator switch and its operand', () => {
     expect(emitted()).toEqual({ field: 'lastLoginAt', dateOperator: 'within' });
   });
 
+  test('a date operator takes no coerceType, and a field operator keeps it', () => {
+    const coerced = {
+      field: 'lastLoginAt',
+      operator: 'equals',
+      value: '2024',
+      coerceType: 'String',
+    };
+    leafOf(coerced).operator?.set('notEquals');
+    expect(emitted()).toEqual({ ...coerced, operator: 'notEquals' });
+    leafOf({ ...coerced, caseInsensitive: true, __id: 'a' }).operator?.set('before');
+    expect(emitted()).toEqual({ field: 'lastLoginAt', dateOperator: 'before', __id: 'a' });
+  });
+
   test('a non-value source is dropped with the operand', () => {
     leafOf({ field: 'score', operator: 'equals', path: 'other.score' }).operator?.set('between');
     expect(emitted()).toEqual({ field: 'score', operator: 'between' });
