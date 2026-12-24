@@ -661,7 +661,3 @@ export const operandClass = (operator: string, family: OperatorFamily): string |
   if (shape === undefined) return undefined;
   return INTERCHANGEABLE_SHAPES.has(shape) ? 'scalar' : shape;
 };
-
-/** Whether what a rule compares with still fits after its operator moves between two classes. */
-export const operandSurvives = (from: string | undefined, to: string | undefined): boolean =>
-  to !== 'none' && (from === undefined || to === undefined || from === to);

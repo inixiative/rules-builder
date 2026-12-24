@@ -1,5 +1,5 @@
-import { type RulePath, removeNode, setNode } from '../../core/tree';
-import type { Ctx } from './context';
+import { type RulePath, removeNode } from '../../core/tree';
+import { type NodeSite, replaceNode } from './nodeSite';
 
 /** The root, an `if` and a `then` always hold a condition, so nothing can be taken out of them. */
 const mustHoldCondition = (path: RulePath): boolean => {
@@ -8,11 +8,11 @@ const mustHoldCondition = (path: RulePath): boolean => {
 };
 
 /** Takes a rule out of its parent, or leaves a blank group where one must stand. */
-export const makeRemove = (path: RulePath, ctx: Ctx) => (): void =>
-  ctx.commit(
-    mustHoldCondition(path) ? setNode(ctx.root, path, { all: [] }) : removeNode(ctx.root, path),
-  );
+export const makeRemove = (site: NodeSite) => (): void =>
+  mustHoldCondition(site.path)
+    ? replaceNode(site, { all: [] })
+    : site.ctx.commit(removeNode(site.ctx.root, site.path));
 
 /** A group is already what a removed rule leaves behind, so one that must stand has no remove. */
-export const makeGroupRemove = (path: RulePath, ctx: Ctx): (() => void) | undefined =>
-  mustHoldCondition(path) ? undefined : makeRemove(path, ctx);
+export const makeGroupRemove = (site: NodeSite): (() => void) | undefined =>
+  mustHoldCondition(site.path) ? undefined : makeRemove(site);

@@ -3,7 +3,6 @@ import { modelDecor } from '../../schema/decor';
 import type { Decoration } from '../../schema/decoration';
 import { type BuilderField, type ViewAt, visitOf } from '../../schema/surface';
 import type { Ctx } from './context';
-import type { PickOption, ScopeOption } from './controls';
 
 /** What a node sees: the visit it sits on + its selectable fields. On descent into an
  *  array node's elements, this swaps to the relation's own visit (the fields the lens
@@ -48,28 +47,3 @@ export const rootLabel = (scope: Scope, ctx: Ctx): string | undefined => {
 
 export const scopeLabel = (scope: Scope, ctx: Ctx): string =>
   rootLabel(scope, ctx) ?? visitOf(scope.at)?.model ?? scope.at.at;
-
-export const prefixedOptions = (fields: BuilderField[], prefix: string): PickOption[] =>
-  fields.map((f) => ({ value: `${prefix}${f.name}`, label: f.label, icon: f.icon }));
-
-/** Enclosing scopes a prefixed `field` may name, nearest first. A hoisted facet
- *  seeds a whole bare-field node, so it is never offered under a prefix. */
-export const enclosingScopes = (scope: Scope, ctx: Ctx): ScopeOption[] | undefined => {
-  if (scope.ancestors.length === 0) return undefined;
-  return [...scope.ancestors].reverse().map((frame, i) => {
-    const prefix = `${'$'.repeat(i + 2)}.`;
-    const fields = selectableFields(frame.fields).filter((f) => !f.seed);
-    return { prefix, label: scopeLabel(frame, ctx), options: prefixedOptions(fields, prefix) };
-  });
-};
-
-/** The declared type a field carries in its frame's visit (an enum's type name). */
-export const entryType = (frame: Scope, name: string): string | undefined => {
-  const visit = visitOf(frame.at);
-  return visit && Object.hasOwn(visit.fields, name) ? visit.fields[name].type : undefined;
-};
-
-/** Scalars, enums, json, and list relations are directly rule-able; a to-one
- *  relation is not (you traverse it via a dotted path or its own array node). */
-export const selectableFields = (fields: BuilderField[]): BuilderField[] =>
-  fields.filter((f) => f.selectable !== false && (f.isList || !f.relation));

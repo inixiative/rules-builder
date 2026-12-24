@@ -2,8 +2,7 @@ import {
   AGGREGATE_MODES,
   type AggregateMode,
   aggregateModesForKind,
-  aggregateResultType,
-  FieldKind,
+  type FieldKind,
   isCompiledAggregateMode,
 } from '@inixiative/json-rules';
 import type { BuilderField } from '../../schema/surface';
@@ -25,17 +24,6 @@ export const columnCompilesToPrisma = (
   isCompiledAggregateMode(mode) && modeReadsColumn(field, mode)
     ? aggregateModesForKind(field.kind, { compiled: true }).includes(mode)
     : undefined;
-
-// The kind an aggregate rule's value is compared as: json-rules' aggregateResultType, with a
-// Float fallback while a numeric aggregate (`sum` / `avg`) has no column picked yet.
-export const aggregateComparedKind = (
-  mode: AggregateMode,
-  elementKind: FieldKind | undefined,
-  coerceType: unknown,
-): FieldKind | undefined =>
-  aggregateResultType(mode, elementKind, {
-    coerceType: coerceType as FieldKind | undefined,
-  })?.kind ?? (isCompiledAggregateMode(mode) ? FieldKind.Float : undefined);
 
 export const aggregateModeOf = (mode: string | undefined): AggregateMode =>
   (AGGREGATE_MODES as readonly string[]).includes(mode ?? '')

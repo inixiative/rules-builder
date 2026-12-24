@@ -12,6 +12,7 @@ import {
 } from '@inixiative/json-rules';
 import { useEffect, useMemo } from 'react';
 import { ruleForField } from '../builder/nodes';
+import { comparisonOf, withComparison } from '../core/comparison';
 import {
   asGroupRoot,
   getNode,
@@ -160,8 +161,6 @@ export const isPreset = (facet: Facet): boolean => facet.condition !== undefined
 
 export type VariableSlot = { path: RulePath; variable: Variable };
 
-const VALUE_SOURCE_KEYS = ['value', 'path', 'bind'] as const;
-
 /** A template in the builder's own shape ({@link normalizeGroups}) — the shape
  *  slot paths address, ids fold, and recognition compares. */
 const templateOf = (facet: Facet): Condition => normalizeGroups(facet.condition as Condition);
@@ -204,17 +203,9 @@ const maskAt = (template: Condition, paths: RulePath[]): Condition =>
   paths.reduce<Condition>((acc, path) => {
     const at = getNode(acc, path);
     if (!at || typeof at !== 'object') return acc;
-    const { variable: _v, value: _a, path: _p, bind: _b, ...rest } = at as Record<string, unknown>;
-    return setNode(acc, path, rest as Condition);
+    const { variable: _variable, ...rest } = at as Record<string, unknown>;
+    return setNode(acc, path, withComparison(rest, {}) as Condition);
   }, template);
-
-const valueSourceOf = (node: unknown): Record<string, unknown> => {
-  if (!node || typeof node !== 'object') return {};
-  const rec = node as Record<string, unknown>;
-  const out: Record<string, unknown> = {};
-  for (const key of VALUE_SOURCE_KEYS) if (rec[key] !== undefined) out[key] = rec[key];
-  return out;
-};
 
 /** The condition a preset inserts: every slot filled with its default; an open
  *  slot inserts with no value source at all — the tree state a freshly added
@@ -232,7 +223,9 @@ export const presetSeed = (facet: Facet): Condition => {
  *  are read on the builder's shape. */
 const fillVariables = (template: Condition, slots: VariableSlot[], node: Condition): Condition => {
   const shaped = normalizeGroups(node);
-  return mapSlots(template, slots, ({ path }) => valueSourceOf(getNode(shaped, path)));
+  return mapSlots(template, slots, ({ path }) =>
+    comparisonOf((getNode(shaped, path) ?? {}) as Record<string, unknown>),
+  );
 };
 
 /**
@@ -486,7 +479,7 @@ export const leadingWhereCount = (facet: Facet, node: Condition): number => {
  *   - a compound whose every child is a leaf on the SAME declared selector field
  *    (an internal OR — "question is Q1 or Q2" — is the selector's clause as its
  *    own block; left among the rows, the group toggle could absorb it). */
-const selectorClauseField = (facet: Facet, cond: Condition): string | undefined => {
+export const selectorClauseField = (facet: Facet, cond: Condition): string | undefined => {
   if (!cond || typeof cond !== 'object') return undefined;
   if ('arrayOperator' in cond || 'aggregate' in cond) return undefined;
   const declared = (field: unknown): field is string =>

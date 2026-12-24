@@ -1,8 +1,8 @@
-import type { Condition } from '@inixiative/json-rules';
-import { type RulePath, setNode } from '../../core/tree';
+import { omit } from 'es-toolkit';
 import type { Facet } from '../../schema/decoration';
-import type { Ctx, Rec } from './context';
+import type { Rec } from './context';
 import type { FacetModeControl } from './controls';
+import { type NodeSite, replaceNode } from './nodeSite';
 
 /**
  * The faceted ⇄ raw toggle — the session escape hatch from facet capture. `raw`
@@ -12,25 +12,17 @@ import type { FacetModeControl } from './controls';
  * the facet. Offered whenever a facet governs the node or a detach is active.
  */
 export const facetModeControl = (
-  matched: Facet | undefined,
-  rec: Rec,
-  path: RulePath,
-  ctx: Ctx,
+  site: NodeSite,
+  facet: Facet | undefined,
 ): FacetModeControl | undefined => {
-  const detached = rec.__facetId === null;
-  if (!matched && !detached) return undefined;
+  const rec = site.node as Rec;
+  const value = rec.__facetId === null ? 'raw' : 'faceted';
+  if (!facet && value === 'faceted') return undefined;
   return {
-    value: detached ? 'raw' : 'faceted',
+    value,
     set: (mode) => {
-      if ((mode === 'raw') === detached) return;
-      const { __facetId: _f, ...restRec } = rec;
-      ctx.commit(
-        setNode(
-          ctx.root,
-          path,
-          (mode === 'raw' ? { ...rec, __facetId: null } : restRec) as Condition,
-        ),
-      );
+      if (mode === value) return;
+      replaceNode(site, mode === 'raw' ? { ...rec, __facetId: null } : omit(rec, ['__facetId']));
     },
   };
 };

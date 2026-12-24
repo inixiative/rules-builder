@@ -1,5 +1,7 @@
 import { type Condition, validateRule } from '@inixiative/json-rules';
+import { mapValues } from 'es-toolkit';
 import { stripMeta } from '../../core/decorate';
+import { CONTROL_LABELS, type ControlLabels } from '../../schema/controlLabels';
 import { type Decoration, surfaceOptionsWithLabels } from '../../schema/decoration';
 import {
   type BuilderField,
@@ -9,9 +11,15 @@ import {
   viewRoot,
 } from '../../schema/surface';
 import { buildNode } from './buildNode';
-import { type Ctx, controlLabelsOf } from './context';
-import { clearSyntheticEmpty } from './nodeParts';
+import type { Ctx } from './context';
+import { clearSyntheticEmpty } from './emptyGroup';
 import type { BuilderNode } from './nodeTypes';
+
+const controlLabelsOf = ({ controlLabels }: SurfaceOptions): ControlLabels =>
+  mapValues(CONTROL_LABELS, (labels, table) => ({
+    ...labels,
+    ...controlLabels?.[table],
+  })) as ControlLabels;
 
 /** The root is the condition itself — never synthetically wrapped. Only an absent condition
  *  becomes `empty` — a blank group by default (a first-class, add-into-able container), or a
@@ -53,11 +61,12 @@ export const buildRoot = (
     }).errors;
   return clearSyntheticEmpty(
     root,
-    buildNode(normalized, [], 0, ctx, {
-      at: viewRoot(view),
-      fields,
-      decoration: opts.decoration,
-      ancestors: [],
+    buildNode({
+      node: normalized,
+      path: [],
+      depth: 0,
+      ctx,
+      scope: { at: viewRoot(view), fields, decoration: opts.decoration, ancestors: [] },
     }),
   );
 };
