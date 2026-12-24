@@ -5,8 +5,9 @@ import {
 } from '@inixiative/json-rules';
 import { withValueSource } from '../../core/valueSource';
 import { AGGREGATE_MODE_LABELS } from '../../schema/aggregateModeLabels';
-import { readsColumn, withAggregate } from './aggregateColumn';
+import { isAggregateColumnReadable, withAggregate } from './aggregateColumn';
 import { columnCompilesToPrisma, modeReadsColumn } from './aggregateMode';
+import { type AggregateList, aggregateReadingOf } from './aggregateReading';
 import type { Rec } from './context';
 import type { AggregateControl } from './controls';
 import { fieldOptions } from './fieldOptions';
@@ -14,7 +15,6 @@ import { fitAggregateComparison } from './fitAggregateComparison';
 import { targetsOf } from './issues';
 import { commitNode, type NodeSite } from './nodeSite';
 import { operatorOptions } from './operatorOptions';
-import { type AggregateList, readAggregate } from './readAggregate';
 import { valueShapeOf, withOperator } from './ruleOperator';
 import { sharedValueControl, valueOptionsOf } from './sharedValueControl';
 
@@ -31,7 +31,7 @@ export const aggregateControl = (site: NodeSite, list: AggregateList): Aggregate
   const rec = site.node as Rec;
   const aggregate = (rec.aggregate ?? {}) as { mode?: string; field?: string };
   const operator = rec.operator as string | undefined;
-  const reading = readAggregate(rec, list);
+  const reading = aggregateReadingOf(rec, list);
   const { mode, aggregatedField, kind } = reading;
   const edit = (change: { mode?: AggregateMode; field?: string }) => {
     const edited = withAggregate(site, { ...aggregate, mode, ...change }, list);
@@ -52,7 +52,7 @@ export const aggregateControl = (site: NodeSite, list: AggregateList): Aggregate
       value: aggregate.field,
       options,
       set: (field) => edit({ field }),
-      valid: readsColumn(site, rec, list),
+      valid: isAggregateColumnReadable(site, rec, list),
       compilesToPrisma: options.find((option) => option.value === aggregate.field)
         ?.compilesToPrisma,
     },

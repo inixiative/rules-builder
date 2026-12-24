@@ -1,21 +1,25 @@
 import type { AggregateMode, Condition } from '@inixiative/json-rules';
 import { omit, pick } from 'es-toolkit';
 import { describeFieldPath, type ViewAt } from '../../schema/surface';
+import type { AggregateList } from './aggregateReading';
 import type { Rec } from './context';
 import { lensIssues } from './issues';
 import type { NodeSite } from './nodeSite';
-import type { AggregateList } from './readAggregate';
 
-const isOneValue = (at: ViewAt, name: string): boolean => {
+const namesValueColumn = (at: ViewAt, name: string): boolean => {
   const last = describeFieldPath(at, name)?.hops.at(-1);
   return last !== undefined && !last.relation && !last.entry.isList;
 };
 
 /** Whether an aggregate can read what it names. json-rules says what its mode and `coerceType`
  *  take; over rows it also has to name one value on each, which json-rules does not ask. */
-export const readsColumn = (site: NodeSite, rule: Rec, { elements }: AggregateList): boolean => {
+export const isAggregateColumnReadable = (
+  site: NodeSite,
+  rule: Rec,
+  { elements }: AggregateList,
+): boolean => {
   const { field: column } = (rule.aggregate ?? {}) as { field?: string };
-  if (elements && !isOneValue(elements.at, column ?? '')) return false;
+  if (elements && !namesValueColumn(elements.at, column ?? '')) return false;
   const alone = {
     ...pick(rule, ['field', 'aggregate', 'coerceType']),
     operator: 'equals',
@@ -33,12 +37,12 @@ export const withAggregate = (
   list: AggregateList,
 ): Rec => {
   const rec = site.node as Rec;
-  const asAuthored: Rec = { ...rec, aggregate };
-  const asStored = omit(asAuthored, ['coerceType']);
+  const asCoerced: Rec = { ...rec, aggregate };
+  const asStored = omit(asCoerced, ['coerceType']);
   const isSameColumn = aggregate.field === (rec.aggregate as Rec | undefined)?.field;
-  const readings = isSameColumn ? [asAuthored, asStored] : [asStored];
+  const candidates = isSameColumn ? [asCoerced, asStored] : [asStored];
   return (
-    readings.find((reading) => readsColumn(site, reading, list)) ?? {
+    candidates.find((candidate) => isAggregateColumnReadable(site, candidate, list)) ?? {
       ...asStored,
       aggregate: { mode: aggregate.mode },
     }

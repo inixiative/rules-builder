@@ -130,7 +130,7 @@ export type ArrayNode = {
   atomic?: boolean;
   /** On an atomic node: one control per variable slot of the preset. */
   variables?: VariableControl[];
-  /** Present when a facet governs (or could govern) this node — see
+  /** Present when a facet governs this node or a detach is active — see
    *  {@link GroupNode.facetMode}. */
   facetMode?: FacetModeControl;
   /** The matched facet's declared inner selector rows (e.g. the field picker

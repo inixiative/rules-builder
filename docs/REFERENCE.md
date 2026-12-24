@@ -190,9 +190,9 @@ Represents either an element rule (`arrayOperator` present) or an aggregate rule
   - `mode` (`'sum' | 'avg' | 'pick'`), `setMode(mode)`, `modeOptions` (intersected across `targets`; `pick` is `check()` only)
   - `field`: target column picker on the related model (`value?`, `options`, `set`, `valid`, `compilesToPrisma?`; absent for scalar lists)
   - `operator`: comparisons from `@inixiative/json-rules` `getAggregateOperators` (a `take: 1` `pick` compares as its column type; a multi-value `pick` takes `contains` / `notContains`)
-  - `value`: typed threshold control (`Pick<ValueControl, 'current' | 'shape' | 'kind' | 'options' | 'set' | keyof ValueInputControl>`)
+  - `value`: typed threshold control (`Pick<ValueControl, 'current' | 'shape' | 'kind' | 'options' | 'valid' | 'set' | keyof ValueInputControl>`)
 - **Windowing:**
-  - `filter?` (`GroupNode`, plus `removeFilter?`): pre-filter elements before applying the operator or aggregate (offered where every target supports windows or a filter is already authored)
+  - `filter?` (`GroupNode`, plus `removeFilter?`): pre-filter elements before applying the operator or aggregate (offered where every target supports windows, or where one refuses the window already authored)
   - `window?` (`WindowControl`): `orderBy`, `orderByOptions`, `directionOptions`, `setOrderBy`, `primarySort`, `take`, `setTake`, `skip`, `setSkip`
 - **Facet controls:** `hoist?`, `atomic?`, `variables?`, `facetMode?`, `selectors?`, `selectorClauses?`, `setSelectorClause?`.
 
@@ -242,9 +242,9 @@ Pass typed values (`true`, `42`) via `control.set(control.parseText(raw))`, not 
 Each `LeafNode` exposes:
 - `field.valid`: whether the selected field resolves in the narrowed view at this scope.
 - `value.valid`: whether the current value belongs to the enum or per-path fetched `sourceValues` set.
-- `valid`: combines `validateRuleInLens(enclose(scope, node), view.lens).ok`, `validateRule` across every configured target in `targets` (with the lens root schema), `field.valid`, and `value.valid`.
+- `valid`: combines `validateRuleInLens` on the rule inside the lists around it, `validateRule` across every configured target in `targets` (with the lens root schema), `field.valid`, and `value.valid`.
 
-Under `targets`, `value.path.scopes` offers only columns matching the field's type (and same enum type for enums) that every target compiles (`toPrisma` reaches the current row's columns only, so enclosing `$$.` scopes are omitted). An aggregate offers `filter` and `window` only where every target accepts windows (or one is already authored).
+Under `targets`, `value.path.scopes` offers only columns matching the field's type (and same enum type for enums) that every target compiles (`toPrisma` reaches the current row's columns only, so enclosing `$$.` scopes are omitted). An array rule or an aggregate offers `filter` and `window` where every target accepts windows, or where one refuses the window already authored.
 
 ### Editing a single sort field (`WindowControl.primarySort`)
 

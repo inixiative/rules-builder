@@ -2,8 +2,8 @@ import { type FieldKind, NUMERIC_KINDS } from '@inixiative/json-rules';
 import { omit } from 'es-toolkit';
 import { withoutValueSource } from '../../core/valueSource';
 import { operandClass } from '../../schema/surface';
+import { type AggregateList, aggregateReadingOf } from './aggregateReading';
 import type { Rec } from './context';
-import { type AggregateList, readAggregate } from './readAggregate';
 
 const kindsCompareAlike = (a: FieldKind | undefined, b: FieldKind | undefined): boolean =>
   a === b || [a, b].every((kind) => kind !== undefined && NUMERIC_KINDS.includes(kind));
@@ -21,8 +21,8 @@ export const fitAggregateComparison = (
   list: AggregateList,
   editedList = list,
 ): Rec => {
-  const before = readAggregate(rule, list);
-  const after = readAggregate(edited, editedList);
+  const before = aggregateReadingOf(rule, list);
+  const after = aggregateReadingOf(edited, editedList);
   const operator = edited.operator as string | undefined;
   const keepsOperator =
     operator === undefined ||

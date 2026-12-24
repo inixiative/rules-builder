@@ -1,5 +1,6 @@
 import { isAggregateNode } from '../nodes';
 import { aggregateControl } from './aggregateControl';
+import type { AggregateList } from './aggregateReading';
 import { arrayConditionControls } from './arrayConditionControls';
 import { arrayFieldControl } from './arrayFieldControl';
 import { arrayOperatorControl, arrayShapeOf } from './arrayOperatorControl';
@@ -17,7 +18,6 @@ import { makeRemove } from './makeRemove';
 import { nodeId } from './nodeId';
 import { commitNode, type NodeSite } from './nodeSite';
 import type { ArrayNode } from './nodeTypes';
-import type { AggregateList } from './readAggregate';
 
 export const buildArray = (site: NodeSite): ArrayNode => {
   const { node, path, depth, ctx, scope } = site;

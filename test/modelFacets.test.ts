@@ -61,7 +61,7 @@ describe("a related model's own facets", () => {
     ]);
   });
 
-  test('are not offered in a filter or a sort, which recognise none', () => {
+  test('are not offered in a filter or a sort, which recognize none', () => {
     const { filter, window } = build({
       field: 'orders',
       arrayOperator: 'any',

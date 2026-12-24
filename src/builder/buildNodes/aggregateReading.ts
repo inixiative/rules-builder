@@ -18,7 +18,7 @@ export type AggregateList = { field?: BuilderField; elements?: Scope };
 /** What an aggregate rule reads, and how what comes out compares. */
 export type AggregateReading = {
   mode: AggregateMode;
-  /** What the values read are: the target column, or the list of plain values. */
+  /** The column the values come from, or the list itself where its elements are plain values. */
   aggregatedField?: BuilderField;
   /** A pick of several values compares as a list. */
   isList: boolean;
@@ -27,7 +27,10 @@ export type AggregateReading = {
   kind?: FieldKind;
 };
 
-export const readAggregate = (rec: Rec, { field, elements }: AggregateList): AggregateReading => {
+export const aggregateReadingOf = (
+  rec: Rec,
+  { field, elements }: AggregateList,
+): AggregateReading => {
   const aggregate = (rec.aggregate ?? {}) as { mode?: string; field?: string };
   const mode = aggregateModeOrDefault(aggregate.mode);
   const aggregatedField = elements

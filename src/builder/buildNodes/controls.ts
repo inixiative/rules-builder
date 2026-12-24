@@ -9,7 +9,7 @@ export type PickOption<TValue extends string = string> = {
   label: string;
   icon?: string;
   groups?: string[];
-  /** Set on a compiled-mode (`sum`/`avg`) aggregate target option: `false` marks a `Json` field,
+  /** Set on a compiled-mode (`sum`/`avg`) aggregate's column option: `false` marks a `Json` field,
    *  which `check()` and `toSql()` aggregate but `toPrisma()` cannot compile. */
   compilesToPrisma?: boolean;
 };
@@ -73,7 +73,7 @@ export type HoistBadge = { id: string; label: string; icon?: string };
 export type VariableControl = {
   /** The slot's path, relative to the preset node. */
   path: RulePath;
-  /** The slot's field — the leaf's field, or the aggregate target — the key a
+  /** The slot's field — the leaf's field, or the aggregate's column — the key a
    *  renderer looks decor up by. */
   field?: string;
   /** The field's label in the slot's own scope — what names the control. */
@@ -109,15 +109,15 @@ export type AggregateControl = {
   modeOptions: PickOption<AggregateMode>[];
   /** Picker over the RELATED model's columns the mode reads (json-rules `aggregateModesForKind`,
    *  which includes `Json` for `sum` / `avg`). For `sum` / `avg`, each option carries
-   *  `compilesToPrisma` and `compilesToPrisma` here reflects the currently-selected target
-   *  (`false` = a `Json` target, not compiled by `toPrisma()`); absent for `pick`. */
+   *  `compilesToPrisma` and `compilesToPrisma` here reflects the currently-selected column
+   *  (`false` = a `Json` one, not compiled by `toPrisma()`); absent for `pick`. */
   field: {
     value?: string;
     options: PickOption[];
     set: (name: string) => void;
-    /** False when the selected target is missing or the mode does not read it. */
+    /** False when no column is selected or the mode does not read it. */
     valid: boolean;
-    /** False when the selected `sum` / `avg` target does not compile to Prisma (e.g. a `Json`
+    /** False when the selected `sum` / `avg` column does not compile to Prisma (e.g. a `Json`
      *  column — supported by `check()` and `toSql()`). Absent for `pick`. */
     compilesToPrisma?: boolean;
   };

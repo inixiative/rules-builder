@@ -28,7 +28,7 @@ const keysOf = (family: OperatorFamily): string[] => {
 
 /** The other family's keys this one has no place for: its operator, and `coerceType` and the like
  *  on a date rule. */
-const foreignKeys = (family: OperatorFamily): string[] =>
+const otherFamilyKeys = (family: OperatorFamily): string[] =>
   difference(keysOf(family === 'date' ? 'field' : 'date'), keysOf(family));
 
 const takesOffset = (rule: Rec): boolean =>
@@ -45,7 +45,7 @@ export const withOperator = (rule: Rec, operator: string, family: OperatorFamily
   const to = operandClass(operator, family);
   const keepsValueSource = to !== 'none' && (from === undefined || to === undefined || from === to);
   const next: Rec = {
-    ...omit(keepsValueSource ? rule : withoutValueSource(rule), foreignKeys(family)),
+    ...omit(keepsValueSource ? rule : withoutValueSource(rule), otherFamilyKeys(family)),
     [family === 'date' ? 'dateOperator' : 'operator']: operator,
   };
   return takesOffset(next) ? next : omit(next, ['offset']);

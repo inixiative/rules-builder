@@ -18,7 +18,8 @@ export const leafValueControl = (site: NodeSite, column: LeafColumn): ValueContr
   const { ctx } = site;
   const rec = site.node as Rec;
   const mode = modeOf(rec);
-  const commitValueSource = (comparison: Rec) => commitNode(site, withValueSource(rec, comparison));
+  const commitValueSource = (valueSource: Rec) =>
+    commitNode(site, withValueSource(rec, valueSource));
   return {
     ...sharedValueControl(
       {
