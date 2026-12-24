@@ -26,7 +26,7 @@ export type ElementScopes = {
 
 export const elementScopesOf = (
   { node, scope, ctx }: NodeSite,
-  { name, relation, elementsAt: at }: ListColumn,
+  { relation, elementsAt: at }: ListColumn,
   facet: Facet | undefined,
 ): ElementScopes | undefined => {
   if (!relation || !at) return undefined;
@@ -44,7 +44,6 @@ export const elementScopesOf = (
     fields: partition(ledByFacets(offered, columns), (f) => f.name === valueField).flat(),
     decoration: recognised,
     ancestors: [...scope.ancestors, scope],
-    via: name,
   });
   return {
     faceted: scopeOf(facets, decoration),

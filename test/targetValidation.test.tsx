@@ -101,6 +101,22 @@ describe('column refs are gated by the builder targets (A2)', () => {
     expect(orderLeaf(build(rule)).valid).toBe(true);
   });
 
+  test('an element rule is judged inside the array rule it belongs to', () => {
+    const overCap = { all: [{ field: 'total', operator: 'lessThan', path: '$.cap' }] };
+    const inside = (rule: Record<string, unknown>, targets: RuleTarget[]) =>
+      build({ field: 'orders', condition: overCap, ...rule } as Condition, targets)
+        .children[0] as ArrayNode;
+    // toPrisma compares two columns of a row in `any`, not in the group it counts.
+    expect(orderLeaf(build(inOrders(overCap.all[0]), ['toPrisma'])).valid).toBe(true);
+    const counted = inside({ arrayOperator: 'atLeast', count: 3 }, ['toPrisma']);
+    const leaf = counted.condition?.children[0] as LeafNode;
+    expect([counted.valid, leaf.valid, leaf.value.path?.scopes]).toEqual([false, false, []]);
+
+    // toSql refuses the array rule itself, whatever its elements are asked.
+    const refused = inside({ arrayOperator: 'any' }, ['toSql']);
+    expect([refused.valid, refused.condition?.children[0].valid]).toEqual([false, true]);
+  });
+
   test('the path picker offers only same-type refs', () => {
     const leaf = build({ field: 'name', operator: 'equals', path: '' }).children[0] as LeafNode;
     const scopes = leaf.value?.path?.scopes ?? [];

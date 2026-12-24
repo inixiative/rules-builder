@@ -15,7 +15,7 @@ export const subSite = (site: NodeSite, key: 'condition' | 'filter', scope: Scop
     node: root,
     path: [],
     depth: site.depth + 1,
-    scope,
+    scope: { ...scope, enclosing: { rule: rec, key } },
     ctx: {
       ...site.ctx,
       root,

@@ -9,8 +9,8 @@ import { stripMeta } from '../../core/decorate';
 import { getNode, groupOperator, isIssuePathAtOrUnder, type RulePath } from '../../core/tree';
 import { ruleContextOf } from '../../schema/surface';
 import type { Ctx } from './context';
+import { enclose, enclosedPath, encloseInLists } from './enclose';
 import type { NodeSite } from './nodeSite';
-import { enclose } from './scope';
 
 export const targetsOf = (ctx: Ctx): RuleTarget[] =>
   ctx.surfaceOpts.targets?.length ? ctx.surfaceOpts.targets : ['check'];
@@ -22,17 +22,16 @@ export const targetIssues = (
   rule: Condition,
   positive = ctx.surfaceOpts.positive,
 ): ValidationIssue[] =>
-  targetsOf(ctx).flatMap(
-    (target) =>
-      validateRule(stripMeta(enclose(scope, rule)), {
-        target,
-        ...ruleContextOf(scope.at.view.lens, { ...ctx.surfaceOpts, positive }),
-      }).errors,
+  targetsOf(ctx).flatMap((target) =>
+    validateRule(stripMeta(enclose(scope, rule)), {
+      target,
+      ...ruleContextOf(scope.at.view.lens, { ...ctx.surfaceOpts, positive }),
+    }).errors.filter((issue) => isIssuePathAtOrUnder(issue.path, enclosedPath(scope))),
   );
 
 /** The lens's refusals of a rule standing at a site. */
 export const lensIssues = ({ scope }: NodeSite, rule: Condition): ValidationIssue[] =>
-  validateRuleInLens(enclose(scope, rule), scope.at.view.lens).errors;
+  validateRuleInLens(encloseInLists(scope, rule), scope.at.view.lens).errors;
 
 /** The path json-rules reports a node's issues at: `$`, then `.all[i]` / `.any[i]` through groups
  *  and the key through an implication or an array rule's sub-condition. */
