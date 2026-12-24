@@ -38,6 +38,7 @@ const map: FieldMap = {
         total: { kind: 'scalar', type: 'Float' },
         cap: { kind: 'scalar', type: 'Float' },
         label: { kind: 'scalar', type: 'String' },
+        lines: { kind: 'object', type: 'Line', isList: true },
         user: {
           kind: 'object',
           type: 'User',
@@ -46,6 +47,7 @@ const map: FieldMap = {
         },
       },
     },
+    Line: { fields: { quantity: { kind: 'scalar', type: 'Int' } } },
     Account: {
       fields: {
         name: { kind: 'scalar', type: 'String' },
@@ -101,7 +103,7 @@ describe('column refs are gated by the builder targets (A2)', () => {
     expect(orderLeaf(build(rule)).valid).toBe(true);
   });
 
-  test('an element rule is judged inside the array rule it belongs to', () => {
+  test('a rule inside an array rule is judged inside that rule', () => {
     const overCap = { all: [{ field: 'total', operator: 'lessThan', path: '$.cap' }] };
     const inside = (rule: Record<string, unknown>, targets: RuleTarget[]) =>
       build({ field: 'orders', condition: overCap, ...rule } as Condition, targets)
@@ -120,7 +122,7 @@ describe('column refs are gated by the builder targets (A2)', () => {
     }
   });
 
-  test("an element rule is not marked for its array rule's other elements", () => {
+  test('a rule inside an array rule is not marked for what its other sub-condition refuses', () => {
     const elements = (name: string) => ({ all: [{ field: name, operator: 'equals', value: 1 }] });
     const array = build({
       field: 'orders',
@@ -145,6 +147,12 @@ describe('column refs are gated by the builder targets (A2)', () => {
       undefined,
     ]);
     expect(present({ take: 1 }, ['toSql']).window?.take).toBe(1);
+
+    // The refused window is the inner rule's, so only the inner rule shows one to drop.
+    const inner = { field: 'lines', arrayOperator: 'notEmpty', take: 1 } as Condition;
+    const outer = build(inOrders(inner), ['toSql']).children[0] as ArrayNode;
+    const nested = outer.condition?.children[0] as ArrayNode;
+    expect([outer.window, nested.window?.take]).toEqual([undefined, 1]);
   });
 
   test('the path picker offers only same-type refs', () => {
@@ -193,6 +201,17 @@ describe('aggregates defer to json-rules (A3)', () => {
     expect((build(agg({ filter }), ['toSql']).children[0] as ArrayNode).valid).toBe(false);
     expect((build(agg(), ['toSql']).children[0] as ArrayNode).filter).toBeUndefined();
     expect((build(agg(), ['toPrisma']).children[0] as ArrayNode).filter).toBeDefined();
+  });
+
+  test('toSql refuses a condition: offered on an aggregate only to drop the authored one', () => {
+    const condition = { all: [{ field: 'label', operator: 'equals', value: 'x' }] };
+    const built = (rule: Condition, targets?: RuleTarget[]) =>
+      build(rule, targets).children[0] as ArrayNode;
+    expect(built(agg()).condition).toBeDefined();
+    expect(built(agg(), ['toPrisma']).condition).toBeDefined();
+    expect(built(agg(), ['toSql']).condition).toBeUndefined();
+    const authored = built(agg({ condition }), ['toSql']);
+    expect([authored.valid, authored.condition?.children.length]).toEqual([false, 1]);
   });
 
   test('an ordered window on an aggregate is refused by toPrisma, accepted by check', () => {

@@ -2,8 +2,10 @@ import type { Condition } from '@inixiative/json-rules';
 import { type Facet, retargetTypedValueRows, selectorsApply } from '../../schema/decoration';
 import { buildGroup } from './buildGroup';
 import type { Rec } from './context';
+import { enclosedPath } from './encloseInArrayRules';
 import { buildFacetRowsGroup, facetBlockOf } from './facetBlock';
 import { facetSelectorControls } from './facetSelectorControls';
+import { targetIssues } from './issues';
 import type { NodeSite } from './nodeSite';
 import type { ArrayNode } from './nodeTypes';
 import type { Scope } from './scope';
@@ -15,12 +17,23 @@ type ArrayConditionControls = Pick<
   'condition' | 'selectors' | 'selectorClauses' | 'setSelectorClause'
 >;
 
+/** Shown where every target takes a condition (json-rules decides), and where the rule has one. */
+const showsCondition = (site: NodeSite): boolean => {
+  const rec = site.node as Rec;
+  if (rec.condition !== undefined) return true;
+  const withBlank: Rec = { ...rec, condition: { all: [] } };
+  return !targetIssues(site, withBlank as Condition).some(
+    ({ path }) => path === `${enclosedPath(site.scope)}.condition`,
+  );
+};
+
 /** An array rule's condition over its elements, with a facet's selectors lifted out of it. */
 export const arrayConditionControls = (
   site: NodeSite,
   elements: Scope,
   facet: Facet | undefined,
 ): ArrayConditionControls => {
+  if (!showsCondition(site)) return {};
   const { at } = site.scope;
   const sub = subConditionSite(site, 'condition', elements);
   const block = facet && facetBlockOf(at, facet, site.node);
