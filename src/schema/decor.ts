@@ -1,4 +1,5 @@
 import { own } from '@inixiative/field-map';
+import { isUndefined, omitBy } from 'es-toolkit';
 
 export type Decor = { label?: string; icon?: string };
 
@@ -26,14 +27,6 @@ export type PathHop = {
   field: string;
 };
 
-type ResolvedHopDecor = {
-  label?: string;
-  icon?: string;
-  valueLabels?: Record<string, string>;
-  /** Earliest hop index in `hops` compacted by the matched `label` (`hopIndex` when undecorated). */
-  spanStartIndex: number;
-};
-
 /** The label/icon for a model (or bridge target), keyed `map:Model` or `Model`.
  *  `map:Model` beats bare `Model` independently for `label` and `icon`. */
 export const modelDecor = (
@@ -46,103 +39,66 @@ export const modelDecor = (
   const bare = own(models, modelName);
   const label = qualified?.label ?? bare?.label;
   const icon = qualified?.icon ?? bare?.icon;
-  return {
-    ...(label !== undefined ? { label } : {}),
-    ...(icon !== undefined ? { icon } : {}),
-  };
+  return omitBy({ label, icon }, isUndefined);
 };
 
+type HopDecor = Decor & {
+  /** Labels by option value. */
+  valueLabels: Record<string, string>;
+  /** The earliest hop `label` stands for: the last hop itself, unless a longer key matched. */
+  spanStartIndex: number;
+};
+
+const suffixFrom = (hops: readonly PathHop[], start: number): string =>
+  hops
+    .slice(start)
+    .map(({ field }) => field)
+    .join('.');
+
 /**
- * The one hop-decor resolver shared by `describeScopeFields`, `describeFieldPath`,
- * `describeFacets`, and `lensScopeSurface`.
+ * The decor of the last of `hops`, which start at the lens anchor. Keys are tried most specific
+ * first, own properties only:
+ * 1. `paths[anchorPath]`, which stands for every hop
+ * 2. `models['map:Model.suffix']`, then `models['Model.suffix']`, longest suffix first, which stand
+ *    for the hops from that model on
+ * 3. `models['map:Target']`, then `models['Target']`, for a relation
  *
- * Given the hops from the lens anchor and target `hopIndex`, checks candidates from
- * longest/most-specific to shortest in a single pass (own-property only):
- * 1. `paths[anchorPath]` (compacts hops `0..hopIndex`)
- * 2. `models['map:Model.suffix']`, then `models['Model.suffix']` for `start = 0..hopIndex`
- *    (compacts hops `start..hopIndex`, longest suffix first)
- * 3. `models['map:Target']`, then `models['Target']` for relation hops (1-hop span)
- *
- * `label`, `icon`, and each entry of `values` resolve independently (first writer wins).
- * Only a matched `label` determines `spanStartIndex` — an icon-only or values-only entry
- * never compacts ancestor hops.
+ * `label`, `icon` and each value's label are found apart, so an entry with only an icon stands for no
+ * hop above it.
  */
 export const hopDecor = (
   labels: DecorationLabels | undefined,
   hops: readonly PathHop[],
-  hopIndex: number,
   relation?: { mapName: string; modelName: string },
-  includeValues = false,
-): ResolvedHopDecor => {
-  if (!labels || hopIndex < 0 || hopIndex >= hops.length) return { spanStartIndex: hopIndex };
-  const paths = labels.paths ?? undefined;
-  const models = labels.models ?? undefined;
-  if (!paths && !models) return { spanStartIndex: hopIndex };
-
-  let label: string | undefined;
-  let spanStartIndex = hopIndex;
-  let icon: string | undefined;
-  let valueLabels: Record<string, string> | undefined;
-
-  const apply = (decor: FieldDecor | undefined, startHopIndex: number, withValues: boolean) => {
-    if (!decor) return;
-    if (label === undefined && decor.label !== undefined) {
-      label = decor.label;
-      spanStartIndex = startHopIndex;
-    }
-    if (icon === undefined && decor.icon !== undefined) {
-      icon = decor.icon;
-    }
-    if (withValues && decor.values) {
-      for (const [value, valueDecor] of Object.entries(decor.values)) {
-        if (
-          valueDecor?.label !== undefined &&
-          (!valueLabels || !Object.hasOwn(valueLabels, value))
-        ) {
-          valueLabels ??= {};
-          Object.defineProperty(valueLabels, value, {
-            value: valueDecor.label,
-            enumerable: true,
-            writable: true,
-            configurable: true,
-          });
-        }
-      }
-    }
-  };
-
-  const done = () => !includeValues && label !== undefined && icon !== undefined;
-
-  // Build suffixes right-to-left once; index 0 is the full anchorPath.
-  const suffixes = new Array<string>(hopIndex + 1);
-  suffixes[hopIndex] = hops[hopIndex].field;
-  for (let i = hopIndex - 1; i >= 0; i--) {
-    suffixes[i] = `${hops[i].field}.${suffixes[i + 1]}`;
+): HopDecor => {
+  const models = labels?.models ?? undefined;
+  const lastIndex = hops.length - 1;
+  const matches: { decor?: FieldDecor; start: number }[] = [
+    { decor: own(labels?.paths ?? undefined, suffixFrom(hops, 0)), start: 0 },
+    ...hops.flatMap(({ mapName, model }, start) => {
+      const suffix = `${model}.${suffixFrom(hops, start)}`;
+      return [
+        { decor: own(models, `${mapName}:${suffix}`), start },
+        { decor: own(models, suffix), start },
+      ];
+    }),
+  ];
+  if (relation) {
+    const decor = modelDecor(labels, relation.mapName, relation.modelName);
+    matches.push({ decor, start: lastIndex });
   }
 
-  if (paths) {
-    apply(own(paths, suffixes[0]), 0, includeValues);
-  }
-
-  if (models && !done()) {
-    for (let start = 0; start <= hopIndex && !done(); start++) {
-      const origin = hops[start];
-      const suffix = suffixes[start];
-      apply(own(models, `${origin.mapName}:${origin.model}.${suffix}`), start, includeValues);
-      if (done()) break;
-      apply(own(models, `${origin.model}.${suffix}`), start, includeValues);
-    }
-
-    if (relation && (label === undefined || icon === undefined)) {
-      apply(own(models, `${relation.mapName}:${relation.modelName}`), hopIndex, false);
-      apply(own(models, relation.modelName), hopIndex, false);
-    }
-  }
+  const labelled = matches.find(({ decor }) => decor?.label !== undefined);
+  let valueLabels: Record<string, string> = {};
+  for (const { decor } of matches)
+    for (const [value, valueDecor] of Object.entries(decor?.values ?? {}))
+      if (valueDecor?.label !== undefined)
+        valueLabels = { [value]: valueDecor.label, ...valueLabels };
 
   return {
-    ...(label !== undefined ? { label } : {}),
-    ...(icon !== undefined ? { icon } : {}),
-    ...(valueLabels !== undefined ? { valueLabels } : {}),
-    spanStartIndex,
+    label: labelled?.decor?.label,
+    icon: matches.find(({ decor }) => decor?.icon !== undefined)?.decor?.icon,
+    valueLabels,
+    spanStartIndex: labelled?.start ?? lastIndex,
   };
 };

@@ -10,7 +10,7 @@ import { operatorOptions } from './operatorOptions';
 /** What an array operator reads of the elements, as json-rules' catalog says: `none`, a `predicate`
  *  or a `count`. */
 export const arrayShapeOf = (operator: string | undefined): ValueShape =>
-  knownValueShape(operator ?? '', 'array') ?? 'none';
+  knownValueShape(operator, 'array') ?? 'none';
 
 export const arrayOperatorControl = (
   site: NodeSite,

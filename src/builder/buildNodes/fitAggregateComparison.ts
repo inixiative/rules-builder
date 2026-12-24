@@ -1,19 +1,16 @@
-import { NUMERIC_KINDS } from '@inixiative/json-rules';
 import { isEqual, omit } from 'es-toolkit';
 import { withoutValueSource } from '../../core/valueSource';
 import { operandClass } from '../../schema/surface';
+import { isNumericKind } from '../isNumericKind';
 import { type AggregateList, type AggregateReading, aggregateReadingOf } from './aggregateReading';
 import type { Rec } from './context';
 import type { NodeSite } from './nodeSite';
-
-const isNumeric = ({ kind }: AggregateReading): boolean =>
-  kind !== undefined && NUMERIC_KINDS.includes(kind);
 
 const offeredValues = ({ options }: AggregateReading) => options?.map(({ value }) => value);
 
 /** Values of one kind compare alike, as all numbers do, where the same ones are offered. */
 const comparesAlike = (a: AggregateReading, b: AggregateReading): boolean =>
-  (a.kind === b.kind || (isNumeric(a) && isNumeric(b))) &&
+  (a.kind === b.kind || (isNumericKind(a.kind) && isNumericKind(b.kind))) &&
   isEqual(offeredValues(a), offeredValues(b));
 
 /**
@@ -33,9 +30,8 @@ export const fitAggregateComparison = (
   const after = aggregateReadingOf(edited, editedList, ctx.surfaceOpts);
   const operator = edited.operator as string | undefined;
   const keepsOperator =
-    operator === undefined ||
     operandClass(operator, 'field') === undefined ||
-    (after.isList === before.isList && after.operators.includes(operator));
+    (after.isList === before.isList && after.operators.some((offered) => offered === operator));
   if (!keepsOperator) return withoutValueSource(omit(edited, ['operator']));
   return comparesAlike(before, after) ? edited : withoutValueSource(edited);
 };

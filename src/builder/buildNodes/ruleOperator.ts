@@ -19,7 +19,7 @@ export const operatorAndFamilyOf = (rule: Rec): { operator?: string; family: Ope
 
 export const valueShapeOf = (rule: Rec): ValueShape => {
   const { operator, family } = operatorAndFamilyOf(rule);
-  return knownValueShape(operator ?? '', family) ?? 'none';
+  return knownValueShape(operator, family) ?? 'none';
 };
 
 const keysOf = (family: OperatorFamily): string[] => {
@@ -42,7 +42,7 @@ const takesOffset = (rule: Rec): boolean =>
  *  An operator the catalog does not know (a persisted legacy rule) has no shape to disagree with. */
 export const withOperator = (rule: Rec, operator: string, family: OperatorFamily): Rec => {
   const before = operatorAndFamilyOf(rule);
-  const from = operandClass(before.operator ?? '', before.family);
+  const from = operandClass(before.operator, before.family);
   const to = operandClass(operator, family);
   const keepsValueSource = to !== 'none' && (from === undefined || to === undefined || from === to);
   const next: Rec = {

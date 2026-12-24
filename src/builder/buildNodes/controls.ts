@@ -21,16 +21,19 @@ export type ScopeOption = { prefix: string; label: string; options: PickOption[]
 
 export type FieldControl = {
   value?: string;
+  /** The fields to pick, and the one the rule names where neither they nor the node's `scopes`
+   *  have it. */
   options: PickOption[];
   set: (name: string) => void;
-  /** False when the scope the field names does not list it. A dotted column is listed only where a
-   *  facet offers it; elsewhere the rule on it can still be valid. */
+  /** False when the lens shows no such field at the scope it names. One the picker does not offer
+   *  (`account.age`, `account["age"]`) is valid too. */
   valid: boolean;
   /** The selected base field is a `Json` column → a freeform sub-path may be appended. */
   acceptsSubPath?: boolean;
   /** The current JSON sub-path (the segment after the base field), if any. */
   subPath?: string;
-  /** Set the freeform sub-path; composes `base[.sub]` into the rule's `field`. */
+  /** Set the freeform sub-path: `field` becomes `base.sub`, or `base["a.b"]` for one that starts
+   *  with a bracket. */
   setSubPath?: (sub: string) => void;
 };
 export type OperatorControl = {
@@ -110,17 +113,17 @@ export type AggregateControl = {
    *  and the authored one. */
   modeOptions: PickOption<AggregateMode>[];
   /** Picker over the RELATED model's columns the mode reads (json-rules `aggregateModesForKind`,
-   *  which includes `Json` for `sum` / `avg`). For `sum` / `avg`, each option carries
-   *  `compilesToPrisma` and `compilesToPrisma` here reflects the currently-selected column
-   *  (`false` = a `Json` one, not compiled by `toPrisma()`); absent for `pick`. */
+   *  which includes `Json` for `sum` / `avg`), and the one the rule names where it is not among
+   *  them. */
   field: {
     value?: string;
     options: PickOption[];
     set: (name: string) => void;
     /** False when no column is selected or the mode does not read it. */
     valid: boolean;
-    /** False when the selected `sum` / `avg` column does not compile to Prisma (e.g. a `Json`
-     *  column — supported by `check()` and `toSql()`). Absent for `pick`. */
+    /** The selected column's own `compilesToPrisma`: `false` for a `Json` one, which `check()` and
+     *  `toSql()` read. A column that is an option only because the rule names it has none, and
+     *  under `targets` the node's `valid` answers for it. Absent for `pick`. */
     compilesToPrisma?: boolean;
   };
   /** The comparison, of json-rules `getAggregateOperators` for the mode: a pick of one value

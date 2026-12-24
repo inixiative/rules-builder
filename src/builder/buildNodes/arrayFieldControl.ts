@@ -1,11 +1,10 @@
 import { pick } from 'es-toolkit';
+import { isAggregateNode } from '../../core/nodes';
 import { valueSourceOf } from '../../core/valueSource';
-import { isAggregateNode } from '../nodes';
 import { type AggregateList, aggregateReadingOf } from './aggregateReading';
 import { commitRuleForField } from './commitRuleForField';
 import type { Rec } from './context';
-import type { FieldControl } from './controls';
-import { scopeFieldOptions } from './fieldOptions';
+import type { FieldControl, PickOption } from './controls';
 import { fitAggregateComparison } from './fitAggregateComparison';
 import type { ListField } from './listField';
 import { commitNode, type NodeSite } from './nodeSite';
@@ -15,11 +14,12 @@ export const arrayFieldControl = (
   site: NodeSite,
   { name, field }: ListField,
   list: AggregateList,
+  options: PickOption[],
 ): FieldControl => {
   const rec = site.node as Rec;
   return {
     value: name,
-    options: scopeFieldOptions(site.scope),
+    options,
     set: (picked) => {
       const next = locateField(picked, site.scope)?.field;
       if (!isAggregateNode(site.node) || !next?.isList || !next.relation)

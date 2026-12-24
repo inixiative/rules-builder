@@ -21,7 +21,7 @@ export const targetIssues = ({ ctx, scope }: NodeSite, rule: Condition): Validat
   targetsOf(ctx).flatMap((target) =>
     validateRule(stripMeta(encloseInArrayRules(scope, rule)), {
       target,
-      ...ruleContextOf(scope.at.view.lens, {}),
+      ...ruleContextOf(scope.at.view.lens),
     }).errors.filter((issue) => isPathAtOrUnder(issue.path, enclosedPath(scope))),
   );
 

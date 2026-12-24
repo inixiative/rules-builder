@@ -1,8 +1,8 @@
 import type { Condition } from '@inixiative/json-rules';
+import { isAggregateNode } from '../../core/nodes';
 import { isValueColumn } from '../../schema/surface';
 import { buildSortControl } from '../buildSortControl';
 import { labelledOptions } from '../labelledOptions';
-import { isAggregateNode } from '../nodes';
 import type { AggregateList } from './aggregateReading';
 import { buildGroup } from './buildGroup';
 import type { Rec } from './context';

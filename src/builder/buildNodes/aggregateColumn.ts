@@ -16,10 +16,12 @@ const namesValueColumn = (at: ViewAt, name: string): boolean => {
 export const isAggregateColumnReadable = (
   site: NodeSite,
   rule: Rec,
-  { elements }: AggregateList,
+  { field, elements }: AggregateList,
 ): boolean => {
   // why: json-rules takes a rule whose field is empty
   if (!rule.field) return false;
+  // why: and one over a single related row, which `check()` throws on
+  if (field?.relation && !field.isList) return false;
   const { field: column } = (rule.aggregate ?? {}) as { field?: string };
   if (elements && !namesValueColumn(elements.at, column ?? '')) return false;
   const alone = {

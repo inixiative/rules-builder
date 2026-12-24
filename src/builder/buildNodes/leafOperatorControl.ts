@@ -8,8 +8,7 @@ import { operatorOptions } from './operatorOptions';
 import { operatorAndFamilyOf, withOperator } from './ruleOperator';
 
 const operatorsOffered = ({ subPath, field }: LeafColumn, ctx: Ctx): BuilderField['operators'] => {
-  const { targets, positive } = ctx.surfaceOpts;
-  if (subPath !== undefined) return genericOperators(targets, positive && 'strict');
+  if (subPath !== undefined) return genericOperators(ctx.surfaceOpts);
   return field?.operators ?? { field: [], date: [], array: [] };
 };
 

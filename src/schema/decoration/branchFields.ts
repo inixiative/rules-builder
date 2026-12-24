@@ -1,10 +1,4 @@
-import {
-  type BuilderField,
-  describeScopeFields,
-  type SurfaceOptions,
-  type ViewAt,
-  viewAt,
-} from '../surface';
+import { type BuilderField, describeRowFields, type SurfaceOptions, type ViewAt } from '../surface';
 import { resolveFacet } from './facetPath';
 import type { Facet } from './types';
 
@@ -16,12 +10,10 @@ export const branchFields = (
   prefix: string,
   opts: SurfaceOptions = {},
 ): BuilderField[] =>
-  describeScopeFields(targetAt, opts).flatMap((field) => {
-    const name = `${prefix}.${field.name}`;
-    return field.relation && !field.isList
-      ? branchFields(viewAt(targetAt, field.name), name, opts)
-      : [{ ...field, name }];
-  });
+  describeRowFields(targetAt, opts).map(({ path, field }) => ({
+    ...field,
+    name: `${prefix}.${path}`,
+  }));
 
 /** A branch facet's prefix and fields. `undefined` for any other facet. */
 export const facetBranchScope = (

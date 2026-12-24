@@ -1,7 +1,6 @@
 import { type Condition, mapCondition } from '@inixiative/json-rules';
-import { ruleForField } from '../../builder/nodes';
 import { groupOperator, isPathAtOrUnder } from '../../core/tree';
-import type { BuilderField, ViewAt } from '../surface';
+import { type BuilderField, ruleForField, type ViewAt } from '../surface';
 import { conjoinedClauses } from './clauses';
 import { leadingIdentityCount } from './leadingClauses';
 import { typedValueFieldFor, valueColumns } from './typedValue';

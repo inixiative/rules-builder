@@ -1,9 +1,9 @@
 import { type AggregateRule, type Condition, readScopeRef } from '@inixiative/json-rules';
 import { combinations, compact, isEqual, isSubsetWith } from 'es-toolkit';
-import { isRawPick } from '../../builder/nodes';
+import { isRawPick } from '../../core/nodes';
 import { getNode, type RulePath } from '../../core/tree';
 import { isOffered } from '../isOffered';
-import { builderFieldAt, type ViewAt, viewAt } from '../surface';
+import { builderFieldAt, listElementsAt, type ViewAt, viewAt } from '../surface';
 import { canonicalKey } from './canonical';
 import { facetId } from './facetId';
 import { isAdmittedAt } from './isAdmittedAt';
@@ -12,6 +12,18 @@ import type { Facet } from './types';
 
 const ruleAt = (template: Condition, path: RulePath) =>
   getNode(template, path) as Partial<AggregateRule>;
+
+/** The scope of the elements a rule reads, named from those around it. A `Json` column's and a list of
+ *  plain values' show no fields. */
+const elementsOf = (
+  { field = '' }: Partial<AggregateRule>,
+  around: ViewAt[],
+): ViewAt | undefined => {
+  const named = readScopeRef(field, around);
+  if ('outOfBounds' in named) return undefined;
+  const { scope, path } = named;
+  return listElementsAt(scope, path)?.elementsAt ?? viewAt(scope, path);
+};
 
 /** The values offered by the column the rule at `path` compares, its fetched ones included, which the
  *  lens does not know. `undefined` where it offers any. */
@@ -23,17 +35,19 @@ const offeredAt = (
   const scopes = path.reduce<ViewAt[]>(
     (around, segment, i) => {
       if (segment !== 'condition' && segment !== 'filter') return around;
-      const list = readScopeRef(ruleAt(template, path.slice(0, i)).field ?? '', around);
-      return 'scope' in list ? around.concat(viewAt(list.scope, list.path)) : around;
+      return around.concat(elementsOf(ruleAt(template, path.slice(0, i)), around) ?? []);
     },
     [scope],
   );
   const rule = ruleAt(template, path);
   if (rule.aggregate && !isRawPick(rule)) return undefined;
+  const aggregated = rule.aggregate?.field;
+  if (aggregated) {
+    const elements = elementsOf(rule, scopes);
+    return elements && builderFieldAt(elements, aggregated)?.enumValues;
+  }
   const named = readScopeRef(rule.field ?? '', scopes);
-  if ('outOfBounds' in named) return undefined;
-  const column = compact([named.path, rule.aggregate?.field]).join('.');
-  return builderFieldAt(named.scope, column)?.enumValues;
+  return 'scope' in named ? builderFieldAt(named.scope, named.path)?.enumValues : undefined;
 };
 
 export const nameOf = (facet: Facet): string => facet.label ?? facetId(facet);

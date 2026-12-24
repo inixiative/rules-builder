@@ -39,9 +39,9 @@ export const resolvePath = (scope: ViewAt, path: string | undefined): Resolved |
     if (!target) return isEnd && !entry.isList ? { kind: 'leaf', path, entry } : undefined;
     at = viewAt(at, name);
     if (!entry.isList) continue;
-    const elementLeaf = names.slice(i + 1).join('.') || undefined;
+    const elementLeaf = isEnd ? undefined : names.slice(i + 1).join('.');
     const element = resolvePath(at, elementLeaf);
-    if (elementLeaf && (!element || element.kind === 'branch')) return undefined;
+    if (!isEnd && (!element || element.kind === 'branch')) return undefined;
     return {
       kind: 'collection',
       listField: name,

@@ -1,13 +1,13 @@
 import { type Condition, readScopeRef } from '@inixiative/json-rules';
 import { mapValues } from 'es-toolkit';
-import { isAggregateNode, isArrayNode, isIfNode } from '../../builder/nodes';
+import { isAggregateNode, isArrayNode, isIfNode } from '../../core/nodes';
 import {
   groupChildren,
   groupOperator,
   normalizeGroups,
   type SubConditionKey,
 } from '../../core/tree';
-import { listRelationScopeAt, type ViewAt } from '../surface';
+import { listElementsAt, type ViewAt } from '../surface';
 import { facetAt } from './facetAt';
 import { type FacetBlock, facetBlockOf } from './facetBlock';
 import { scopedFacetId } from './facetId';
@@ -55,12 +55,16 @@ const stampElements = (rule: Condition, place: Place, block?: FacetBlock): Condi
   const { scope, decoration } = place;
   const around = [...place.ancestors, scope];
   const named = readScopeRef((rule as { field?: string }).field ?? '', around);
-  const list = 'scope' in named ? listRelationScopeAt(named.scope, named.path) : undefined;
+  const list = 'scope' in named ? listElementsAt(named.scope, named.path) : undefined;
   if (!list) return rule;
 
-  const { mapName, modelName } = list.target;
+  const { mapName, modelName } = list.relation;
   const facets = isArrayNode(rule) ? modelFacets(decoration, mapName, modelName) : [];
-  const plain: Place = { scope: list.at, ancestors: around, decoration: withoutFacets(decoration) };
+  const plain: Place = {
+    scope: list.elementsAt,
+    ancestors: around,
+    decoration: withoutFacets(decoration),
+  };
   const faceted: Place = { ...plain, decoration: { ...decoration, facets } };
   const filtered = stampSubConditions(rule, ['filter'], (root) => stampNode(root, plain, true));
   return stampSubConditions(filtered, ['condition'], (root) =>

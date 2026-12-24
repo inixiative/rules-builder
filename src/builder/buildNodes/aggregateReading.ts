@@ -6,12 +6,12 @@ import {
   isCompiledAggregateMode,
   picksOne,
 } from '@inixiative/json-rules';
-import { type BuilderField, builderFieldAt, type SurfaceOptions } from '../../schema/surface';
-import { isRawPick } from '../nodes';
+import { isRawPick } from '../../core/nodes';
+import type { BuilderField, SurfaceOptions } from '../../schema/surface';
 import { aggregateModeOrDefault } from './aggregateMode';
 import type { Rec } from './context';
 import type { PickOption } from './controls';
-import type { Scope } from './scope';
+import { fieldNamed, type Scope } from './scope';
 import { valueOptionsOf } from './sharedValueControl';
 
 /** The list an aggregate reads: its elements, or none where they are plain values and the list
@@ -30,12 +30,6 @@ export type AggregateReading = {
   options?: PickOption[];
 };
 
-/** A column of the elements, or of a row they point to (`customer.age`). */
-const columnNamed = (elements: Scope, name: string | undefined, opts: SurfaceOptions) =>
-  name === undefined
-    ? undefined
-    : (elements.fields.find((f) => f.name === name) ?? builderFieldAt(elements.at, name, opts));
-
 export const aggregateReadingOf = (
   rec: Rec,
   { field, elements }: AggregateList,
@@ -43,7 +37,7 @@ export const aggregateReadingOf = (
 ): AggregateReading => {
   const aggregate = (rec.aggregate ?? {}) as { mode?: string; field?: string };
   const mode = aggregateModeOrDefault(aggregate.mode);
-  const aggregatedField = elements ? columnNamed(elements, aggregate.field, opts) : field;
+  const aggregatedField = elements ? fieldNamed(elements, aggregate.field ?? '', opts) : field;
   const isList = mode === 'pick' && !picksOne(rec);
   const result = aggregateResultType(mode, aggregatedField?.kind, {
     coerceType: rec.coerceType as FieldKind | undefined,

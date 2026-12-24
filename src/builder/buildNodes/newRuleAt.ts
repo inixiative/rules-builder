@@ -1,7 +1,6 @@
 import type { Condition } from '@inixiative/json-rules';
 import { facetId } from '../../schema/decoration';
-import type { BuilderField } from '../../schema/surface';
-import { ruleForField } from '../nodes';
+import { type BuilderField, ruleForField } from '../../schema/surface';
 import type { NodeSite } from './nodeSite';
 import { stampAt } from './stampAt';
 

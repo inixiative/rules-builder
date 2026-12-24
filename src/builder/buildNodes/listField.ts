@@ -1,30 +1,23 @@
-import { type BuilderField, listRelationScopeAt, type ViewAt, viewAt } from '../../schema/surface';
+import { type BuilderField, type ListElements, listElementsAt } from '../../schema/surface';
 import type { Rec } from './context';
 import type { NodeSite } from './nodeSite';
-import { locateField } from './scope';
+import { fieldNamed, locateField } from './scope';
 
-/** The list an array rule reads. */
-export type ListField = {
+/** The list an array rule reads, and its elements where they are rows of a model. */
+export type ListField = Partial<ListElements> & {
   name?: string;
-  /** Absent where the scope offers no such field. */
+  /** Absent where the lens shows no such field there. */
   field?: BuilderField;
-  /** The model its elements belong to, and the visit the lens shows them on. Absent for a list of
-   *  plain values. */
-  relation?: { mapName: string; modelName: string };
-  elementsAt?: ViewAt;
 };
 
-export const listFieldOf = ({ node, scope }: NodeSite): ListField => {
+export const listFieldOf = ({ node, scope, ctx }: NodeSite): ListField => {
   const name = (node as Rec).field as string | undefined;
   const located = locateField(name, scope);
   if (!located) return { name };
-  const { field } = located;
-  if (field?.relation) {
-    const elementsAt = viewAt(located.namedScope.at, located.name);
-    return { name, field, relation: field.relation, elementsAt };
-  }
-  // A dotted list no picker offers (`account.contracts`, authored outside a branch) still has its
-  // elements, so its subtree is built, not hidden.
-  const dotted = listRelationScopeAt(located.namedScope.at, located.name);
-  return { name, field, relation: dotted?.target, elementsAt: dotted?.at };
+  const { namedScope } = located;
+  return {
+    name,
+    field: fieldNamed(namedScope, located.name, ctx.surfaceOpts),
+    ...listElementsAt(namedScope.at, located.name),
+  };
 };

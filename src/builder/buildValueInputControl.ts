@@ -1,7 +1,8 @@
-import { type FieldKind, isDateExpr, NUMERIC_KINDS, type ValueShape } from '@inixiative/json-rules';
+import { type FieldKind, isDateExpr, type ValueShape } from '@inixiative/json-rules';
 import type { ControlLabels } from '../schema/controlLabels';
 import { buildDateWindowControl, type DateWindowControl } from './buildDateWindowControl';
 import type { PickOption } from './buildNodes';
+import { isNumericKind } from './isNumericKind';
 import { labelledOptions } from './labelledOptions';
 
 /** The input a renderer draws for a value, decided from the operator's value shape, the field's
@@ -55,8 +56,6 @@ type BuildValueInputControlArgs = {
 };
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}/;
-
-const isNumericKind = (kind?: FieldKind) => kind !== undefined && NUMERIC_KINDS.includes(kind);
 
 const inputOf = (shape: ValueShape, kind?: FieldKind, options?: PickOption[]): ValueInput => {
   if (shape === 'dateWindow') return 'dateWindow';

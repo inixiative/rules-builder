@@ -5,6 +5,7 @@ import {
 } from '@inixiative/json-rules';
 import { withValueSource } from '../../core/valueSource';
 import { AGGREGATE_MODE_LABELS } from '../../schema/aggregateModeLabels';
+import { withNamedOption } from '../withNamedOption';
 import { isAggregateColumnReadable, withAggregate } from './aggregateColumn';
 import { columnCompilesToPrisma, modeReadsColumn } from './aggregateMode';
 import { type AggregateList, aggregateReadingOf } from './aggregateReading';
@@ -49,7 +50,7 @@ export const aggregateControl = (site: NodeSite, list: AggregateList): Aggregate
     setMode: (next) => edit({ mode: next }),
     field: {
       value: aggregate.field,
-      options,
+      options: withNamedOption(options, aggregate.field),
       set: (field) => edit({ field }),
       valid: isAggregateColumnReadable(site, rec, list),
       compilesToPrisma: options.find((option) => option.value === aggregate.field)

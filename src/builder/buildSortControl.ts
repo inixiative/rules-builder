@@ -1,15 +1,20 @@
 import type { SortDir } from '@inixiative/json-rules';
 import type { PickOption } from './buildNodes';
+import { withNamedOption } from './withNamedOption';
 
 type Sort = { field: string; dir: SortDir };
 
 /** Single-field editors change the primary sort without discarding hidden tie breakers. */
 export const buildSortControl = (
   orderBy: Sort[],
-  orderByOptions: PickOption[],
+  columns: PickOption[],
   directionOptions: PickOption<SortDir>[],
   setOrderBy: (orderBy: Sort[]) => void,
 ) => {
+  const orderByOptions = orderBy.reduce(
+    (options, { field }) => withNamedOption(options, field),
+    columns,
+  );
   const first = orderBy.at(0);
   const tail = orderBy.slice(1);
   const set = (field: string) => {

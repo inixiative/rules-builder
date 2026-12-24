@@ -1,7 +1,13 @@
 import { readScopeRef } from '@inixiative/json-rules';
 import { modelDecor } from '../../schema/decor';
 import type { Decoration } from '../../schema/decoration';
-import { type BuilderField, type ViewAt, visitOf } from '../../schema/surface';
+import {
+  type BuilderField,
+  builderFieldAt,
+  type SurfaceOptions,
+  type ViewAt,
+  visitOf,
+} from '../../schema/surface';
 import type { Ctx, Rec } from './context';
 
 /** An array rule, and which of its two sub-conditions a scope's rules stand in. */
@@ -30,6 +36,14 @@ export const locateField = (name: string | undefined, scope: Scope) => {
   const { scope: namedScope, path } = target;
   return { namedScope, name: path, field: namedScope.fields.find((f) => f.name === path) };
 };
+
+/** The field a name reads at a scope, offered there or not (`account.age`, `account["age"]`). */
+export const fieldNamed = (
+  scope: Scope,
+  name: string,
+  opts: SurfaceOptions,
+): BuilderField | undefined =>
+  scope.fields.find((f) => f.name === name) ?? builderFieldAt(scope.at, name, opts);
 
 export const modelLabel = (scope: Scope, ctx: Ctx): string | undefined => {
   const visit = visitOf(scope.at);
