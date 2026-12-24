@@ -162,7 +162,7 @@ buildRoot(
 - `label?`: anchor model label (from `labels.models`) or branch facet label
 - `hoist?` (`HoistBadge`), `atomic?`, `variables?` (`VariableControl[]`), `facetMode?` (`FacetModeControl`)
 - `selectors?` (`FacetSelector[]`), `selectorClauses?` (`BuilderNode[]`), `setSelectorClause?(field, value | null)`
-- `remove?`: omitted on the root node
+- `remove?`: omitted on the root group and on one that is a rule's `if` or `then`
 
 **Empty groups on emit:** `useRuleBuilder`, `cleanValue`, and `cleanCategorization` preserve authored empty groups verbatim instead of pruning them silently. Emptying an optional array/aggregate `filter` or aggregate `condition` back to `{ all: [] }` in the builder drops that optional key at the edit seam so compiled targets stay valid. Call `trimEmptyGroups(condition)` explicitly when you want meaning-preserving cleanup.
 

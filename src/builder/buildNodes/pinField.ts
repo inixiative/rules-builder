@@ -27,11 +27,11 @@ export const axisSiblings = (root: Condition, path: RulePath): Condition[] => {
 };
 
 export const pinField = (
-  field: BuilderField | undefined,
+  field: BuilderField,
   name: string,
   siblings: Condition[],
-): BuilderField | undefined => {
-  if (!field?.groupBy || !field.options) return field;
+): BuilderField => {
+  if (!field.groupBy || !field.options) return field;
   const options = partitionOptions(field.options, name, field.groupBy, siblings);
   if (options === field.options) return field;
   return { ...field, options, enumValues: options.map((o) => o.value) };

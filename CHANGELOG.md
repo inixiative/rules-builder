@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.42.3
+
+`src/builder/buildNodes.ts` (1,781 lines) is now a folder of small files. Exports are unchanged. Splitting it showed eight bugs, all fixed:
+
+- **Removing a rule from an `if` or a `then` threw.** It now leaves a blank group there, as removing the root rule does. A group in either slot has no `remove`, as the root group has none.
+- **Picking a custom field threw when one of its rows was a `true` or `false` literal.**
+- **Picking a `Json` or `Bytes` field made an invalid rule:** it starts on `isEmpty`, which takes no value, and carried an empty one.
+- **An aggregate compared with a path or a binding broke when edited.** A typed value now replaces the path or binding, an operator that takes nothing drops it, and re-pointing the list keeps it. A leaf's typed value replaces a path or a binding too.
+- **A grouped field read through a relation offered every partition's options.** `definition.uuid` is now cut by a clause on `definition.source`, and no longer by one on the pointing row's own `source`.
+- **A facet's rows that all sat on one relation offered that relation's columns only.**
+- **An `if` rule's `id` changed when the rule above it was removed.**
+- **Clearing a branch facet's selector that was not picked** committed an unchanged rule.
+
 ## 0.42.2
 
 - **`positive` takes json-rules' values: `false`, `'strict'` or `'guardedExclusions'`** (json-rules 4.15.4), in `SurfaceOptions` and `useRuleBuilder`. Rename `positive: true` to `positive: 'strict'`; it means the same.
