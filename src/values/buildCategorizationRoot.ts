@@ -11,7 +11,7 @@ import {
   type ValueType,
 } from '@inixiative/json-rules';
 import { type BuilderNode, buildRoot, type PickOption } from '../builder/buildNodes';
-import { isIssuePathAtOrUnder } from '../core/tree';
+import { isPathAtOrUnder } from '../core/tree';
 import {
   buildValueExpressionRoot,
   type ValueBuilderOptions,
@@ -103,7 +103,7 @@ export const buildCategorizationRoot = (
       ),
     );
     return description.errors.filter(
-      (issue) => isIssuePathAtOrUnder(issue.path, at) && !own.has(`${issue.path}|${issue.code}`),
+      (issue) => isPathAtOrUnder(issue.path, at) && !own.has(`${issue.path}|${issue.code}`),
     );
   };
   const withCases = (cases: Categorization['cases']) => commit({ ...cat, cases });
@@ -167,8 +167,7 @@ export const buildCategorizationRoot = (
     accepted: opts.acceptsType && description.type ? opts.acceptsType(description.type) : undefined,
     issues: [
       ...description.errors.filter(
-        (issue) =>
-          !issue.path.startsWith('$.cases[') && !isIssuePathAtOrUnder(issue.path, '$.default'),
+        (issue) => !issue.path.startsWith('$.cases[') && !isPathAtOrUnder(issue.path, '$.default'),
       ),
       ...(cat.default !== undefined ? addedAt('$.default', cat.default) : []),
     ],

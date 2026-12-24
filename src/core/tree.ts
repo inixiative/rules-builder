@@ -21,9 +21,10 @@ export const groupOperator = (c: Condition): 'all' | 'any' | undefined =>
 export const groupChildren = (c: Condition): Condition[] | undefined =>
   isAll(c) ? c.all : isAny(c) ? c.any : undefined;
 
-/** Matches JSONPath-style issue paths (`base`, `base.*`, `base[*]`), distinct from `RulePath`. */
-export const isIssuePathAtOrUnder = (issuePath: string, base: string): boolean =>
-  issuePath === base || issuePath.startsWith(`${base}.`) || issuePath.startsWith(`${base}[`);
+/** Whether a written path, a field's or a JSONPath-style issue's, is `base` or below it (`base.*`,
+ *  `base[*]`). Distinct from `RulePath`. */
+export const isPathAtOrUnder = (path: string, base: string): boolean =>
+  path === base || path.startsWith(`${base}.`) || path.startsWith(`${base}[`);
 
 const withChildArray = (c: AllNode | AnyNode, next: Condition[]): Condition =>
   isAll(c) ? { ...c, all: next } : { ...(c as AnyNode), any: next };

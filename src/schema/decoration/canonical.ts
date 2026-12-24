@@ -1,4 +1,5 @@
 import type { Condition } from '@inixiative/json-rules';
+import { isPlainObject } from 'es-toolkit';
 import { isMetaKey } from '../../core/decorate';
 import { asGroupRoot, SUB_CONDITION_KEYS } from '../../core/tree';
 
@@ -13,11 +14,12 @@ const isSessionKey = (key: string): boolean => key === 'coerceType' || isMetaKey
  *  where a `variable` key is a Json literal. */
 const canonical = (value: unknown, structural = true): unknown => {
   if (Array.isArray(value)) return value.map((item) => canonical(item, structural));
-  if (!value || typeof value !== 'object') return value;
+  if (value instanceof RegExp) return String(value);
+  if (!isPlainObject(value)) return value;
   const rec = value as Record<string, unknown>;
   const out: Record<string, unknown> = {};
   for (const key of Object.keys(rec).sort()) {
-    if (isSessionKey(key)) continue;
+    if (isSessionKey(key) || rec[key] === undefined) continue;
     if (structural && key === 'variable') out[key] = {};
     else if (structural && (key === 'condition' || key === 'filter'))
       out[key] = canonical(asGroupRoot(rec[key] as Condition));

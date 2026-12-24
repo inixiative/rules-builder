@@ -1,10 +1,10 @@
 import { type Condition, mapCondition } from '@inixiative/json-rules';
 import { compact } from 'es-toolkit';
 import { ruleForField } from '../../builder/nodes';
-import { groupOperator } from '../../core/tree';
+import { groupOperator, isPathAtOrUnder } from '../../core/tree';
 import type { BuilderField, ViewAt } from '../surface';
 import { conjoinedClauses, leadingIdentityCount } from './identity';
-import { activeTypedValueField, matchesValueField, resolveTypedValue } from './typedValue';
+import { activeTypedValueField, resolveTypedValue } from './typedValue';
 import type { Facet } from './types';
 
 /** `condition` with each row on another of the facet's `typedValue` columns made a blank one on the
@@ -23,8 +23,8 @@ export const retargetTypedValueRows = (
 
   const columns = compact([typedValue.elementLeaf, ...Object.values(typedValue.types)]);
   const isOnAnother = (field: string): boolean =>
-    !matchesValueField(field, active.name) &&
-    columns.some((column) => matchesValueField(field, column));
+    !isPathAtOrUnder(field, active.name) &&
+    columns.some((column) => isPathAtOrUnder(field, column));
   const retarget = (row: Condition): Condition =>
     mapCondition(row, {
       below: () => false,

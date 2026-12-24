@@ -19,9 +19,6 @@ export const resolveTypedValue = (scope: ViewAt, facet: Facet): ResolvedTypedVal
   return { ...typedValue, targetAt: resolved.targetAt, elementLeaf: resolved.elementLeaf };
 };
 
-export const matchesValueField = (field: string, name: string): boolean =>
-  field === name || field.startsWith(`${name}.`);
-
 /** The value column for the type of the option `pick` names, among those the clauses beside it leave. */
 const pickedColumn = (
   { targetAt, keyBy, types }: ResolvedTypedValue,

@@ -1,15 +1,14 @@
 import type { Condition } from '@inixiative/json-rules';
 import { maxBy, partition, sortBy } from 'es-toolkit';
 import { isAggregateNode, isArrayNode } from '../../builder/nodes';
-import { groupChildren } from '../../core/tree';
+import { groupChildren, isPathAtOrUnder } from '../../core/tree';
 import type { ViewAt } from '../surface';
-import { canonicalKey, claimClauses, isLeadingPrefix } from './canonical';
+import { canonicalKey, claimClauses } from './canonical';
 import { facetId, scopedFacetId } from './facetId';
 import { type CollectionResolved, resolvePath } from './facetPath';
 import { blockOf, conjoinedClauses, whereConditions } from './identity';
 import { fillVariables, isPreset, templateOf, variableSlots } from './preset';
 import { selectorClauseField } from './selectorClause';
-import { matchesValueField } from './typedValue';
 import type { Decoration, Facet } from './types';
 
 /** The fields of the rules among `conditions`; a group has none of its own. */
@@ -29,7 +28,7 @@ const matchPreset = (presets: Facet[], node: Condition): Facet | undefined => {
 /** A branch without a `where` is any group with rules, all of them on the branch's fields. */
 const isBranchNode = (facet: Facet, prefix: string, node: Condition): boolean => {
   const where = whereConditions(facet.where);
-  if (where.length) return isLeadingPrefix(where, conjoinedClauses(node));
+  if (where.length) return claimClauses(where, conjoinedClauses(node)) !== undefined;
   const fields = fieldsOf(groupChildren(node) ?? []);
   return fields.length > 0 && fields.every((field) => field.startsWith(`${prefix}.`));
 };
@@ -50,9 +49,9 @@ const isCollectionNode = (
   const clauses = groupChildren(block) ?? [];
   if (clauses.some((clause) => selectorClauseField(facet, clause))) return true;
   const typedColumns = facet.selectors?.length ? Object.values(facet.typedValue?.types ?? {}) : [];
-  const columns = [elementLeaf.slice(elementLeaf.lastIndexOf('.') + 1), ...typedColumns];
+  const columns = [elementLeaf, ...typedColumns];
   const rows = [...clauses, ...clauses.slice(-1).flatMap((last) => groupChildren(last) ?? [])];
-  return fieldsOf(rows).some((field) => columns.some((column) => matchesValueField(field, column)));
+  return fieldsOf(rows).some((field) => columns.some((column) => isPathAtOrUnder(field, column)));
 };
 
 /** An aggregate is no path facet, though it may be over the same list. */
@@ -64,13 +63,13 @@ const isPathFacetNode = (scope: ViewAt, facet: Facet, node: Condition): boolean 
   return fieldsOf([node])[0] === resolved.path && !isArrayNode(node);
 };
 
+/** The preset a node is, else the path facet whose fixed `where` says the most about it. */
 const recognize = (scope: ViewAt, facets: Facet[], node: Condition): Facet | undefined => {
   const [presets, pathFacets] = partition(facets, isPreset);
   const preset = matchPreset(presets, node);
   if (preset) return preset;
   const matching = pathFacets.filter((facet) => isPathFacetNode(scope, facet, node));
-  const isOverList = blockOf(node) !== node;
-  return isOverList ? maxBy(matching, ({ where }) => whereConditions(where).length) : matching[0];
+  return maxBy(matching, ({ where }) => whereConditions(where).length);
 };
 
 /**

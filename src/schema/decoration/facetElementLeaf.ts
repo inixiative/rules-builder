@@ -15,13 +15,13 @@ export const elementColumn = (
   return { ...column, kind, operators };
 };
 
-/** A collection facet's {@link elementColumn}, where that is a column of the elements themselves. */
+/** A collection facet's {@link elementColumn}, for a path over one list. */
 export const facetElementLeaf = (
   scope: ViewAt,
   facet: Facet,
   opts: SurfaceOptions = {},
 ): BuilderField | undefined => {
   const resolved = resolvePath(scope, facet.path);
-  if (resolved?.kind !== 'collection' || resolved.elementLeaf?.includes('.')) return undefined;
+  if (resolved?.kind !== 'collection' || !resolved.singleHop) return undefined;
   return elementColumn(facet, resolved, opts);
 };
