@@ -372,7 +372,7 @@ describe('Facet.typedValue — the picked option chooses the active value field'
         {
           path: 'attributes.value',
           label: 'Non-empty custom field',
-          where: { field: 'value', operator: 'isNotEmpty' } as Condition,
+          where: { field: 'value', operator: 'notEmpty' } as Condition,
           selectors: [{ field: 'definition.uuid', label: 'Field' }],
           typedValue: { keyBy: 'valueType', types: { number: 'valueNumber' } },
         },
@@ -384,7 +384,7 @@ describe('Facet.typedValue — the picked option chooses the active value field'
         decoration: withWhere,
         defaultValue: saved({
           all: [
-            { field: 'value', operator: 'isNotEmpty' } as Condition,
+            { field: 'value', operator: 'notEmpty' } as Condition,
             { all: [{ field: 'value', operator: 'equals', value: 'gold' } as Condition] },
           ],
         } as Condition),
@@ -394,7 +394,7 @@ describe('Facet.typedValue — the picked option chooses the active value field'
     expect(facetNode(result.current).hoist?.label).toBe('Non-empty custom field');
     expect(savedCondition(result.current)).toEqual({
       all: [
-        expect.objectContaining({ field: 'value', operator: 'isNotEmpty' }),
+        expect.objectContaining({ field: 'value', operator: 'notEmpty' }),
         expect.objectContaining(pick('amount')),
         { all: [expect.objectContaining({ field: 'valueNumber' })] },
       ],

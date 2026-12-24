@@ -49,7 +49,6 @@ export const ruleForField = (field: BuilderField, keepId?: string): Condition =>
   } as Condition;
 };
 
-export const defaultRule = (fields: BuilderField[]): Condition => {
-  const field = fields.find(firstOperator) ?? fields.find((f) => f.isList) ?? fields[0];
-  return field ? ruleForField(field) : { field: '', operator: 'equals', value: '' };
-};
+/** The field a new rule starts on. */
+export const defaultField = (fields: BuilderField[]): BuilderField | undefined =>
+  fields.find(firstOperator) ?? fields.find((f) => f.isList) ?? fields[0];

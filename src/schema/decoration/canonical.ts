@@ -13,7 +13,7 @@ const isSessionKey = (key: string): boolean => key === 'coerceType' || isMetaKey
  *  own keys there is only data, where a `variable` key is a Json literal. */
 const canonical = (value: unknown, structural = true): unknown => {
   if (Array.isArray(value)) return value.map((item) => canonical(item, structural));
-  if (value instanceof RegExp) return String(value);
+  if (value instanceof RegExp) return { __pattern: String(value) };
   if (!isPlainObject(value)) return value;
   const out: Record<string, unknown> = {};
   for (const key of Object.keys(value).sort()) {

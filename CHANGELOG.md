@@ -16,6 +16,7 @@ Lost a facet, or showed another, once a rule was saved and loaded:
 - **A list's facet without a `where`, once its rows were in a group inside a group, or in an `if`.** Its rules are now found at any depth.
 - **A branch claimed a group with rules on other fields,** which its picker does not have.
 - **An array rule whose `condition` was saved without a group**, and a `Json` value column read with a bracket (`meta["color"]`).
+- **A dropdown's pick that is also a preset of the list's model** showed as that preset.
 
 Turned into another facet it could also be, or into none, in a session:
 
@@ -35,9 +36,10 @@ Offered or passed a facet that makes no valid rule:
 
 - **A path over a list that leads to no value, or to one the lens hides.** `validateDecoration` reports it, and the picker does not offer it.
 - **A selector on no field or through a list, and a `where` the lens refuses.** All are reported.
+- **A `where` or a preset json-rules refuses,** as `between` with one value, and a `defaultWhere` of `empty`, `notEmpty` or a count, which make no rule with the facet's rows alone. All are reported.
 - **A facet's `kind` offered operators its stored column refuses**, as `before` on text. A `Json` column takes all of a kind's.
-- **A preset's option its column does not offer,** in a list (`in`), on a field named by scope (`$.status`), or on what an aggregate picks. It is reported.
-- **Two facets whose `where` has the same clauses in another order.** They are reported as colliding.
+- **A preset's option or default its column does not offer,** in a list (`in`), on a field named by scope (`$.status`), or on what an aggregate picks. It is reported.
+- **Two facets whose `where` has the same clauses in another order.** They are reported as colliding. Two whose clauses are on different lists (`orders.code`, `orders.items.sku`) no longer are.
 - **A model's facets under `Model`, where those under `map:Model` take their place,** were checked against that model and reported.
 - **A preset that also has a `path` or a `where`,** which are not read, lost its variables' labels or controls, and took that field out of the picker.
 - **A model named `constructor`** had a facet list in every decoration.

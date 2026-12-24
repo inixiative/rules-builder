@@ -21,7 +21,15 @@ const number = { kind: 'scalar', type: 'Float' } as const;
 const to = (type: string, isList = false) => ({ kind: 'object', type, isList }) as const;
 const map: FieldMap = {
   models: {
-    User: { fields: { age: number, account: to('Account'), orders: to('Order', true) } },
+    User: {
+      fields: {
+        age: number,
+        account: to('Account'),
+        orders: to('Order', true),
+        baskets: to('Basket', true),
+      },
+    },
+    Basket: { fields: { orders: to('Order', true) } },
     Account: { fields: { owner: to('Owner'), region: to('Region'), name: text, tier: text } },
     Owner: { fields: { name: text, email: text } },
     Region: { fields: { shops: to('Item', true), code: text, name: text } },
@@ -131,6 +139,30 @@ describe('a branch without a fixed where', () => {
   });
 });
 
+test.each<[string, Facet, string, Condition]>([
+  [
+    'a branch',
+    {
+      path: 'account.region',
+      selectors: [{ field: 'account.region.code' }, { field: 'account.region.name' }],
+    },
+    'account.region.name',
+    { all: [is('account.region.name', 'West'), { all: [] }] },
+  ],
+  [
+    'a list',
+    { path: 'orders.code', selectors: [{ field: 'code' }, { field: 'status' }] },
+    'status',
+    someOrder(is('status', 'West'), { all: [] }),
+  ],
+])('%s that starts on a dropdown nothing is picked in asks nothing of it once another is', (...row) => {
+  const [, facet, field, picked] = row;
+  const rule = open({ facets: [facet] }, is('age', 5));
+  rule.node<LeafNode>().field?.set(facetId(facet));
+  rule.node().setSelectorClause?.(field, 'West');
+  expect(rule.saved()).toEqual(picked);
+});
+
 const paid = is('status', 'paid');
 test.each<[string, Facet, string, Condition]>([
   [
@@ -212,6 +244,24 @@ describe('a facet picked from the field picker', () => {
     const [row] = rule.node<ArrayNode>().condition?.children as LeafNode[];
     expect(row.field?.value).toBe('code');
     expect(labelOf(rule.node())).toBe('Orders');
+  });
+
+  test.each<[string, Condition[], (basket: GroupNode) => void]>([
+    ['added to a group', [], (basket) => basket.addRule()],
+    [
+      'in place of a literal',
+      [true],
+      ({ children }) => (children[0] as LeafNode).setLeafKind('field'),
+    ],
+  ])('is that one for the rule %s, which starts on the first', (_, saved, start) => {
+    const baskets = { field: 'baskets', arrayOperator: 'any', condition: { all: saved } };
+    const rule = open({ facets: [], models: { Basket: [orders, code] } }, baskets as Condition);
+    const basket = () => rule.node<ArrayNode>().condition as GroupNode;
+    const list = () => basket().children[0] as ArrayNode;
+    start(basket());
+    list().condition?.addRule();
+    expect((list().condition?.children[0] as LeafNode).field?.value).toBe('code');
+    expect(labelOf(list())).toBe('Orders');
   });
 
   const facets: Facet[] = [

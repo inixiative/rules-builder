@@ -7,7 +7,7 @@ import { builderFieldAt, type ViewAt, viewAt } from '../surface';
 import { canonicalKey } from './canonical';
 import { facetId } from './facetId';
 import { isAdmittedAt } from './isAdmittedAt';
-import { fillSlots, fillSlotsFrom, presetSeed, templateOf, variableSlots } from './preset';
+import { fillSlots, fillSlotsFrom, templateOf, variableSlots } from './preset';
 import type { Facet } from './types';
 
 const ruleAt = (template: Condition, path: RulePath) =>
@@ -38,30 +38,38 @@ const offeredAt = (
 
 export const nameOf = (facet: Facet): string => facet.label ?? facetId(facet);
 
-/** What is wrong with one preset: it must be a rule the lens admits as it is inserted, and with each
- *  option of each variable. */
+/** What a variable compares with while another is checked: a value to come, which any rule takes. */
+const OPEN = { bind: 'variable' };
+
+/** What is wrong with one preset: it must be a rule the lens admits, and still be with the default
+ *  and each option of each variable. */
 export const presetViolations = (scope: ViewAt, preset: Facet): string[] => {
   const name = nameOf(preset);
   const violations: string[] = [];
   const carried = [preset.selectors?.length && 'selectors', preset.typedValue && 'typedValue'];
   for (const key of compact(carried))
     violations.push(`preset '${name}' cannot carry '${key}' — its editable slots are variables`);
-  if (!isAdmittedAt(scope, presetSeed(preset)))
+  const template = templateOf(preset);
+  const body = fillSlots(template, () => OPEN);
+  if (!isAdmittedAt(scope, body))
     violations.push(`preset '${name}' is not a valid rule against the lens`);
 
-  const template = templateOf(preset);
   for (const { path, variable } of variableSlots(template)) {
     const offered = offeredAt(scope, template, path);
-    for (const option of variable.options ?? []) {
-      const rule = fillSlots(template, (slot) =>
-        isEqual(slot.path, path) ? { value: option } : {},
-      );
-      if (isOffered(option, offered) && isAdmittedAt(scope, rule)) continue;
-      const { field } = ruleAt(template, path);
+    const { field } = ruleAt(template, path);
+    const isAllowed = (value: unknown): boolean => {
+      const rule = fillSlots(template, (slot) => (isEqual(slot.path, path) ? { value } : OPEN));
+      return isOffered(value, offered) && isAdmittedAt(scope, rule);
+    };
+    if (variable.default !== undefined && !isAllowed(variable.default))
       violations.push(
-        `preset '${name}' option ${JSON.stringify(option)} at '${field}' is not allowed by the lens`,
+        `preset '${name}' default ${JSON.stringify(variable.default)} at '${field}' is not allowed by the lens`,
       );
-    }
+    for (const option of variable.options ?? [])
+      if (!isAllowed(option))
+        violations.push(
+          `preset '${name}' option ${JSON.stringify(option)} at '${field}' is not allowed by the lens`,
+        );
   }
   return violations;
 };

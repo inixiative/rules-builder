@@ -1,6 +1,6 @@
 import { groupBy, last, partition } from 'es-toolkit';
 import { isPathAtOrUnder } from '../../core/tree';
-import { describeScopeFields, isValueColumn, type ViewAt } from '../surface';
+import { describeScopeFields, isValueColumn, knownValueShape, type ViewAt } from '../surface';
 import { claimClauses } from './canonical';
 import { whereConditions } from './clauses';
 import { facetId } from './facetId';
@@ -72,6 +72,11 @@ const pathFacetViolations = (scope: ViewAt, facet: Facet): string[] => {
     );
   if (resolved.kind !== 'leaf') violations.push(...clauseViolations(scope, facet, resolved));
   const crossed = collectionsOf(resolved).length;
+  for (const operator of defaultWhere ?? [])
+    if (knownValueShape(operator, 'array') !== 'predicate')
+      violations.push(
+        `facet '${path}' has '${operator}' in 'defaultWhere' — a new rule starts on 'any', 'all' or 'none'`,
+      );
   if (defaultWhere && defaultWhere.length !== crossed)
     violations.push(
       `facet '${path}' has ${defaultWhere.length} traversal operator(s) but the path crosses ${crossed} array boundary(ies)`,
@@ -100,7 +105,7 @@ const collisionViolations = (target: string, facets: Facet[]): string[] =>
 export const facetListViolations = (scope: ViewAt, facets: Facet[]): string[] => {
   const targetOf = ({ path = '' }: Facet) => {
     const resolved = resolvePath(scope, path);
-    return resolved?.kind === 'collection' ? resolved.listPath : path;
+    return resolved?.kind === 'collection' && !resolved.inner ? resolved.listPath : path;
   };
   const [presets, pathFacets] = partition(facets, isPreset);
   const shown = pathFacets.filter(({ path }) => resolvePath(scope, path));

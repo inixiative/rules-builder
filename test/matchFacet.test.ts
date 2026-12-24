@@ -61,11 +61,12 @@ describe('a preset is told from another by its values', () => {
   });
 
   test('two patterns', () => {
-    const matching = (value: RegExp): Facet => ({
+    const matching = (value: RegExp | string): Facet => ({
       condition: { field: 'name', operator: 'match', value },
     });
     expect(facetId(matching(/a/))).not.toBe(facetId(matching(/b/)));
     expect(facetId(matching(/a/))).not.toBe(facetId(matching(/a/i)));
+    expect(facetId(matching(/a/))).not.toBe(facetId(matching('/a/')));
   });
 });
 

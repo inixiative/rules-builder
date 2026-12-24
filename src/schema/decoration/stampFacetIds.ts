@@ -39,13 +39,12 @@ const stampSubConditions = (
     keys.some((sub) => sub === key) ? stamp(child as Condition) : child,
   ) as Condition;
 
-/** A group's rules, each in its place. Of a facet's `block`, the builder hides the fixed clauses and
- *  shows the rows as themselves, so neither is another facet. */
+/** A group's rules, each in its place. Of a facet's `block`, only a rule among the rows may be
+ *  another facet. */
 const stampRules = (group: Condition, place: Place, block?: FacetBlock): Condition => {
-  const whereCount = block ? block.rowsIndex - block.selectorClauses.length : 0;
   const rules = groupChildren(group)?.map((rule, i) => {
-    if (i < whereCount) return rule;
-    return i === block?.rowsIndex ? stampRules(rule, place) : stampNode(rule, place);
+    if (!block) return stampNode(rule, place);
+    return i === block.rowsIndex ? stampRules(rule, place) : rule;
   });
   return { ...(group as Rec), [groupOperator(group) as string]: rules } as Condition;
 };

@@ -226,6 +226,15 @@ describe('a saved facet with picked selectors', () => {
     expect(rowFieldsOf(list)).toEqual(['buyer.tier', 'buyer.name']);
   });
 
+  test("shows a pick as itself, though it is a preset of the list's model", () => {
+    const decoration = { facets: [facet], models: { Order: [{ label: 'Gold', condition: tier }] } };
+    const rule = some('orders', paid, tier, over5);
+    const list = (load({ all: [rule] }, decoration) as GroupNode).children[0] as ArrayNode;
+    const [pick] = list.selectorClauses as LeafNode[];
+    expect(pick.hoist).toBeUndefined();
+    expect(pick.field?.value).toBe('buyer.tier');
+  });
+
   test('reads a group that is last beside the fixed clause as its rows', () => {
     const tiers = { any: [tier, { ...tier, value: 'silver' }] };
     for (const list of [loaded(paid, tiers), loaded(tiers, paid)]) {

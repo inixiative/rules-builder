@@ -30,7 +30,7 @@ const map: FieldMap = {
         items: to('Item', true),
       },
     },
-    Item: { fields: { sku: text } },
+    Item: { fields: { sku: text, status: text } },
     Region: { fields: { code: text } },
   },
 };
@@ -117,6 +117,28 @@ describe('what goes with a path is a rule the lens admits', () => {
     ]);
     expect(violationsOf({ path: 'account', where: is('account.tier', 'gold') })).toEqual([]);
   });
+
+  test.each([
+    { field: 'name', operator: 'like', value: 'Ann' },
+    { field: 'name', operator: 'between', value: 'Ann' },
+    { field: 'orders', arrayOperator: 'notEmpty', condition: { all: [] } },
+  ])('a preset json-rules refuses is reported: %j', (rule) => {
+    const condition = rule as Facet['condition'];
+    expect(violationsOf({ label: 'P', condition })).toEqual([
+      "preset 'P' is not a valid rule against the lens",
+    ]);
+  });
+
+  test('a fixed where json-rules refuses is reported', () => {
+    const where: Condition = { field: 'status', operator: 'between', value: 'paid' };
+    expect(violationsOf({ path: 'orders.code', where })).toHaveLength(1);
+  });
+
+  test('an operator that compares nothing in the elements is reported', () => {
+    for (const operator of ['empty', 'notEmpty', 'atLeast'] as const)
+      expect(violationsOf({ path: 'orders.code', defaultWhere: [operator] })).toHaveLength(1);
+    expect(violationsOf({ path: 'orders.code', defaultWhere: ['none'] })).toEqual([]);
+  });
 });
 
 test('facets collide by the clauses of their where, in whatever order they are written', () => {
@@ -131,6 +153,9 @@ test('facets collide by the clauses of their where, in whatever order they are w
     "facets on 'orders' collide: every 'where' clause of 'EU' is also one of 'Paid EU' — a saved rule could be either",
   ]);
   expect(violationsOf(facet('EU', eu), facet('Paid', paid))).toEqual([]);
+  // Its clauses are on the items, not on the orders.
+  const paidItems = { path: 'orders.items.sku', label: 'Paid items', where: paid };
+  expect(violationsOf(facet('Paid', paid), paidItems)).toEqual([]);
 });
 
 describe('a preset with a path, which is not read', () => {
@@ -263,11 +288,19 @@ describe('an option of a preset is one its column offers', () => {
     expect(validate('nobody')).toHaveLength(1);
   });
 
-  test.each([
-    ['a sum', { ...rule('orders', '3'), aggregate: { mode: 'sum', field: 'meta' } }],
-    ['a pick read as another type', { ...picked('2026-01-15'), coerceType: 'DateTime' }],
-  ])('unless it is compared with %s, which is none of them', (_, aggregated) => {
-    const condition = aggregated as Facet['condition'];
+  test('and so is its default', () => {
+    const named = (value: string): Facet => ({
+      label: 'P',
+      condition: { field: 'name', operator: 'equals', variable: { default: value } },
+    });
+    expect(validateDecoration(fetched, { facets: [named('Ann')] })).toEqual([]);
+    expect(validateDecoration(fetched, { facets: [named('nobody')] })).toEqual([
+      `preset 'P' default "nobody" at 'name' is not allowed by the lens`,
+    ]);
+  });
+
+  test('unless it is compared with a pick read as another type, which is none of them', () => {
+    const condition = { ...picked('2026-01-15'), coerceType: 'DateTime' } as Facet['condition'];
     expect(validateDecoration(fetched, { facets: [{ label: 'P', condition }] })).toEqual([]);
   });
 });

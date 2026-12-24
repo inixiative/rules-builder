@@ -396,7 +396,7 @@ const publishedHighScorePreset: Facet = {
 Collection facets keep identity separate from traversal defaults:
 
 - **`where`**: fixed, non-editable clauses on the destination model, written before the user's rows. Rehydration matches solely on these clauses, wherever they stand in the rule's `all`. Of several facets that match, the one with the most fixed clauses wins, then one whose own value the rule reads, then the one with the longer `path`. Fixed `where` clauses are hidden from the user-rows group so reopened rules display as the named facet.
-- **`defaultWhere`**: one `ArrayOperator` per list boundary crossed along `path`, each defaulting to `'any'`. Its length must equal the number of list boundaries (`validateDecoration` enforces this). Editable (via `arrayOperator.hidden`), not part of identity, and never matched on rehydration.
+- **`defaultWhere`**: one `ArrayOperator` per list boundary crossed along `path`, each `'any'`, `'all'` or `'none'`, and `'any'` by default. Its length must equal the number of list boundaries (`validateDecoration` enforces both). Editable (via `arrayOperator.hidden`), not part of identity, and never matched on rehydration.
 - **`kind`**: overrides an untyped column (for example, an EAV string `value` column retyped as `'Int'`) so operators and value controls match the intended type. Of that kind's operators, it offers those the stored column takes too; a `Json` column takes them all.
 
 Outside the minimal `dbMap` above, when a `Document` model also carries a `customFields` EAV list (`{ key: String, system: String, value: String }`) narrowed on in its source, collection facets slice it by `where`:
@@ -417,7 +417,7 @@ const eavDecoration: Decoration = {
 };
 ```
 
-**No collisions:** `validateDecoration(view, decoration)` checks for unresolvable paths, duplicate IDs, a fixed `where` whose clauses are all among another's on the same target, a `where` the lens does not admit, a selector it admits no `equals` on, invalid `defaultWhere` lengths, invalid `typedValue` mappings, and dead/invalid keys in `labels.paths` or `labels.models`. A facet whose path does not resolve is not offered.
+**No collisions:** `validateDecoration(view, decoration)` checks for unresolvable paths, duplicate IDs, a fixed `where` whose clauses are all among another's on the same target, a `where` or a preset that is no valid rule or that the lens does not admit, a selector it admits no `equals` on, invalid `defaultWhere` operators and lengths, invalid `typedValue` mappings, and dead/invalid keys in `labels.paths` or `labels.models`. A facet whose path does not resolve is not offered.
 
 The fixed `where` is presentational, not a security boundary: enforce row-level security in the lens narrowing's `where`, not in a `Decoration`.
 

@@ -6,6 +6,9 @@ import { facetParts } from './facetParts';
 import { rowsGroupOf, shapeBlock } from './shapeBlock';
 import type { Facet } from './types';
 
+/** A row a facet starts with on a dropdown's column: nothing is picked there yet. */
+const isBlank = (clause: Condition): boolean => (clause as { value?: unknown }).value === '';
+
 /** `block` without the clause picked for the selector on `field`. Another clause on that field is a
  *  row, and stays. */
 const withoutPick = (facet: Facet, block: Condition, field: string): Condition => {
@@ -42,6 +45,8 @@ export const writeSelectorClause = (
   if (groupOperator(block) === 'any')
     return { ...groupMeta(block), all: [clause, { any: groupChildren(block) }] } as Condition;
   const parts = facetParts(facet, conjoinedClauses(block));
-  const others = parts.selectorClauses.filter((picked) => picked.field !== field);
+  const others = parts.selectorClauses.filter(
+    (picked) => picked.field !== field && !isBlank(picked.clause),
+  );
   return shapeBlock(facet, block, { ...parts, selectorClauses: [...others, { field, clause }] });
 };
