@@ -16,8 +16,9 @@ export const conjoinedClauses = (root: Condition, path: RulePath): Condition[] =
   return out;
 };
 
-/** A grouped field offering, and admitting, only the partition the clauses conjoined with it select. The pin is read
- *  from the rule itself, so the picker never promises less than the rule enforces. */
+/** A grouped field offering, and admitting, only the partition the clauses conjoined with it
+ *  select. The pin is read from the rule itself, so the picker never promises less than the rule
+ *  enforces. */
 export const pinField = (
   field: BuilderField,
   name: string,

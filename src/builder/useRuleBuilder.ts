@@ -109,8 +109,9 @@ export const useRuleBuilder = (opts: UseRuleBuilderOptions): UseRuleBuilder => {
   const first = useRef(true);
 
   // Emitted rules carry their coercion: coerceType is stamped from the narrowed lens's
-  // field kinds (relation paths included — a surface would skip them) so check() compares widget-authored values (date strings, stringified
-  // numbers) against wire-format rows without inferring types.
+  // field kinds (relation paths included — a surface would skip them) so check() compares
+  // widget-authored values (date strings, stringified numbers) against wire-format rows without
+  // inferring types.
   const clean = useCallback((t: Condition): Condition => coerceRule(stripMeta(t), lens), [lens]);
 
   useEffect(() => {

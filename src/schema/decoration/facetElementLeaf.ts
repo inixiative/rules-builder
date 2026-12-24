@@ -1,6 +1,11 @@
 import { intersection } from 'es-toolkit';
-import { type BuilderField, operatorsForKind, type SurfaceOptions, type ViewAt } from '../surface';
-import { builderFieldAt } from './builderFieldAt';
+import {
+  type BuilderField,
+  builderFieldAt,
+  operatorsForKind,
+  type SurfaceOptions,
+  type ViewAt,
+} from '../surface';
 import { type CollectionResolved, resolveFacet } from './facetPath';
 import type { Facet } from './types';
 

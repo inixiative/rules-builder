@@ -32,11 +32,11 @@ export const aggregateControl = (site: NodeSite, list: AggregateList): Aggregate
   const rec = site.node as Rec;
   const aggregate = (rec.aggregate ?? {}) as { mode?: string; field?: string };
   const operator = rec.operator as string | undefined;
-  const reading = aggregateReadingOf(rec, list);
+  const reading = aggregateReadingOf(rec, list, site.ctx.surfaceOpts);
   const { mode, aggregatedField, kind } = reading;
   const edit = (change: { mode?: AggregateMode; field?: string }) => {
     const edited = withAggregate(site, { ...aggregate, mode, ...change }, list);
-    commitNode(site, fitAggregateComparison(rec, edited, list));
+    commitNode(site, fitAggregateComparison(site, edited, list));
   };
 
   const columns = list.elements?.fields.filter((f) => modeReadsColumn(f, mode)) ?? [];

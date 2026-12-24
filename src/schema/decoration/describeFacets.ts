@@ -1,8 +1,13 @@
 import type { Condition } from '@inixiative/json-rules';
 import { pick, sortBy, uniqBy } from 'es-toolkit';
 import type { Decor, DecorationLabels } from '../decor';
-import { type BuilderField, describeFieldPath, type SurfaceOptions, type ViewAt } from '../surface';
-import { builderFieldAt } from './builderFieldAt';
+import {
+  type BuilderField,
+  builderFieldAt,
+  describeFieldPath,
+  type SurfaceOptions,
+  type ViewAt,
+} from '../surface';
 import { facetId } from './facetId';
 import { type CollectionResolved, resolvePath } from './facetPath';
 import { branchSeed, collectionSeed } from './facetSeed';

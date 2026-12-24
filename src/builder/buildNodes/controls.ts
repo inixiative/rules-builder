@@ -57,7 +57,8 @@ export type ValueControl = ValueInputControl & {
   /** Present in 'path' mode — the RHS field-reference path (e.g. `user.email`). `scopes`
    *  lists the value locations a scope ref may name: the current row as `$.`, then each
    *  enclosing array element outward (`$$.`, `$$$.`, …). A bare path is a root-row column
-   *  (json-rules 3.4) — the outermost scope, offered here under its prefix. `options` keeps an authored path outside those groups visible. */
+   *  (json-rules 3.4) — the outermost scope, offered here under its prefix. `options` keeps an
+   *  authored path outside those groups visible. */
   path?: { value?: string; set: (p: string) => void; options: PickOption[]; scopes: ScopeOption[] };
   /** Present in 'bind' mode — the binding name resolved at execution time. */
   bind?: { value?: string; set: (name: string) => void };

@@ -27,12 +27,12 @@ export const arrayFieldControl = (
       // Another relation's elements have other columns: the aggregate stays with its comparison,
       // and its column, window and condition go with the old list.
       const edited = {
-        aggregate: { mode: aggregateReadingOf(rec, list).mode },
+        aggregate: { mode: aggregateReadingOf(rec, list, site.ctx.surfaceOpts).mode },
         ...pick(rec, ['operator', '__id']),
         ...valueSourceOf(rec),
         field: picked,
       };
-      commitNode(site, fitAggregateComparison(rec, edited, list, {}));
+      commitNode(site, fitAggregateComparison(site, edited, list, {}));
     },
     valid: field !== undefined,
   };

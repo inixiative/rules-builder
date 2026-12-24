@@ -56,8 +56,9 @@ Threw:
 Made or kept an invalid rule:
 
 - **Picking a `Json` or `Bytes` field** wrote an empty value beside `isEmpty`, which takes none.
-- **Editing an aggregate compared with a path or a binding.** A typed value now replaces either, an operator that takes nothing drops it, and re-pointing the list of a `sum` or an `avg` keeps it. A leaf's typed value replaces either too.
+- **Editing an aggregate compared with a path or a binding.** A typed value now replaces either, an operator that takes nothing, or another shape such as `between`, drops it, and re-pointing the list of a `sum` or an `avg` keeps it. A leaf's typed value replaces either too.
 - **Editing a rule with `bindOptional` or an `offset`.** `bindOptional` goes with its binding. An `offset` stays until the operator takes none or the comparison goes.
+- **Moving a pick from one enum column to another** kept the old enum's value.
 - **Changing a field operator to a date operator** kept `coerceType`, `caseInsensitive` and `fuzzy`, which a date rule does not take.
 
 Marked an invalid rule valid:
@@ -68,7 +69,7 @@ Marked an invalid rule valid:
 
 Marked a valid rule invalid:
 
-- **An aggregate over a column read through `coerceType`, through a relation (`account.balance`) or below a `Json` column (`meta.amount`).** Changing its mode or its `take` also dropped the column.
+- **An aggregate over a column read through `coerceType`, through a relation (`account.balance`) or below a `Json` column (`meta.amount`).** Changing its mode or its `take` also dropped the column. A column of a related row is now compared as its own type, with its enum's values offered.
 - **Every rule inside an array rule that `toSql` or `positive` refuses, and every array rule, aggregate or `if` inside an `if` that `positive` refuses.** Only the rule refused is marked now.
 
 Offered the wrong things, or nothing:

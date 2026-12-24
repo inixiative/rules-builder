@@ -6,7 +6,7 @@ import {
   isCompiledAggregateMode,
   picksOne,
 } from '@inixiative/json-rules';
-import type { BuilderField } from '../../schema/surface';
+import { type BuilderField, builderFieldAt, type SurfaceOptions } from '../../schema/surface';
 import { aggregateModeOrDefault } from './aggregateMode';
 import type { Rec } from './context';
 import type { Scope } from './scope';
@@ -27,15 +27,20 @@ export type AggregateReading = {
   kind?: FieldKind;
 };
 
+/** A column of the elements, or of a row they point to (`customer.age`). */
+const columnNamed = (elements: Scope, name: string | undefined, opts: SurfaceOptions) =>
+  name === undefined
+    ? undefined
+    : (elements.fields.find((f) => f.name === name) ?? builderFieldAt(elements.at, name, opts));
+
 export const aggregateReadingOf = (
   rec: Rec,
   { field, elements }: AggregateList,
+  opts: SurfaceOptions,
 ): AggregateReading => {
   const aggregate = (rec.aggregate ?? {}) as { mode?: string; field?: string };
   const mode = aggregateModeOrDefault(aggregate.mode);
-  const aggregatedField = elements
-    ? elements.fields.find((f) => f.name === aggregate.field)
-    : field;
+  const aggregatedField = elements ? columnNamed(elements, aggregate.field, opts) : field;
   const isList = mode === 'pick' && !picksOne(rec);
   const result = aggregateResultType(mode, aggregatedField?.kind, {
     coerceType: rec.coerceType as FieldKind | undefined,
