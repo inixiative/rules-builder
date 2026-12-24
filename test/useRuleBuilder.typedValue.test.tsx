@@ -401,6 +401,22 @@ describe('Facet.typedValue — the picked option chooses the active value field'
     });
   });
 
+  test('picking the custom field keeps a true or false row as it is', () => {
+    const { result } = renderHook(() =>
+      useRuleBuilder({
+        source,
+        decoration: view,
+        defaultValue: saved({
+          all: [true, { field: 'value', operator: 'equals', value: 'gold' } as Condition],
+        } as Condition),
+      }),
+    );
+    act(() => facetNode(result.current).setSelectorClause?.('definition.uuid', 'amount'));
+    expect(savedCondition(result.current)).toMatchObject({
+      all: [pick('amount'), { all: [true, { field: 'valueNumber' }] }],
+    });
+  });
+
   test('a prototype key on option.groups falls back safely to the path value field', () => {
     const { result } = renderHook(() =>
       useRuleBuilder({

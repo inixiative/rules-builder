@@ -11,18 +11,18 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { stripMeta, withIds } from '../core/decorate';
 import {
-  consumedTopFields,
   type Decoration,
   stampFacetIds,
   useFacetFields,
+  withFacetsFirst,
 } from '../schema/decoration';
 import {
   describeScopeFields,
   type LensView,
   type RuleBuilderSource,
   resolve,
+  ruleContextOf,
   type SurfaceOptions,
-  schemaOf,
   viewRoot,
 } from '../schema/surface';
 import { asRoot, type BuilderNode, buildRoot } from './buildNodes';
@@ -87,17 +87,10 @@ export const useRuleBuilder = (opts: UseRuleBuilderOptions): UseRuleBuilder => {
     }),
     [opts.decoration?.labels, opts.targets, opts.positive, opts.operatorLabels, opts.controlLabels],
   );
-  const anchorFields = useMemo(() => {
-    const all = describeScopeFields(viewRoot(view), surfaceOpts);
-    const consumed = consumedTopFields(opts.decoration);
-    return consumed.size ? all.filter((f) => !consumed.has(f.name)) : all;
-  }, [view, surfaceOpts, opts.decoration]);
   const hoisted = useFacetFields(view, opts.decoration, surfaceOpts);
-  // Facets lead the picker: they are the named, curated entries a decoration exists
-  // to surface, so they sort ahead of the anchor model's raw fields.
   const fields = useMemo(
-    () => (hoisted.length ? [...hoisted, ...anchorFields] : anchorFields),
-    [anchorFields, hoisted],
+    () => withFacetsFirst(hoisted, describeScopeFields(viewRoot(view), surfaceOpts)),
+    [hoisted, view, surfaceOpts],
   );
   const maxDepth = opts.maxDepth ?? 4;
 
@@ -116,8 +109,9 @@ export const useRuleBuilder = (opts: UseRuleBuilderOptions): UseRuleBuilder => {
   const first = useRef(true);
 
   // Emitted rules carry their coercion: coerceType is stamped from the narrowed lens's
-  // field kinds (relation paths included — a surface would skip them) so check() compares widget-authored values (date strings, stringified
-  // numbers) against wire-format rows without inferring types.
+  // field kinds (relation paths included — a surface would skip them) so check() compares
+  // widget-authored values (date strings, stringified numbers) against wire-format rows without
+  // inferring types.
   const clean = useCallback((t: Condition): Condition => coerceRule(stripMeta(t), lens), [lens]);
 
   useEffect(() => {
@@ -142,7 +136,7 @@ export const useRuleBuilder = (opts: UseRuleBuilderOptions): UseRuleBuilder => {
     lens,
     view,
     setCondition: (c) => setTree(ingest(c)),
-    validate: (target) => validateRule(value, { target, ...schemaOf(lens) }),
+    validate: (target) => validateRule(value, { target, ...ruleContextOf(lens, surfaceOpts) }),
     describe: () => describeRule(value, lens),
   };
 };

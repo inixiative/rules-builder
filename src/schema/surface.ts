@@ -27,6 +27,7 @@ import {
   relationTargetOf,
   type SourceOption,
   type SourceValues,
+  type ValidateRuleOptions,
   type ValueShape,
   walkLensPath,
 } from '@inixiative/json-rules';
@@ -265,13 +266,14 @@ export const rawView = (source: Omit<RuleBuilderSource, 'narrowing'>): LensView 
     ),
   );
 
-/** The schema `validateRule` compiles a target against: the narrowed lens's root, as
- *  json-rules' `describeRule` passes it. */
-export const schemaOf = (
+/** What `validateRule` judges a rule by, whatever its target: the narrowed lens's root, as
+ *  json-rules' `describeRule` passes it, and the surface's `positive` gate. */
+export const ruleContextOf = (
   lens: Lens | LensNarrowing,
-): { map: Lens; mapName: string; model: string } => {
+  { positive, rowKey }: SurfaceOptions,
+): Omit<ValidateRuleOptions, 'target'> => {
   const root = getLensRoot(lens);
-  return { map: root, mapName: root.mapName, model: root.model };
+  return { map: root, mapName: root.mapName, model: root.model, positive, rowKey };
 };
 
 /** The anchor's scope. */
@@ -316,6 +318,10 @@ export type BuilderField = {
    *  path on the operand — a renderer may let the user append a freeform sub-path. */
   acceptsSubPath?: boolean;
 };
+
+/** A column that holds one value: what a path names, a sort orders by and an aggregate reads. */
+export const isValueColumn = (field: BuilderField): boolean =>
+  !field.relation && !field.isList && !field.seed;
 
 export type SurfaceOptions = {
   targets?: RuleTarget[];
@@ -620,6 +626,19 @@ export const describeFieldPath = (
     jsonSubPath: walked.jsonSubPath,
     labels: [...spans.map((s) => s.label ?? s.hops[0].field), ...walked.jsonSubPath],
   };
+};
+
+/** The field a dotted path ends on, named by the whole path. */
+export const builderFieldAt = (
+  scope: ViewAt,
+  path: string,
+  opts?: SurfaceOptions,
+): BuilderField | undefined => {
+  const described = describeFieldPath(scope, path);
+  const hop = described?.hops.at(-1);
+  if (!hop || described?.jsonSubPath.length) return undefined;
+  const field = describeScopeFields(hop.scope, opts).find((f) => f.name === hop.field);
+  return field && { ...field, name: path };
 };
 
 export const valueShapeForOperator = (

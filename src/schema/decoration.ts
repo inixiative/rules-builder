@@ -6,10 +6,12 @@ import {
   type FieldKind,
   type FieldMapEntry,
   getLensRoot,
+  mapCondition,
   type RuleValue,
   relationTargetOf,
   validateRuleInLens,
 } from '@inixiative/json-rules';
+import { compact } from 'es-toolkit';
 import { useEffect, useMemo } from 'react';
 import { ruleForField } from '../builder/nodes';
 import {
@@ -21,7 +23,9 @@ import {
   type RulePath,
   setNode,
 } from '../core/tree';
+import { valueSourceOf, withValueSource } from '../core/valueSource';
 import type { Decor, DecorationLabels } from './decor';
+import { optionsInPartition } from './partition';
 import {
   anchorPathOf,
   type BuilderField,
@@ -159,8 +163,6 @@ export const isPreset = (facet: Facet): boolean => facet.condition !== undefined
 
 export type VariableSlot = { path: RulePath; variable: Variable };
 
-const VALUE_SOURCE_KEYS = ['value', 'path', 'bind'] as const;
-
 /** A template in the builder's own shape ({@link normalizeGroups}) — the shape
  *  slot paths address, ids fold, and recognition compares. */
 const templateOf = (facet: Facet): Condition => normalizeGroups(facet.condition as Condition);
@@ -203,17 +205,9 @@ const maskAt = (template: Condition, paths: RulePath[]): Condition =>
   paths.reduce<Condition>((acc, path) => {
     const at = getNode(acc, path);
     if (!at || typeof at !== 'object') return acc;
-    const { variable: _v, value: _a, path: _p, bind: _b, ...rest } = at as Record<string, unknown>;
-    return setNode(acc, path, rest as Condition);
+    const { variable: _variable, ...rest } = at as Record<string, unknown>;
+    return setNode(acc, path, withValueSource(rest, {}) as Condition);
   }, template);
-
-const valueSourceOf = (node: unknown): Record<string, unknown> => {
-  if (!node || typeof node !== 'object') return {};
-  const rec = node as Record<string, unknown>;
-  const out: Record<string, unknown> = {};
-  for (const key of VALUE_SOURCE_KEYS) if (rec[key] !== undefined) out[key] = rec[key];
-  return out;
-};
 
 /** The condition a preset inserts: every slot filled with its default; an open
  *  slot inserts with no value source at all — the tree state a freshly added
@@ -231,7 +225,9 @@ export const presetSeed = (facet: Facet): Condition => {
  *  are read on the builder's shape. */
 const fillVariables = (template: Condition, slots: VariableSlot[], node: Condition): Condition => {
   const shaped = normalizeGroups(node);
-  return mapSlots(template, slots, ({ path }) => valueSourceOf(getNode(shaped, path)));
+  return mapSlots(template, slots, ({ path }) =>
+    valueSourceOf((getNode(shaped, path) ?? {}) as Record<string, unknown>),
+  );
 };
 
 /**
@@ -485,7 +481,7 @@ export const leadingWhereCount = (facet: Facet, node: Condition): number => {
  *   - a compound whose every child is a leaf on the SAME declared selector field
  *    (an internal OR — "question is Q1 or Q2" — is the selector's clause as its
  *    own block; left among the rows, the group toggle could absorb it). */
-const selectorClauseField = (facet: Facet, cond: Condition): string | undefined => {
+export const selectorClauseField = (facet: Facet, cond: Condition): string | undefined => {
   if (!cond || typeof cond !== 'object') return undefined;
   if ('arrayOperator' in cond || 'aggregate' in cond) return undefined;
   const declared = (field: unknown): field is string =>
@@ -580,43 +576,6 @@ const resolveTypedValue = (scope: ViewAt, facet: Facet): ResolvedTypedValue | un
 const matchesValueField = (field: string, name: string): boolean =>
   field === name || field.startsWith(`${name}.`);
 
-const pinEntryOptions = (
-  entry: FieldMapEntry,
-  selectorField: string,
-  siblings: Condition[],
-): NonNullable<FieldMapEntry['options']> => {
-  const options = entry.options ?? [];
-  if (!entry.groupBy?.length || !options.length) return options;
-  const prefix = selectorField.includes('.')
-    ? `${selectorField.slice(0, selectorField.lastIndexOf('.'))}.`
-    : '';
-  const constraints = new Map<number, Set<string>>();
-  for (const sibling of siblings) {
-    if (!sibling || typeof sibling !== 'object') continue;
-    const r = sibling as { field?: unknown; operator?: string; value?: unknown };
-    if (typeof r.field !== 'string' || r.value === undefined || r.value === '') continue;
-    let axis = entry.groupBy.indexOf(r.field);
-    if (axis < 0 && prefix && r.field.startsWith(prefix))
-      axis = entry.groupBy.indexOf(r.field.slice(prefix.length));
-    if (axis < 0) continue;
-    const keys =
-      r.operator === 'equals'
-        ? new Set([String(r.value)])
-        : r.operator === 'in' && Array.isArray(r.value)
-          ? new Set(r.value.map(String))
-          : undefined;
-    if (!keys) continue;
-    const prev = constraints.get(axis);
-    constraints.set(axis, prev ? new Set([...prev].filter((k) => keys.has(k))) : keys);
-  }
-  if (!constraints.size) return options;
-  return options.filter(
-    (o) =>
-      o.groups !== undefined &&
-      [...constraints].every(([i, keys]) => o.groups?.[i] !== undefined && keys.has(o.groups[i])),
-  );
-};
-
 const activeTypedValueField = (
   tv: ResolvedTypedValue,
   facet: Facet,
@@ -635,9 +594,12 @@ const activeTypedValueField = (
     const axis = entry?.groupBy?.indexOf(tv.keyBy) ?? -1;
     if (axis < 0 || !entry) continue;
     const siblings = conds.filter((c) => c !== clause);
-    const option = pinEntryOptions(entry, selector.field, siblings).find(
-      (o) => String(o.value) === String(clause.value),
-    );
+    const option = optionsInPartition(
+      entry.options ?? [],
+      selector.field,
+      entry.groupBy ?? [],
+      siblings,
+    ).find((o) => String(o.value) === String(clause.value));
     const key = option?.groups?.[axis];
     const mapped = key !== undefined && Object.hasOwn(tv.types, key) ? tv.types[key] : undefined;
     if (mapped) return mapped;
@@ -674,29 +636,18 @@ export const retargetTypedValueRows = (
   const targetName = activeTypedValueField(tv, facet, condition);
   const target = targetName ? fields.find((f) => f.name === targetName) : undefined;
   if (!target) return condition;
-  const family = new Set(
-    tv.elementLeaf ? [tv.elementLeaf, ...Object.values(tv.types)] : Object.values(tv.types),
-  );
-  const walk = (cond: Condition): Condition => {
-    const kids = groupChildren(cond);
-    const key = groupOperator(cond);
-    if (kids && key)
-      return { ...(cond as Record<string, unknown>), [key]: kids.map(walk) } as Condition;
-    const rec = cond as Record<string, unknown>;
-    if ('if' in rec && 'then' in rec) {
-      return {
-        ...rec,
-        if: walk(rec.if as Condition),
-        then: walk(rec.then as Condition),
-        ...(rec.else !== undefined ? { else: walk(rec.else as Condition) } : {}),
-      } as Condition;
-    }
-    if (typeof rec.field !== 'string') return cond;
-    if (matchesValueField(rec.field, target.name)) return cond;
-    const inFamily = [...family].some((name) => matchesValueField(rec.field as string, name));
-    if (!inFamily) return cond;
-    return ruleForField(target, typeof rec.__id === 'string' ? rec.__id : undefined);
-  };
+  const family = compact([tv.elementLeaf, ...Object.values(tv.types)]);
+  const isReplaced = (name: string): boolean =>
+    !matchesValueField(name, target.name) &&
+    family.some((sibling) => matchesValueField(name, sibling));
+  const walk = (cond: Condition): Condition =>
+    mapCondition(cond, {
+      below: () => false,
+      after: (rule) =>
+        typeof rule.field === 'string' && isReplaced(rule.field)
+          ? ruleForField(target, typeof rule.__id === 'string' ? rule.__id : undefined)
+          : (rule as Condition),
+    });
   // Preserve leading identity clauses (`where` + hoisted selectors) untouched.
   const lead = leadingIdentityCount(scope, facet, condition);
   if (lead > 0 && groupOperator(condition) === 'all') {
@@ -1016,14 +967,22 @@ export const describeFacets = (
 };
 
 /** Top-level fields a decoration consumes *wholesale* — a bare relation/field
- *  facet with no `where` and no deeper leaf. These are removed from the root
- *  selector so a moved thing lives in one place; `where`/deep facets leave their
- *  origin intact. */
+ *  facet with no `where` and no deeper leaf — for a caller drawing its own picker;
+ *  `where`/deep facets leave their origin intact. */
 export const consumedTopFields = (decoration: Decoration | undefined): Set<string> => {
   const consumed = new Set<string>();
   for (const facet of decoration?.facets ?? [])
     if (facet.path && !facet.where && !facet.path.includes('.')) consumed.add(facet.path);
   return consumed;
+};
+
+/** What a picker offers: the facets, which lead, then every column none of them names whole. */
+export const withFacetsFirst = (
+  facets: BuilderField[],
+  columns: BuilderField[],
+): BuilderField[] => {
+  const named = new Set(facets.filter((f) => f.selectable !== false).map((f) => f.name));
+  return [...facets, ...columns.filter((f) => !named.has(f.name))];
 };
 
 /** The target a facet's fixed `where` is matched under — the array field for a

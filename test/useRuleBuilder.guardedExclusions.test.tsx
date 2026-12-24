@@ -72,3 +72,14 @@ test("offers an exclusion on the row's own columns only", () => {
     expect(offered(field)).not.toContain(Operator.notIn);
   }
 });
+
+test('validate refuses what the builder shows as invalid', () => {
+  const unguarded: Condition = { field: 'tier', operator: Operator.notEquals, value: 'gold' };
+  const { result } = renderHook(() =>
+    useRuleBuilder({ source, positive, defaultValue: { all: [unguarded] } }),
+  );
+  expect(leavesOf(result.current.root)[0]?.valid).toBe(false);
+  expect(result.current.validate('check').ok).toBe(false);
+  act(() => result.current.setCondition(excluding('tier')));
+  expect(result.current.validate('check').ok).toBe(true);
+});

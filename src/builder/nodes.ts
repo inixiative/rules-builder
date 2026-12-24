@@ -1,20 +1,19 @@
-import type { Condition } from '@inixiative/json-rules';
+import { type Condition, conditionShape } from '@inixiative/json-rules';
 import { groupOperator } from '../core/tree';
-import type { BuilderField } from '../schema/surface';
+import { type BuilderField, operandClass } from '../schema/surface';
 
 export const isGroupNode = (n: Condition): boolean => groupOperator(n) !== undefined;
 
 /** An implication (`{ if, then, else? }`): `then` must hold where `if` does, `else` where it
- *  doesn't. */
-export const isIfNode = (n: Condition): boolean =>
-  typeof n === 'object' && n !== null && 'if' in n && 'then' in n;
+ *  doesn't. One still missing a part is an implication too. */
+export const isIfNode = (n: Condition): boolean => conditionShape(n) === 'if';
 
 export const isArrayNode = (n: Condition): boolean =>
   typeof n === 'object' && n !== null && 'arrayOperator' in n;
 
 /** An aggregate rule (`sum`/`avg`/`pick` over a list) — carries an `aggregate`
  *  descriptor instead of an `arrayOperator`. Built as an {@link ArrayNode} with its
- *  `aggregate` facet populated. */
+ *  `aggregate` control populated. */
 export const isAggregateNode = (n: Condition): boolean =>
   typeof n === 'object' && n !== null && 'aggregate' in n;
 
@@ -35,17 +34,17 @@ export const ruleForField = (field: BuilderField, keepId?: string): Condition =>
   if (field.seed) return { ...(field.seed as object), ...id } as Condition;
   // A list/relation field is an array rule: a predicate/count/presence over its elements.
   if (field.isList) return { field: field.name, arrayOperator: 'notEmpty', ...id } as Condition;
-  const first = firstOperator(field);
-  if (!first) return { field: field.name, operator: 'equals', value: '', ...id } as Condition;
-  return { field: field.name, [first.key]: first.op, value: '', ...id } as Condition;
+  const { key, op } = firstOperator(field) ?? { key: 'operator', op: 'equals' };
+  const takesOperand = operandClass(op, key === 'dateOperator' ? 'date' : 'field') !== 'none';
+  return {
+    field: field.name,
+    [key]: op,
+    ...(takesOperand ? { value: '' } : {}),
+    ...id,
+  } as Condition;
 };
 
 export const defaultRule = (fields: BuilderField[]): Condition => {
-  const scalar = fields.find((f) => firstOperator(f) !== null);
-  if (scalar) return ruleForField(scalar);
-  const list = fields.find((f) => f.isList);
-  if (list) return ruleForField(list);
-  return fields[0]
-    ? ruleForField(fields[0])
-    : ({ field: '', operator: 'equals', value: '' } as Condition);
+  const field = fields.find(firstOperator) ?? fields.find((f) => f.isList) ?? fields[0];
+  return field ? ruleForField(field) : { field: '', operator: 'equals', value: '' };
 };

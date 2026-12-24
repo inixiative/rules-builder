@@ -54,6 +54,15 @@ describe('enum-option labels', () => {
   });
 });
 
+test('a value named like an object method keeps its own name', () => {
+  const tier = { ...describeScopeFields(viewRoot(lens))[1], enumLabels: {} };
+  const named = { value: 'constructor', label: 'constructor' };
+  const cond: Condition = { all: [{ field: 'tier', operator: 'equals', value: 'constructor' }] };
+  expect(leafOf(cond, [{ ...tier, enumValues: ['constructor'] }]).value.options).toEqual([named]);
+  const options = [{ value: 'constructor' }];
+  expect(leafOf(cond, [{ ...tier, options }]).value.options).toEqual([named]);
+});
+
 describe('per-control validity', () => {
   test('field.valid is false when the field does not resolve in the surface', () => {
     const leaf = leafOf({

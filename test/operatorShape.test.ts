@@ -70,6 +70,30 @@ describe('a leaf operator switch and its operand', () => {
     expect(emitted()).toEqual({ field: 'tier', operator: 'isEmpty' });
   });
 
+  test('an optional binding stays optional when renamed, and goes with the binding', () => {
+    const optional = { field: 'score', operator: 'equals', bind: 'limit', bindOptional: true };
+    leafOf(optional).value?.bind?.set('floor');
+    expect(emitted()).toEqual({ ...optional, bind: 'floor' });
+
+    leafOf(optional).value?.set(5);
+    expect(emitted()).toEqual({ field: 'score', operator: 'equals', value: 5 });
+    leafOf(optional).operator?.set('isEmpty');
+    expect(emitted()).toEqual({ field: 'score', operator: 'isEmpty' });
+  });
+
+  test('an offset stays while there is a point to move, and goes with it', () => {
+    const shifted = { field: 'score', operator: 'equals', path: '$.other', offset: { value: 3 } };
+    leafOf(shifted).operator?.set('greaterThan');
+    expect(emitted()).toEqual({ ...shifted, operator: 'greaterThan' });
+    leafOf(shifted).value?.path?.set('$.score');
+    expect(emitted()).toEqual({ ...shifted, path: '$.score' });
+
+    leafOf(shifted).operator?.set('contains');
+    expect(emitted()).toEqual({ field: 'score', operator: 'contains', path: '$.other' });
+    leafOf(shifted).operator?.set('isEmpty');
+    expect(emitted()).toEqual({ field: 'score', operator: 'isEmpty' });
+  });
+
   test('a same-class switch keeps what the user typed', () => {
     leafOf({ field: 'score', operator: 'equals', value: 5 }).operator?.set('greaterThan');
     expect(emitted()).toEqual({ field: 'score', operator: 'greaterThan', value: 5 });
@@ -85,9 +109,30 @@ describe('a leaf operator switch and its operand', () => {
     expect(emitted()).toEqual({ field: 'lastLoginAt', dateOperator: 'within' });
   });
 
+  test('a date operator takes no coerceType, and a field operator keeps it', () => {
+    const coerced = {
+      field: 'lastLoginAt',
+      operator: 'equals',
+      value: '2024',
+      coerceType: 'String',
+    };
+    leafOf(coerced).operator?.set('notEquals');
+    expect(emitted()).toEqual({ ...coerced, operator: 'notEquals' });
+    leafOf({ ...coerced, caseInsensitive: true, __id: 'a' }).operator?.set('before');
+    expect(emitted()).toEqual({ field: 'lastLoginAt', dateOperator: 'before', __id: 'a' });
+  });
+
   test('a non-value source is dropped with the operand', () => {
     leafOf({ field: 'score', operator: 'equals', path: 'other.score' }).operator?.set('between');
     expect(emitted()).toEqual({ field: 'score', operator: 'between' });
+  });
+
+  test('a typed value replaces a path or a binding', () => {
+    leafOf({ field: 'score', operator: 'equals', path: '$.other' }).value?.set(5);
+    expect(emitted()).toEqual({ field: 'score', operator: 'equals', value: 5 });
+
+    leafOf({ field: 'score', operator: 'equals', bind: 'limit' }).value?.set(5);
+    expect(emitted()).toEqual({ field: 'score', operator: 'equals', value: 5 });
   });
 
   test('an operator the catalog no longer knows still builds and can be switched away', () => {
@@ -122,6 +167,28 @@ describe('an aggregate threshold switch and its operand', () => {
     a.aggregate?.operator.set('lessThanEquals');
     expect(emitted().operator).toBe('lessThanEquals');
     expect(emitted().value).toBe(1000);
+  });
+
+  test('a path or a binding follows the operator as a value does', () => {
+    for (const source of [{ path: '$.score' }, { bind: 'limit' }]) {
+      const a = build(aggRule({ value: undefined, ...source })).children[0] as ArrayNode;
+      a.aggregate?.operator.set('lessThan');
+      expect(emitted()).toMatchObject({ operator: 'lessThan', ...source });
+      for (const operator of ['between', 'exists']) {
+        a.aggregate?.operator.set(operator);
+        expect(emitted().operator).toBe(operator);
+        expect(emitted()).not.toHaveProperty(Object.keys(source)[0]);
+      }
+    }
+  });
+
+  test('a typed value replaces a path or a binding', () => {
+    for (const source of [{ path: '$.score' }, { bind: 'limit' }]) {
+      const a = build(aggRule({ value: undefined, ...source })).children[0] as ArrayNode;
+      a.aggregate?.value.set(5);
+      expect(emitted().value).toBe(5);
+      expect(emitted()).not.toHaveProperty(Object.keys(source)[0]);
+    }
   });
 
   test('an operator the catalog no longer knows still builds and can be switched away', () => {

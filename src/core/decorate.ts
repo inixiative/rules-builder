@@ -1,4 +1,4 @@
-import type { Condition } from '@inixiative/json-rules';
+import { type Condition, mapCondition } from '@inixiative/json-rules';
 import { isPlainObject } from 'es-toolkit';
 import { groupChildren, groupOperator } from './tree';
 
@@ -6,7 +6,6 @@ type Rec = Record<string, unknown>;
 const isObj = (c: unknown): c is Rec => typeof c === 'object' && c !== null;
 
 const TRIM_SUB_CONDITION_KEYS = ['condition', 'filter', 'if', 'then', 'else'] as const;
-const ID_SUB_CONDITION_KEYS = ['condition', 'filter'] as const;
 
 const isEmptyGroupOf = (node: Condition, operator: 'all' | 'any'): boolean =>
   groupOperator(node) === operator && (groupChildren(node)?.length ?? 0) === 0;
@@ -98,22 +97,10 @@ const defaultMakeId = (): string =>
     ? crypto.randomUUID()
     : Math.random().toString(36).slice(2);
 
-export const withIds = (node: Condition, makeId: () => string = defaultMakeId): Condition => {
-  if (!isObj(node)) return node;
-  const rec = node as Rec;
-  const operator = groupOperator(node);
-  if (operator) {
-    const next: Rec = {
-      ...rec,
-      [operator]: (rec[operator] as Condition[]).map((c) => withIds(c, makeId)),
-    };
-    if (next.__groupId === undefined) next.__groupId = makeId();
-    return next as Condition;
-  }
-  const next: Rec = { ...rec };
-  for (const sub of ID_SUB_CONDITION_KEYS) {
-    if (isObj(next[sub])) next[sub] = withIds(next[sub] as Condition, makeId);
-  }
-  if (next.__id === undefined) next.__id = makeId();
-  return next as Condition;
-};
+export const withIds = (node: Condition, makeId: () => string = defaultMakeId): Condition =>
+  mapCondition(node, {
+    after: (rule) => {
+      const key = groupOperator(rule as Condition) ? '__groupId' : '__id';
+      return (rule[key] === undefined ? { ...rule, [key]: makeId() } : rule) as Condition;
+    },
+  });

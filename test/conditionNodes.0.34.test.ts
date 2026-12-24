@@ -1,7 +1,14 @@
 import { beforeEach, describe, expect, test } from 'bun:test';
 import type { FieldMap } from '@inixiative/field-map';
 import { AGGREGATE_MODES, type Condition, Operator, type Positive } from '@inixiative/json-rules';
-import { type ArrayNode, buildRoot, type IfNode, type LeafNode } from '../src/builder/buildNodes';
+import {
+  type ArrayNode,
+  buildRoot,
+  type GroupNode,
+  type IfNode,
+  type LeafNode,
+} from '../src/builder/buildNodes';
+import { withIds } from '../src/core/decorate';
 import { describeScopeFields, resolve, viewRoot, withAllRelations } from '../src/schema/surface';
 
 const map: FieldMap = {
@@ -153,6 +160,42 @@ describe('an if node', () => {
     expect(committed).not.toHaveProperty('else');
   });
 
+  test('removing a rule from its if or then leaves a blank group there', () => {
+    const node = build(implication) as IfNode;
+    (node.if as LeafNode).remove();
+    expect(committed).toEqual({ ...(implication as object), if: { all: [] } });
+    (node.then as LeafNode).remove();
+    expect(committed).toEqual({ ...(implication as object), then: { all: [] } });
+  });
+
+  test('a rule missing its if or then is still an if, with a blank group to fill', () => {
+    const { then: _then, ...unfinished } = implication as { then: Condition };
+    const node = build(unfinished as Condition) as IfNode;
+    expect(node.kind).toBe('if');
+    expect((node.then as GroupNode).children).toEqual([]);
+    expect(node.valid).toBe(false);
+    (node.then as GroupNode).addRule();
+    expect(committed).toMatchObject({ ...unfinished, then: { all: [{}] } });
+  });
+
+  test('a group in an if or then has no remove, as the root group has none', () => {
+    const node = build({ if: { all: [] }, then: { any: [] }, else: { all: [] } }) as IfNode;
+    expect(node.if.remove).toBeUndefined();
+    expect(node.then.remove).toBeUndefined();
+    node.else?.remove?.();
+    expect(committed).toEqual({ if: { all: [] }, then: { any: [] } });
+  });
+
+  test('keeps its id when the rule above it goes, as every other node does', () => {
+    const above: Condition = { field: 'seats', operator: Operator.equals, value: 1 };
+    const stamped = withIds({ all: [above, implication] });
+    const before = build(stamped) as GroupNode;
+    before.children[0].remove?.();
+    const after = build(committed as Condition) as GroupNode;
+    expect(after.children[0].kind).toBe('if');
+    expect(after.children[0].id).toBe(before.children[1].id);
+  });
+
   test('nested in a group, it is a child like any other', () => {
     const root = build({ all: [implication] });
     expect(root.kind === 'group' && root.children[0].kind).toBe('if');
@@ -212,4 +255,31 @@ describe('the positive gate', () => {
     expect(guarded.valid).toBe(true);
     expect(leafOf({ all: [excluded] }, 0).valid).toBe(false);
   });
+});
+
+test('under positive an `if` is marked, not what stands in it', () => {
+  const root = build(
+    {
+      if: { field: 'tier', operator: Operator.equals, value: 'gold' },
+      then: { if: aggregate, then: { field: 'seats', operator: Operator.exists } },
+    } as Condition,
+    'strict',
+  ) as IfNode;
+  const inner = root.then as IfNode;
+  expect([root.valid, root.if.valid, inner.valid, inner.if.valid]).toEqual([
+    false,
+    true,
+    true,
+    true,
+  ]);
+});
+
+test('under positive an array rule is marked, not what stands in it', () => {
+  const amount = { field: 'amount', operator: Operator.equals, value: 1 };
+  const root = build(
+    { all: [{ field: 'deals', arrayOperator: 'any', condition: { all: [amount] } }] } as Condition,
+    'strict',
+  ) as GroupNode;
+  const deals = root.children[0] as ArrayNode;
+  expect([deals.valid, deals.condition?.children[0].valid]).toEqual([false, true]);
 });

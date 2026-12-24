@@ -377,3 +377,41 @@ describe('branch facet — ALL/ANY toggle keeps the fixed where AND-ed', () => {
     expect(after.children).toHaveLength(2);
   });
 });
+
+describe("a facet's rows group and the related model's own facets", () => {
+  // The rows all sit on `definition`, which the element model hoists as a branch. They are still
+  // the NPS facet's rows, not a Definition group whose name nobody shows.
+  const definedMap: FieldMap = {
+    models: {
+      User: { fields: { customFields: { kind: 'object', type: 'CustomField', isList: true } } },
+      CustomField: {
+        fields: {
+          key: { kind: 'scalar', type: 'String' },
+          value: { kind: 'scalar', type: 'String' },
+          definition: { kind: 'object', type: 'Definition' },
+        },
+      },
+      Definition: { fields: { name: { kind: 'scalar', type: 'String' } } },
+    },
+  };
+  const definedView: Decoration = {
+    ...npsView,
+    models: { CustomField: [{ path: 'definition', label: 'Definition' }] },
+  };
+
+  test('offer every column of the element, not only the branch they happen to be on', () => {
+    const { result } = renderHook(() =>
+      useRuleBuilder({
+        source: withAllRelations({ maps: { app: definedMap }, mapName: 'app', model: 'User' }),
+        decoration: definedView,
+        defaultValue: savedFacet([
+          { all: [{ field: 'definition.name', operator: 'equals', value: 'x' }] },
+        ]),
+      }),
+    );
+    const rows = facetNode(result.current).condition;
+    expect(rows?.children).toHaveLength(1);
+    const names = (rows?.children[0] as LeafNode).field?.options.map((o) => o.value);
+    expect(names).toContain('value');
+  });
+});

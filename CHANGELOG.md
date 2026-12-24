@@ -1,5 +1,50 @@
 # Changelog
 
+## 0.42.3
+
+`src/builder/buildNodes.ts` (1,781 lines) is now a folder of small files. Exports are unchanged. Splitting it showed these bugs, all fixed:
+
+Threw:
+
+- **Removing a rule from an `if` or a `then`.** It now leaves a blank group there, as removing the root rule does. A group in either slot has no `remove`, as the root group has none.
+- **Picking a custom field when one of its rows was a `true` or `false` literal.**
+
+Made or kept an invalid rule:
+
+- **Picking a `Json` or `Bytes` field** wrote an empty value beside `isEmpty`, which takes none.
+- **Editing an aggregate compared with a path or a binding.** A typed value now replaces either, an operator that takes nothing, or another shape such as `between`, drops it, and re-pointing the list of a `sum` or an `avg` keeps it. A leaf's typed value replaces either too.
+- **Editing a rule with `bindOptional` or an `offset`.** `bindOptional` goes with its binding. An `offset` stays until the operator takes none or the comparison goes.
+- **Moving a pick to a column with other options,** an enum's or fetched ones, kept a value the new column does not offer.
+- **Changing a field operator to a date operator** kept `coerceType`, `caseInsensitive` and `fuzzy`, which a date rule does not take.
+
+Marked an invalid rule valid:
+
+- **`useRuleBuilder`'s `validate` ignored `positive`**, so it passed rules the builder marked invalid.
+- **A column comparison inside a count or an aggregate, where `toPrisma` refuses it.** The picker offered such columns too.
+- **An aggregate's value outside the options of the column it picks**, an enum's or fetched ones. `aggregate.value` now has `valid`, as a leaf's value does.
+
+Marked a valid rule invalid:
+
+- **An aggregate over a column read through `coerceType`, through a relation (`account.balance`) or below a `Json` column (`meta.amount`).** Changing its mode or its `take` also dropped the column. A column of a related row is now compared as its own type, with its enum's values offered.
+- **Every rule inside an array rule that `toSql` or `positive` refuses, and every array rule, aggregate or `if` inside an `if` that `positive` refuses.** Only the rule refused is marked now.
+
+Offered the wrong things, or nothing:
+
+- **An aggregate over rows hid a `take`, `skip` or `orderBy` that a target refuses**, so nothing showed why the rule was invalid and it could not be dropped.
+- **An array rule offered a `filter` and a `window` under `toSql`, which takes neither**, and an aggregate offered a `condition` there.
+- **A `Json` path below a related row's column that a facet offers (`account.meta.theme`) had no operators.**
+- **A filter, a sort and an aggregate's column and condition offered the related model's presets and branch facets**, which they never recognize. They now offer the plain columns, with a leaf facet's label where it has one.
+- **A grouped field read through a relation offered every partition's options.** `definition.uuid` is now cut by a clause on `definition.source`, and no longer by one on the pointing row's own `source`. A clause holding an axis to null cuts nothing.
+- **An enum column of a related row could be compared with a column of another enum.**
+- **A facet's rows that all sat on one relation offered that relation's columns only.**
+
+Lost track of a rule:
+
+- **An `if` rule, and every rule inside one, changed `id` when the rule above it was removed.**
+- **A rule missing its `if` or its `then` was built as a leaf.** It is an `if` with a blank group to fill.
+- **Clearing a branch facet's selector that was not picked** committed an unchanged rule.
+- **A preset with no `label` had a blank badge**, and an enum value named `constructor` had no text label.
+
 ## 0.42.2
 
 - **`positive` takes json-rules' values: `false`, `'strict'` or `'guardedExclusions'`** (json-rules 4.15.4), in `SurfaceOptions` and `useRuleBuilder`. Rename `positive: true` to `positive: 'strict'`; it means the same.

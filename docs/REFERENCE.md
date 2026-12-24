@@ -132,7 +132,7 @@ Sourced options attach to the visit at their own path: the picker offers them at
 - `lens`: the composed narrowed lens (`Lens | LensNarrowing`).
 - `view`: the resolved `LensView`.
 - `setCondition(clean: Condition | undefined)`: reseeds the editor tree (`undefined` resets to `empty`).
-- `validate(target: RuleTarget)`: runs `@inixiative/json-rules`' `validateRule(value, { target })` with the narrowed lens's root schema.
+- `validate(target: RuleTarget)`: runs `@inixiative/json-rules`' `validateRule(value, { target, positive })` with the narrowed lens's root schema and the builder's own `positive`.
 - `describe()`: runs `describeRule(value, lens)`.
 
 **Pure root builder:**
@@ -162,7 +162,7 @@ buildRoot(
 - `label?`: anchor model label (from `labels.models`) or branch facet label
 - `hoist?` (`HoistBadge`), `atomic?`, `variables?` (`VariableControl[]`), `facetMode?` (`FacetModeControl`)
 - `selectors?` (`FacetSelector[]`), `selectorClauses?` (`BuilderNode[]`), `setSelectorClause?(field, value | null)`
-- `remove?`: omitted on the root node
+- `remove?`: omitted on the root group and on one that is a rule's `if` or `then`
 
 **Empty groups on emit:** `useRuleBuilder`, `cleanValue`, and `cleanCategorization` preserve authored empty groups verbatim instead of pruning them silently. Emptying an optional array/aggregate `filter` or aggregate `condition` back to `{ all: [] }` in the builder drops that optional key at the edit seam so compiled targets stay valid. Call `trimEmptyGroups(condition)` explicitly when you want meaning-preserving cleanup.
 
@@ -188,11 +188,12 @@ Represents either an element rule (`arrayOperator` present) or an aggregate rule
   - `arrayOperator.hidden`: `true` on hoisted collection facets so renderers can place the traversal operator behind an advanced toggle
 - **Aggregate rules (`aggregate: AggregateControl`):**
   - `mode` (`'sum' | 'avg' | 'pick'`), `setMode(mode)`, `modeOptions` (intersected across `targets`; `pick` is `check()` only)
-  - `field`: target column picker on the related model (`value?`, `options`, `set`, `valid`, `compilesToPrisma?`; absent for scalar lists)
+  - `field`: picker over the related model's columns (`value?`, `options`, `set`, `valid`, `compilesToPrisma?`; `options` is empty for a scalar list)
   - `operator`: comparisons from `@inixiative/json-rules` `getAggregateOperators` (a `take: 1` `pick` compares as its column type; a multi-value `pick` takes `contains` / `notContains`)
-  - `value`: typed threshold control (`Pick<ValueControl, 'current' | 'shape' | 'kind' | 'options' | 'set' | keyof ValueInputControl>`)
+  - `value`: typed threshold control (`Pick<ValueControl, 'current' | 'shape' | 'kind' | 'options' | 'valid' | 'set' | keyof ValueInputControl>`)
+- **Condition:** `condition?` (`GroupNode`): what the elements are held to (`all` / `any` / `none`), or which of them a count or an aggregate reads. An aggregate offers it where every target takes one, which `toSql` does not, or where the rule has one.
 - **Windowing:**
-  - `filter?` (`GroupNode`, plus `removeFilter?`): pre-filter elements before applying the operator or aggregate (offered where every target supports windows or a filter is already authored)
+  - `filter?` (`GroupNode`, plus `removeFilter?`): pre-filter elements before applying the operator or aggregate (offered where every target takes a `filter`, which `toSql` does not, or where one refuses the window already authored)
   - `window?` (`WindowControl`): `orderBy`, `orderByOptions`, `directionOptions`, `setOrderBy`, `primarySort`, `take`, `setTake`, `skip`, `setSkip`
 - **Facet controls:** `hoist?`, `atomic?`, `variables?`, `facetMode?`, `selectors?`, `selectorClauses?`, `setSelectorClause?`.
 
@@ -240,11 +241,11 @@ Pass typed values (`true`, `42`) via `control.set(control.parseText(raw))`, not 
 ### Per-control validity and compilation targets
 
 Each `LeafNode` exposes:
-- `field.valid`: whether the selected field resolves in the narrowed view at this scope.
+- `field.valid`: whether the scope the field names lists it. A dotted column is listed only where a facet offers it (`account.name` in an `account` branch); elsewhere this is `false`, and the rule on it can still be valid.
 - `value.valid`: whether the current value belongs to the enum or per-path fetched `sourceValues` set.
-- `valid`: combines `validateRuleInLens(enclose(scope, node), view.lens).ok`, `validateRule` across every configured target in `targets` (with the lens root schema), `field.valid`, and `value.valid`.
+- `valid`: the lens admits the rule inside the lists around it (`validateRuleInLens`), every target in `targets` runs it (`validateRule`, with the lens root schema), nothing in it breaks `positive`, and `value.valid` is true.
 
-Under `targets`, `value.path.scopes` offers only columns matching the field's type (and same enum type for enums) that every target compiles (`toPrisma` reaches the current row's columns only, so enclosing `$$.` scopes are omitted). An aggregate offers `filter` and `window` only where every target accepts windows (or one is already authored).
+Under `targets`, `value.path.scopes` offers only columns matching the field's type (and same enum type for enums) that every target compiles (`toPrisma` reaches the current row's columns only, so enclosing `$$.` scopes are omitted). An `ArrayNode` offers `filter` and `window` where every target takes a `filter`, or where one refuses the window already authored, and an aggregate's `condition` where every target takes one, or where the rule has one.
 
 ### Editing a single sort field (`WindowControl.primarySort`)
 
@@ -354,7 +355,7 @@ A path facet's kind is determined by walking `path` against the narrowed `LensVi
 - **Branch** (ends at a to-one relation, such as `organization`): seeds a top-level scoped `GroupNode` whose field picker is scoped to the related model and emits `organization.*` dotted paths (including nested to-one fields and nested list relations). Rehydrates with `GroupNode.hoist`.
 - **Preset** (`condition` instead of `path`): a named alias for a complete pre-authored `FacetCondition`. Inserts as an atomic node (`atomic: true`) with no field/operator/value pickers.
 
-**Move, not copy:** A bare top-level path facet with no `where` and no deeper leaf removes its original field from the root picker (`consumedTopFields`) so the field appears once. Filtered or multi-hop facets leave their origin field available.
+**Move, not copy:** A bare top-level path facet with no `where` and no deeper leaf removes its original field from the root picker so the field appears once. Filtered or multi-hop facets leave their origin field available.
 
 ### Preset variables
 

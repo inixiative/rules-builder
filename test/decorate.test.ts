@@ -190,3 +190,17 @@ describe('withIds', () => {
     expect(arr.filter.__groupId).toBeDefined();
   });
 });
+
+describe('withIds', () => {
+  test('stamps the rules inside an if, a then and an else, as it does every other', () => {
+    const rule = {
+      all: [{ if: { all: [leaf('a')] }, then: leaf('b'), else: { any: [leaf('c'), true] } }],
+    } as Condition;
+    let id = 0;
+    const stamped = withIds(rule, () => `id${id++}`);
+    expect(JSON.stringify(stamped).match(/"__(group)?[iI]d":/g)).toHaveLength(7);
+    expect(new Set(JSON.stringify(stamped).match(/id\d+/g)).size).toBe(7);
+    expect(stripMeta(stamped)).toEqual(rule);
+    expect(withIds(stamped, () => 'again')).toEqual(stamped);
+  });
+});

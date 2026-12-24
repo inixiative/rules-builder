@@ -26,16 +26,25 @@ const map: FieldMap = {
         total: { kind: 'scalar', type: 'Float' },
         quantity: { kind: 'scalar', type: 'Int' },
         label: { kind: 'scalar', type: 'String' }, // non-numeric scalar
-        metadata: { kind: 'scalar', type: 'Json' }, // non-Prisma aggregate target (check() and toSql())
+        metadata: { kind: 'scalar', type: 'Json' }, // an aggregate column toPrisma() does not compile
         occurredAt: { kind: 'scalar', type: 'DateTime' },
         status: { kind: 'enum', type: 'OrderStatus' },
         userId: { kind: 'scalar', type: 'String' },
         user: { kind: 'object', type: 'User', fromFields: ['userId'], toFields: ['id'] },
+        shop: { kind: 'object', type: 'Shop' },
+      },
+    },
+    Shop: {
+      fields: {
+        name: { kind: 'scalar', type: 'String' },
+        income: { kind: 'scalar', type: 'Float' },
+        tier: { kind: 'enum', type: 'ShopTier' },
+        staff: { kind: 'object', type: 'Account', isList: true },
       },
     },
     Account: { fields: { name: { kind: 'scalar', type: 'String' } } },
   },
-  enums: { OrderStatus: ['pending', 'paid'] },
+  enums: { OrderStatus: ['pending', 'paid'], ShopTier: ['gold', 'iron'] },
 };
 
 const lens = resolve(withAllRelations({ maps: { app: map }, mapName: 'app', model: 'User' }));
@@ -78,12 +87,12 @@ describe('buildRoot — aggregate nodes', () => {
     committed = undefined;
   });
 
-  test('an aggregate rule builds an array node with an aggregate facet, not a leaf', () => {
+  test('an aggregate rule builds an array node with an aggregate control, not a leaf', () => {
     const node = build(aggRule()).children[0];
     expect(node.kind).toBe('array');
     const a = node as ArrayNode;
     expect(a.field.value).toBe('orders');
-    // element-mode operator is absent; the aggregate facet is present instead
+    // the array operator is absent; the aggregate control is present instead
     expect(a.arrayOperator).toBeUndefined();
     expect(a.aggregate).toBeDefined();
     expect(a.aggregate?.mode).toBe('sum');
@@ -107,14 +116,14 @@ describe('buildRoot — aggregate nodes', () => {
     expect(byValue.metadata).toBe(false);
   });
 
-  test('a numeric-scalar target validates and is marked compilesToPrisma', () => {
+  test('a numeric column validates and is marked compilesToPrisma', () => {
     const a = build(aggRule()).children[0] as ArrayNode;
     expect(a.valid).toBe(true);
     expect(a.aggregate?.field.valid).toBe(true);
     expect(a.aggregate?.field.compilesToPrisma).toBe(true);
   });
 
-  test('a Json target validates (check/toSql) but is flagged compilesToPrisma: false', () => {
+  test('a Json column validates (check/toSql) but is flagged compilesToPrisma: false', () => {
     const a = build(aggRule({ aggregate: { mode: 'sum', field: 'metadata' } }))
       .children[0] as ArrayNode;
     expect(a.valid).toBe(true); // not hard-blocked
@@ -129,7 +138,7 @@ describe('buildRoot — aggregate nodes', () => {
     expect(prisma.aggregate?.field.compilesToPrisma).toBe(false);
   });
 
-  test('a non-numeric scalar target (String) fails validation', () => {
+  test('a non-numeric column (String) fails validation', () => {
     const a = build(aggRule({ aggregate: { mode: 'sum', field: 'label' } }))
       .children[0] as ArrayNode;
     expect(a.valid).toBe(false);
@@ -163,6 +172,16 @@ describe('buildRoot — aggregate nodes', () => {
     expect(windows.map((w) => valid(w))).toEqual([true, true, true, true]);
     expect(windows.map((w) => valid(w, ['toPrisma']))).toEqual([false, false, false, true]);
     expect(windows.map((w) => valid(w, ['toSql']))).toEqual([false, false, false, false]);
+  });
+
+  test('an authored window a target refuses is shown, to be seen and dropped', () => {
+    const windowOf = (over: Record<string, unknown>, targets?: SurfaceOptions['targets']) =>
+      (build(aggRule(over), { targets }).children[0] as ArrayNode).window;
+    expect(windowOf({}, ['toSql'])).toBeUndefined();
+    windowOf({ take: 5 }, ['toSql'])?.setTake(undefined);
+    expect((committed as { all: unknown[] }).all[0]).not.toHaveProperty('take');
+    windowOf({ skip: 2 }, ['toPrisma'])?.setSkip(undefined);
+    expect((committed as { all: unknown[] }).all[0]).not.toHaveProperty('skip');
   });
 
   test('the operator picker offers every aggregate operator, whatever the targets', () => {
@@ -204,10 +223,10 @@ describe('buildRoot — aggregate nodes', () => {
     a.aggregate?.setMode('avg');
     const child = (committed as { all: Condition[] }).all[0] as Record<string, unknown>;
     expect((child.aggregate as { mode: string }).mode).toBe('avg');
-    expect((child.aggregate as { field: string }).field).toBe('total'); // target preserved
+    expect((child.aggregate as { field: string }).field).toBe('total'); // column preserved
   });
 
-  test('aggregate.field.set commits the new numeric target', () => {
+  test('aggregate.field.set commits the new numeric column', () => {
     const a = build(aggRule()).children[0] as ArrayNode;
     a.aggregate?.field.set('quantity');
     const child = (committed as { all: Condition[] }).all[0] as Record<string, unknown>;
@@ -248,7 +267,7 @@ describe('buildRoot — aggregate nodes', () => {
     expect((child.condition as { all: unknown[] }).all).toHaveLength(1);
   });
 
-  test('re-pointing the relation preserves aggregate mode + operator/value, clears the target', () => {
+  test('re-pointing the relation preserves aggregate mode + operator/value, clears the column', () => {
     const a = build(aggRule()).children[0] as ArrayNode;
     a.field.set('orders'); // same relation, exercises the aggregate-preserving branch
     const child = (committed as { all: Condition[] }).all[0] as Record<string, unknown>;
@@ -258,6 +277,15 @@ describe('buildRoot — aggregate nodes', () => {
     expect(child.operator).toBe('greaterThan');
     expect(child.value).toBe(1000);
     expect(child.__id).toBe('agg'); // identity preserved
+  });
+
+  test('re-pointing the relation keeps a path or a binding as it keeps a value', () => {
+    for (const source of [{ path: '$.tier' }, { bind: 'limit' }]) {
+      (build(aggRule({ value: undefined, ...source })).children[0] as ArrayNode).field.set(
+        'orders',
+      );
+      expect((committed as { all: unknown[] }).all[0]).toMatchObject(source);
+    }
   });
 
   test('round-trips through stringify/parse without shape drift', () => {
@@ -342,6 +370,39 @@ describe('buildRoot — a pick: the values the window of an aggregate rule picks
     // `sum` compares a number, whatever the column.
     expect(agg(aggRule()).value.kind).toBe('Float');
     expect(agg(aggRule()).value.options).toBeUndefined();
+  });
+
+  test('a value outside the fetched options of the column picked is invalid', () => {
+    const fetched = resolve(
+      withAllRelations({ maps: { app: map }, mapName: 'app', model: 'User' }),
+      {
+        sourceValues: [
+          {
+            path: 'User.orders',
+            mapName: 'app',
+            model: 'Order',
+            field: 'label',
+            options: [{ value: 'gold' }, { value: 'tin' }],
+          },
+        ],
+      },
+    );
+    let moved: Condition | undefined;
+    const pickOf = (value: string, field = 'label') =>
+      buildRoot(
+        pickRule({ aggregate: { mode: 'pick', field }, value }),
+        fetched,
+        describeScopeFields(viewRoot(fetched)),
+        4,
+        (next) => {
+          moved = next;
+        },
+      ).children[0] as ArrayNode;
+    expect(pickOf('gold').aggregate?.value.options?.map((o) => o.value)).toEqual(['gold', 'tin']);
+    expect([pickOf('gold').valid, pickOf('gold').aggregate?.value.valid]).toEqual([true, true]);
+    expect([pickOf('iron').valid, pickOf('iron').aggregate?.value.valid]).toEqual([false, false]);
+    pickOf('u1', 'userId').aggregate?.field.set('label');
+    expect((moved as { all: unknown[] }).all[0]).not.toHaveProperty('value');
   });
 
   test('sum → pick keeps the window and a comparison the pick still takes', () => {
@@ -518,6 +579,96 @@ describe('buildRoot — a pick: the values the window of an aggregate rule picks
     }
   });
 
+  test('a column read through coerceType is one the mode reads, and stays when the window changes', () => {
+    const parsed = { aggregate: { mode: 'sum', field: 'label' }, coerceType: 'Float' };
+    const node = build(aggRule(parsed)).children[0] as ArrayNode;
+    expect(node.aggregate?.field.valid).toBe(true);
+    expect(node.valid).toBe(true);
+    node.window?.setTake(5);
+    expect((committed as { all: unknown[] }).all[0]).toMatchObject({ ...parsed, take: 5 });
+
+    const unparsed = build(aggRule({ ...parsed, coerceType: undefined })).children[0] as ArrayNode;
+    expect(unparsed.aggregate?.field.valid).toBe(false);
+  });
+
+  test('a new mode keeps the coerceType it takes, and drops a column only that could read', () => {
+    const parsed = aggRule({ aggregate: { mode: 'sum', field: 'label' }, coerceType: 'Float' });
+    agg(parsed).setMode('avg');
+    expect((committed as { all: unknown[] }).all[0]).toMatchObject({
+      aggregate: { mode: 'avg', field: 'label' },
+      coerceType: 'Float',
+      value: 1000,
+    });
+
+    agg(pickRule({ coerceType: 'DateTime' })).setMode('sum');
+    const [next] = (committed as { all: Record<string, unknown>[] }).all;
+    expect(next.aggregate).toEqual({ mode: 'sum' });
+    expect(next).not.toHaveProperty('coerceType');
+  });
+
+  test('a column json-rules takes stays when the window changes', () => {
+    const taken = [
+      pickRule({ aggregate: { mode: 'pick', field: 'metadata' }, coerceType: 'Float', value: 3 }),
+      pickRule({ aggregate: { mode: 'pick', field: 'status' }, coerceType: 'Int', value: 3 }),
+      aggRule({ aggregate: { mode: 'sum', field: 'metadata.price' } }),
+      aggRule({ aggregate: { mode: 'sum', field: 'shop.income' } }),
+    ];
+    for (const rule of taken) {
+      const array = node(rule);
+      expect([rule, array.valid, array.aggregate?.field.valid]).toEqual([rule, true, true]);
+      const { aggregate, coerceType } = (rule as { all: Record<string, unknown>[] }).all[0];
+      array.window?.setSkip(1);
+      array.window?.setTake(1);
+      const [next] = (committed as { all: Record<string, unknown>[] }).all;
+      expect([next.aggregate, next.coerceType]).toEqual([aggregate, coerceType]);
+    }
+    agg(taken[3]).setMode('avg');
+    expect((committed as { all: unknown[] }).all[0]).toMatchObject({
+      aggregate: { mode: 'avg', field: 'shop.income' },
+    });
+  });
+
+  test('a column of a related row is compared as its own type', () => {
+    const income = pickRule({ aggregate: { mode: 'pick', field: 'shop.income' }, value: 5 });
+    expect(agg(income).value).toMatchObject({ kind: 'Float', input: 'number' });
+    agg(income).field.set('quantity');
+    expect((committed as { all: unknown[] }).all[0]).toMatchObject({ value: 5 });
+
+    const tier = pickRule({ aggregate: { mode: 'pick', field: 'shop.tier' }, value: 'silver' });
+    const { value } = agg(tier, {
+      labels: { models: { 'Shop.tier': { values: { gold: { label: 'Gold tier' } } } } },
+    });
+    expect(value).toMatchObject({ kind: 'Enum', valid: false });
+    expect(value.options).toEqual([
+      { value: 'gold', label: 'Gold tier' },
+      { value: 'iron', label: 'iron' },
+    ]);
+  });
+
+  test('a value goes with its options when a pick moves to a column with others', () => {
+    const status = pickRule({ aggregate: { mode: 'pick', field: 'status' }, value: 'paid' });
+    agg(status).field.set('shop.tier');
+    expect((committed as { all: unknown[] }).all[0]).not.toHaveProperty('value');
+    node(status).window?.setTake(1);
+    expect((committed as { all: unknown[] }).all[0]).toMatchObject({ value: 'paid' });
+  });
+
+  test('no column of a list the lens does not show, or of no list, is readable', () => {
+    for (const field of ['nope', '', undefined])
+      for (const aggregate of [{ mode: 'sum', field: 'total' }, { mode: 'sum' }]) {
+        const array = node(aggRule({ field, aggregate }));
+        expect([field, array.valid, array.aggregate?.field.valid]).toEqual([field, false, false]);
+      }
+  });
+
+  test('an aggregate over rows names one value on each', () => {
+    for (const field of [undefined, 'shop', 'shop.staff', 'shop.name', 'nope'])
+      expect([field, node(aggRule({ aggregate: { mode: 'sum', field } })).valid]).toEqual([
+        field,
+        false,
+      ]);
+  });
+
   test('the kind compared follows json-rules for every numeric kind', () => {
     const numbers = resolve(
       withAllRelations({
@@ -611,6 +762,35 @@ describe('buildRoot — a pick: the values the window of an aggregate rule picks
     ).toBe(false);
   });
 
+  test('re-pointing a list of plain values at a relation drops the value: no column is picked yet', () => {
+    const post = resolve(
+      withAllRelations({
+        maps: {
+          app: {
+            models: {
+              Post: {
+                fields: {
+                  tags: { kind: 'scalar', type: 'String', isList: true },
+                  comments: { kind: 'object', type: 'Comment', isList: true },
+                },
+              },
+              Comment: { fields: { text: { kind: 'scalar', type: 'String' } } },
+            },
+          },
+        },
+        mapName: 'app',
+        model: 'Post',
+      }),
+    );
+    let next: unknown;
+    const rule = { field: 'tags', aggregate: { mode: 'pick' }, operator: 'contains', value: 'a' };
+    const root = buildRoot(rule, post, describeScopeFields(viewRoot(post)), 4, (committed) => {
+      next = committed;
+    });
+    (root as unknown as ArrayNode).field.set('comments');
+    expect(next).toEqual({ field: 'comments', aggregate: { mode: 'pick' }, operator: 'contains' });
+  });
+
   test('a pick round-trips through stringify/parse', () => {
     const saved: SavedRule = {
       source: { maps: { app: map }, mapName: 'app', model: 'User' },
@@ -621,7 +801,7 @@ describe('buildRoot — a pick: the values the window of an aggregate rule picks
     expect(agg(round.rule).mode).toBe('pick');
   });
 
-  test('pick leaves compilesToPrisma undefined, and missing/invalid targets behave cleanly', () => {
+  test('pick leaves compilesToPrisma undefined, and missing/invalid columns behave cleanly', () => {
     const pickedNumeric = agg(pickRule({ aggregate: { mode: 'pick', field: 'total' } }));
     expect(pickedNumeric.field.compilesToPrisma).toBeUndefined();
     expect(pickedNumeric.field.options.every((o) => o.compilesToPrisma === undefined)).toBe(true);
