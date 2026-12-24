@@ -6,8 +6,8 @@ import {
   isCompiledAggregateMode,
   picksOne,
 } from '@inixiative/json-rules';
-import type { BuilderField } from '../../schema/surface';
-import { aggregateModeOf, modeReadsColumn, modeReadsKind } from './aggregateColumns';
+import { type BuilderField, isValueColumn } from '../../schema/surface';
+import { aggregateModeOf } from './aggregateColumns';
 import type { Rec } from './context';
 
 /** The list an aggregate reads: its elements' columns, or none where its elements are plain values
@@ -39,9 +39,10 @@ export const readAggregate = (rec: Rec, { field, columns }: AggregateList): Aggr
   return {
     mode,
     read,
-    isReadable: columns
-      ? read !== undefined && modeReadsColumn(read, mode)
-      : target.field === undefined && modeReadsKind(read?.kind, mode),
+    isReadable:
+      read !== undefined &&
+      result !== null &&
+      (columns ? isValueColumn(read) : target.field === undefined),
     isSeveral,
     operators: getAggregateOperators(mode, { list: isSeveral }),
     kind: result?.kind ?? (isCompiledAggregateMode(mode) ? 'Float' : undefined),

@@ -2,18 +2,13 @@ import {
   AGGREGATE_MODES,
   type AggregateMode,
   aggregateModesForKind,
-  type FieldKind,
   isCompiledAggregateMode,
 } from '@inixiative/json-rules';
-import type { BuilderField } from '../../schema/surface';
+import { type BuilderField, isValueColumn } from '../../schema/surface';
 
-// What an aggregate mode reads of a kind: what json-rules says the mode takes of it.
-export const modeReadsKind = (kind: FieldKind | undefined, mode: AggregateMode): boolean =>
-  kind !== undefined && aggregateModesForKind(kind).includes(mode);
-
-// A column an aggregate mode reads: a non-relation, non-list column of a kind the mode takes.
+/** A column an aggregate mode reads as it is stored: one of a kind json-rules says it takes. */
 export const modeReadsColumn = (field: BuilderField, mode: AggregateMode): boolean =>
-  !field.relation && !field.isList && modeReadsKind(field.kind, mode);
+  isValueColumn(field) && aggregateModesForKind(field.kind).includes(mode);
 
 // For compiled aggregate modes (`sum`/`avg`) over a readable column: whether toPrisma compiles it
 // (`true` for numeric scalars, `false` for `Json`, `undefined` for `pick` or non-readable columns).

@@ -24,6 +24,7 @@ import { lensScopeSurface } from '../schema/lensScopeSurface';
 import {
   type BuilderField,
   describeScopeFields,
+  isValueColumn,
   type LensView,
   type SurfaceOptions,
   viewAt,
@@ -307,7 +308,7 @@ const build = (expr: ValueExpression, path: ValuePath, depth: number, ctx: Ctx):
     const listPath = typeof rec.field === 'string' ? rec.field : '';
     const itemFields = listPath
       ? describeScopeFields(viewAt(viewRoot(ctx.view), listPath), ctx.surfaceOpts).filter(
-          (f) => !f.relation && !f.isList,
+          isValueColumn,
         )
       : [];
     const itemField = itemFields.find((f) => f.name === agg.field);

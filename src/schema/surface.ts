@@ -317,6 +317,10 @@ export type BuilderField = {
   acceptsSubPath?: boolean;
 };
 
+/** A column that holds one value: what a path names, a sort orders by and an aggregate reads. */
+export const isValueColumn = (field: BuilderField): boolean =>
+  !field.relation && !field.isList && !field.seed;
+
 export type SurfaceOptions = {
   targets?: RuleTarget[];
   /** A `where` that may read positive conditions only (json-rules `validateRule({ positive })`,

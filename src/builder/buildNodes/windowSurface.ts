@@ -1,5 +1,6 @@
 import type { Condition } from '@inixiative/json-rules';
 import { omit } from 'es-toolkit';
+import { isValueColumn } from '../../schema/surface';
 import { buildSortControl } from '../buildSortControl';
 import { labelledOptions } from '../labelledOptions';
 import { isAggregateNode } from '../nodes';
@@ -31,9 +32,7 @@ const windowControl = (site: NodeSite, elements: Scope, list: AggregateList): Wi
   return {
     ...buildSortControl(
       (rec.orderBy as WindowControl['orderBy'] | undefined) ?? [],
-      elements.fields
-        .filter((f) => !f.relation && !f.isList)
-        .map((f) => ({ value: f.name, label: f.label })),
+      elements.fields.filter(isValueColumn).map((f) => ({ value: f.name, label: f.label })),
       labelledOptions(site.ctx.controlLabels, 'sortDirection'),
       (orderBy) => replaceNode(site, edited('orderBy', orderBy.length ? orderBy : undefined)),
     ),

@@ -527,6 +527,18 @@ describe('buildRoot — a pick: the values the window of an aggregate rule picks
     }
   });
 
+  test('a column read through coerceType is one the mode reads, and stays when the window changes', () => {
+    const parsed = { aggregate: { mode: 'sum', field: 'label' }, coerceType: 'Float' };
+    const node = build(aggRule(parsed)).children[0] as ArrayNode;
+    expect(node.aggregate?.field.valid).toBe(true);
+    expect(node.valid).toBe(true);
+    node.window?.setTake(5);
+    expect((committed as { all: unknown[] }).all[0]).toMatchObject({ ...parsed, take: 5 });
+
+    const unparsed = build(aggRule({ ...parsed, coerceType: undefined })).children[0] as ArrayNode;
+    expect(unparsed.aggregate?.field.valid).toBe(false);
+  });
+
   test('the kind compared follows json-rules for every numeric kind', () => {
     const numbers = resolve(
       withAllRelations({

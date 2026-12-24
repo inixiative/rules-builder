@@ -1,6 +1,6 @@
 import type { Condition } from '@inixiative/json-rules';
 import { withComparison } from '../../core/comparison';
-import { type BuilderField, describeFieldPath } from '../../schema/surface';
+import { type BuilderField, describeFieldPath, isValueColumn } from '../../schema/surface';
 import type { Rec } from './context';
 import type { PickOption } from './controls';
 import { fieldOptions } from './fieldOptions';
@@ -42,9 +42,7 @@ export const pathChoices = (site: NodeSite, column: LeafColumn) => {
       const fields = frame.fields.filter(
         (f) =>
           f.selectable !== false &&
-          !f.relation &&
-          !f.isList &&
-          !f.seed &&
+          isValueColumn(f) &&
           isSameType(frame, f, column) &&
           everyTargetTakes(`${prefix}${f.name}`),
       );
