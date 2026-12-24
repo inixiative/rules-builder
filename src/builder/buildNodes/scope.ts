@@ -7,10 +7,10 @@ import type { Ctx, Rec } from './context';
 /** An array rule, and which of its two sub-conditions a scope's rules stand in. */
 export type EnclosingArrayRule = { rule: Rec; key: 'condition' | 'filter' };
 
-/** What a node sees: the visit it sits on, and the facets and fields its pickers draw from. On descent into an
- *  array node's elements, this swaps to the relation's own visit; the scopes it descended through
- *  stay reachable as `ancestors` (root first), and `enclosingArrayRule` is the one that opened
- *  this scope. */
+/** What a node sees: the visit it sits on, and the facets and fields its pickers draw from. On
+ *  descent into an array node's elements, this swaps to the relation's own visit; the scopes it
+ *  descended through stay reachable as `ancestors` (root first), and `enclosingArrayRule` is the
+ *  one that opened this scope. */
 export type Scope = {
   at: ViewAt;
   fields: BuilderField[];

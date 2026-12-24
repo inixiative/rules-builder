@@ -146,12 +146,12 @@ describe('a saved facet with picked selectors', () => {
 
   test("keeps its rows as saved, though they are what a facet of the list's model stands for", () => {
     const gold = { path: 'buyer', label: 'Gold buyer', where: tier };
-    const rows = { all: [name, tier] };
+    const rows = { all: [tier, name] };
     const rule = some('orders', paid, rows);
     const decoration = { facets: [{ ...facet, selectors: undefined }], models: { Order: [gold] } };
     const list = (load({ all: [rule] }, decoration) as GroupNode).children[0] as ArrayNode;
     expect(list.hoist?.label).toBe('Paid total');
-    expect(rowFieldsOf(list)).toEqual(['buyer.name', 'buyer.tier']);
+    expect(rowFieldsOf(list)).toEqual(['buyer.tier', 'buyer.name']);
   });
 
   test('reads a group that ends the rule as its rows, wherever the fixed clause stands', () => {

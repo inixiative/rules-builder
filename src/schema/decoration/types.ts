@@ -39,7 +39,8 @@ export type FacetTypedValue = {
 export type Facet = {
   path?: string;
   /** The clauses that make a rule this facet, fixed and hidden: `key = 'nps'` makes a list of custom
-   *  fields the one field "NPS". They read the model the path leads to. */
+   *  fields the one field "NPS". A list's name the fields of its elements, and a branch's name them
+   *  by their path (`account.tier`), as its rows and selectors do. */
   where?: Condition;
   /** The operator a new rule starts with at each list the path crosses, `any` for one not given. */
   defaultWhere?: ArrayOperator[];
@@ -84,7 +85,7 @@ export type Variable = {
 export type Decoration = {
   facets: Facet[];
   /** A model's own facets, by `map:Model` or `Model` (`map:Model` wins), offered in the `condition`
-   *  of any array rule over that model. Not at the anchor, in a `filter` or in an aggregate. */
+   *  of an array rule over that model, and nowhere else. */
   models?: Record<string, Facet[]>;
   labels?: DecorationLabels;
 };

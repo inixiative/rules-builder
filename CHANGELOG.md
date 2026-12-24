@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.42.4
+
+`src/schema/decoration.ts` (1,727 lines) is now a folder of small files. Exports are unchanged. Splitting it showed these bugs, all fixed:
+
+Lost a facet once it was saved and loaded:
+
+- **A preset holding a rule that is another facet's.** That rule was put in the other facet's shape, and the preset was no longer recognized.
+- **A preset holding a date or a pattern.** Any two of either also counted as the same value.
+- **A facet inside an `if`, a `filter`, an aggregate, or a list whose model has no facets of its own.** Its fixed clause showed as an editable row.
+- **A path that ends one relation past its list (`orders.region.code`).** It was matched by its last name alone, so it also claimed rules on `orders.code`. Its rows can now pick that column.
+- **A branch whose `where` did not come first in the rule, or not in order.** It is now found in any order, as a collection's is, and the most specific branch wins, not the first listed.
+- **A `Json` value column read with a bracket (`meta["color"]`).**
+
+Changed the rule or how it shows:
+
+- **A flat rule gained a group on load** at the root, inside a branch, or in a facet's own rows, where the builder shows no facet.
+- **Picking from a facet's dropdown** hid the fixed `where` among the rows if it did not come first, and replaced it if it was on the dropdown's own field. A pick that replaced a row left the dropdown blank.
+
+Offered or passed a facet that makes no valid rule:
+
+- **A path over a list that leads to no value, or to one the lens hides.** `validateDecoration` reports it, and the picker does not offer it.
+- **A selector on no field, and a `where` the lens refuses.** Both are reported.
+- **Two facets whose `where` has the same clauses in another order.** They are reported as colliding.
+- **A preset that also has a `path`** lost its variables' labels and took that field out of the picker.
+- **A model named `constructor`** had a facet list in every decoration.
+
+For callers: `scopedDecoration` gives a decoration with no facets, not `undefined`, for a model that has none; and `validateDecoration` lists its messages in another order, with the one for a collision reworded.
+
 ## 0.42.3
 
 `src/builder/buildNodes.ts` (1,781 lines) is now a folder of small files. Exports are unchanged. Splitting it showed these bugs, all fixed:

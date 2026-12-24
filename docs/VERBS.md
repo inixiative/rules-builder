@@ -74,12 +74,12 @@ Paths address nodes on the builder's shape (`normalizeGroups`). Every edit retur
 | describe | `describeFacets`, `useFacetFields` | A decoration's facets as builder fields beside the anchor surface. |
 | describe | `branchFields`, `facetBranchScope`, `facetElementLeaf` | A branch facet's field surface and scope; an element leaf with its `kind` override. |
 | describe | `modelDecor`, `modelFacets` | A model's label and icon, and its per-model facets. |
-| match | `matchFacet`, `scopedDecoration`, `selectorsApply`, `isPreset` | The facet a node matches; the decoration a nested scope matches against; whether a facet's selectors apply; whether it is a preset. |
-| identify | `facetId`, `scopedFacetId`, `stampFacetIds` | A facet's stable id; scope-qualified; stamped onto every recognizable node. |
-| count | `leadingWhereCount`, `leadingIdentityCount`, `consumedTopFields` | How many leading conditions are a facet's identity; the top fields a decoration consumes wholesale. |
-| read | `whereConditions`, `variableSlots`, `presetSeed` | A `where` as its leading conditions; a preset's variable slots; the condition a preset inserts. |
-| write | `writeSelectorClause` | Write a selector clause into a facet's block (the one write site). |
-| validate | `validateDecoration` | The violations that would let facets collide on rehydration or leave dead/invalid keys in `labels.paths` or `labels.models`. |
+| match | `matchFacet`, `scopedDecoration`, `selectorsApply`, `isPreset` | The facet a node matches; the decoration a list's elements match against; whether a facet's selectors apply; whether it is a preset. |
+| identify | `facetId`, `scopedFacetId`, `stampFacetIds` | A facet's stable id; scope-qualified; stamped onto every group and array rule the builder shows as a facet, each put in that facet's shape. |
+| count | `leadingWhereCount`, `leadingIdentityCount`, `consumedTopFields` | How many leading clauses are a facet's identity; the top fields a decoration consumes wholesale. |
+| read | `whereConditions`, `variableSlots`, `presetSeed` | The clauses a `where` holds a rule to; a preset's variable slots; the condition a preset inserts. |
+| write | `writeSelectorClause` | Pick a selector's value in a facet's block, or clear it (the one write site). |
+| validate | `validateDecoration` | What is wrong with a decoration: facets that cannot make a valid rule, facets that could claim one saved rule, and dead/invalid keys in `labels.paths` or `labels.models`. |
 
 ## Saved rules
 

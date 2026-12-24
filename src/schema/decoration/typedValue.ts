@@ -19,7 +19,8 @@ export const resolveTypedValue = (scope: ViewAt, facet: Facet): ResolvedTypedVal
   return { ...typedValue, targetAt: resolved.targetAt, elementLeaf: resolved.elementLeaf };
 };
 
-/** The value column for the type of the option `pick` names, among those the clauses beside it leave. */
+/** The value column for the type of the option `pick` names, among those the clauses beside it
+ *  leave. */
 const pickedColumn = (
   { targetAt, keyBy, types }: ResolvedTypedValue,
   pick: Condition,
