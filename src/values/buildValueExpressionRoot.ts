@@ -19,9 +19,11 @@ import {
   buildRoot,
   type PickOption,
 } from '../builder/buildNodes';
+import { withNamedOption } from '../builder/withNamedOption';
 import { isPathAtOrUnder } from '../core/tree';
 import {
   type BuilderField,
+  builderFieldAt,
   describeRowFields,
   describeScopeFields,
   isValueColumn,
@@ -272,9 +274,12 @@ const build = (expr: ValueExpression, path: ValuePath, depth: number, ctx: Ctx):
         mode === 'path'
           ? {
               value: rec.path as string | undefined,
-              options: row
-                .filter(({ field }) => !field.relation)
-                .map(({ path, field }) => opt(path, field.label)),
+              options: withNamedOption(
+                row
+                  .filter(({ field }) => !field.relation)
+                  .map(({ path, field }) => opt(path, field.label)),
+                rec.path as string | undefined,
+              ),
               set: (p) => write({ path: p } as ValueExpression),
             }
           : undefined,
@@ -312,7 +317,12 @@ const build = (expr: ValueExpression, path: ValuePath, depth: number, ctx: Ctx):
     const itemFields = elementsAt
       ? describeScopeFields(elementsAt, ctx.surfaceOpts).filter(isValueColumn)
       : [];
-    const itemField = itemFields.find((f) => f.name === agg.field);
+    // The picker offers the elements' own columns; a rule may read a related row's too.
+    const columnNamed = (name = ''): BuilderField | undefined => {
+      const column = elementsAt && builderFieldAt(elementsAt, name, ctx.surfaceOpts);
+      return column && isValueColumn(column) ? column : undefined;
+    };
+    const itemField = columnNamed(agg.field);
     const modes: ValueAggregateMode[] = itemField
       ? aggregateModesForKind(itemField.kind)
       : ['count'];
@@ -329,16 +339,22 @@ const build = (expr: ValueExpression, path: ValuePath, depth: number, ctx: Ctx):
       list,
       mode: {
         value: agg.mode ?? 'count',
-        options: modes.map((m) => opt(m)),
+        options: withNamedOption(
+          modes.map((m) => opt(m)),
+          agg.mode,
+        ),
         set: (m) => write({ ...rec, aggregate: { ...agg, mode: m } } as ValueExpression),
       },
       field: itemFields.length
         ? {
             value: agg.field,
-            options: itemFields.map((f) => opt(f.name, f.label)),
+            options: withNamedOption(
+              itemFields.map((f) => opt(f.name, f.label)),
+              agg.field,
+            ),
             // A new column may not take the current mode: count of rows is always valid.
             set: (field) => {
-              const kind = itemFields.find((f) => f.name === field)?.kind;
+              const kind = columnNamed(field)?.kind;
               const keep = kind && agg.mode && aggregateModesForKind(kind).includes(agg.mode);
               write({
                 ...rec,

@@ -1,5 +1,5 @@
 import type { BuilderField } from './builderField';
-import { describeFieldPath } from './describeFieldPath';
+import { lastHopAt } from './lastHopAt';
 import { makeFieldDescriber } from './makeFieldDescriber';
 import type { SurfaceOptions } from './surfaceOptions';
 import type { ViewAt } from './view';
@@ -10,9 +10,8 @@ export const builderFieldAt = (
   path: string,
   opts: SurfaceOptions = {},
 ): BuilderField | undefined => {
-  const described = describeFieldPath(scope, path);
-  const hop = described?.hops.at(-1);
-  if (!hop || described?.jsonSubPath.length) return undefined;
+  const hop = lastHopAt(scope, path);
+  if (!hop) return undefined;
   const field = makeFieldDescriber(hop.scope, hop, opts)(hop.field, hop.entry);
   return { ...field, name: path };
 };

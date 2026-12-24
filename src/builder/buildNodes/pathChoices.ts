@@ -1,13 +1,13 @@
 import type { Condition } from '@inixiative/json-rules';
 import { withValueSource } from '../../core/valueSource';
 import { type BuilderField, describeFieldPath, isValueColumn } from '../../schema/surface';
+import { withNamedOption } from '../withNamedOption';
 import type { Rec } from './context';
 import { scopeOptions } from './fieldOptions';
 import { targetIssues } from './issues';
 import type { LeafColumn } from './leafColumn';
 import type { NodeSite } from './nodeSite';
 import type { Scope } from './scope';
-import { withNamedOption } from './withNamedOption';
 
 /** The type a column is declared as, which names an enum column's enum. */
 const declaredType = (namedScope: Scope, name: string): string | undefined =>

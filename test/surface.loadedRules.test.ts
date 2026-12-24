@@ -3,6 +3,7 @@ import type { ScalarType } from '@inixiative/field-map';
 import type { Condition, LensFieldMap, ValueExpression } from '@inixiative/json-rules';
 import { type ArrayNode, buildRoot, type GroupNode, type LeafNode } from '../src/builder';
 import { type Decoration, describeFacets, validateDecoration } from '../src/schema';
+import { withFacetsFirst } from '../src/schema/decoration';
 import {
   type BuilderField,
   composeNarrowed,
@@ -14,7 +15,11 @@ import {
   viewRoot,
   withAllRelations,
 } from '../src/schema/surface';
-import { type AggregateValueNode, buildValueExpressionRoot } from '../src/values';
+import {
+  type AggregateValueNode,
+  buildValueExpressionRoot,
+  type SourceValueNode,
+} from '../src/values';
 
 const scalar = (type: ScalarType, isList = false) => ({ kind: 'scalar', type, isList }) as const;
 const relationTo = (type: string, isList = false) => ({ kind: 'object', type, isList }) as const;
@@ -38,10 +43,19 @@ const app: LensFieldMap = {
         age: scalar('Int'),
         joinedAt: scalar('DateTime'),
         meta: scalar('Json'),
+        balance: scalar('Int'),
         orders: relationTo('Order', true),
       },
     },
-    Order: { fields: { id: scalar('String'), total: scalar('Int') } },
+    Order: {
+      fields: {
+        id: scalar('String'),
+        total: scalar('Int'),
+        account: relationTo('Account'),
+        items: relationTo('Item', true),
+      },
+    },
+    Item: { fields: { id: scalar('String') } },
   },
 };
 
@@ -57,6 +71,12 @@ const build = (
   const fields: BuilderField[] = describeScopeFields(viewRoot(at), surfaceOpts);
   return buildRoot(rule, at, fields, 4, onCommit, { surfaceOpts });
 };
+const buildValue = (value: ValueExpression) =>
+  buildValueExpressionRoot(value, {
+    view,
+    fields: describeScopeFields(viewRoot(view)),
+    commit: () => {},
+  });
 const values = (options: readonly { value: string }[] | undefined) => options?.map((o) => o.value);
 
 describe('a saved rule on a column of a related row, where no facet offers it', () => {
@@ -113,19 +133,42 @@ describe('a saved rule on a column of a related row, where no facet offers it', 
       } as Condition) as ArrayNode;
     const leafOf = (node: ArrayNode) => (node.condition?.children as LeafNode[])[0];
     const offered = leafOf(inOrders('$$.tier'));
-    expect(values(offered.field?.options)).toEqual(['id', 'total']);
+    expect(values(offered.field?.options)).toEqual(['id', 'total', 'items']);
     expect(values(offered.scopes?.[0].options)).toContain('$$.tier');
     expect(values(leafOf(inOrders('$$.account.age')).field?.options)).toContain('$$.account.age');
   });
 
-  test('is an option of the column an aggregate reads', () => {
+  test('is an option of the aggregate that reads it, and of the sort by it', () => {
     const node = build({
-      field: 'account.orders',
+      field: 'orders',
       aggregate: { mode: 'sum', field: 'account.balance' },
       operator: 'greaterThan',
       value: 1,
+      orderBy: [{ field: 'account.age', dir: 'desc' }],
+      take: 3,
     } as Condition) as ArrayNode;
     expect(values(node.aggregate?.field.options)).toEqual(['total', 'account.balance']);
+    expect(values(node.window?.primarySort.options)).toEqual(['id', 'total', 'account.age']);
+  });
+
+  test('is an option of the value that reads it, as is the mode it is read by', () => {
+    const source = buildValue({ path: 'account["age"]' }) as SourceValueNode;
+    expect(values(source.sourcePath?.options)).toContain('account["age"]');
+    const sum = buildValue({
+      field: 'orders',
+      aggregate: { mode: 'sum', field: 'account.balance' },
+    }) as AggregateValueNode;
+    expect(values(sum.field?.options)).toEqual(['id', 'total', 'account.balance']);
+    expect(values(sum.mode.options)).toContain('sum');
+  });
+
+  test('is an option once beside a facet over the same list', () => {
+    const decoration: Decoration = { facets: [{ path: 'orders.total' }] };
+    const root = viewRoot(view);
+    const fields = withFacetsFirst(describeFacets(root, decoration), describeScopeFields(root));
+    const rule = { field: 'orders', arrayOperator: 'notEmpty' } as Condition;
+    const node = buildRoot(rule, view, fields, 4, () => {}, { decoration }) as ArrayNode;
+    expect(values(node.field.options)?.filter((value) => value === 'orders')).toHaveLength(1);
   });
 
   test('is invalid where the lens does not show the column, or a list is on the way', () => {
@@ -136,10 +179,14 @@ describe('a saved rule on a column of a related row, where no facet offers it', 
     }
   });
 
-  test('has no elements where it is an array rule on a single row', () => {
+  test('has no elements where it is an array rule on a single row, or a list is on the way', () => {
     const condition = { all: [{ field: 'id', operator: 'exists' }] } as Condition;
-    const rule = { field: 'account', arrayOperator: 'any', condition } as Condition;
-    expect((build(rule) as ArrayNode).condition).toBeUndefined();
+    for (const field of ['account', 'orders.items']) {
+      const node = build({ field, arrayOperator: 'any', condition } as Condition) as ArrayNode;
+      expect(node.condition).toBeUndefined();
+      const value = buildValue({ field, aggregate: { mode: 'count' } }) as AggregateValueNode;
+      expect(value.field).toBeUndefined();
+    }
   });
 });
 
@@ -201,13 +248,11 @@ describe('a saved rule that names its path in brackets', () => {
 
 describe('a list named in brackets', () => {
   test('has the columns of its elements in a value', () => {
-    const value = { field: 'account["orders"]', aggregate: { mode: 'sum', field: 'total' } };
-    const node = buildValueExpressionRoot(value as ValueExpression, {
-      view,
-      fields: describeScopeFields(viewRoot(view)),
-      commit: () => {},
-    });
-    expect(values((node as AggregateValueNode).field?.options)).toEqual(['id', 'total']);
+    const node = buildValue({
+      field: 'account["orders"]',
+      aggregate: { mode: 'sum', field: 'total' },
+    }) as AggregateValueNode;
+    expect(values(node.field?.options)).toEqual(['id', 'total']);
   });
 
   test("holds a preset's default to the fetched values of its elements", () => {
@@ -239,6 +284,47 @@ describe('a list named in brackets', () => {
     const dotted = validateDecoration(fetched, presetOver('account.orders'));
     expect(dotted).toHaveLength(1);
     expect(validateDecoration(fetched, presetOver('account["orders"]'))).toEqual(dotted);
+
+    const pickOf = (field: string): Decoration => ({
+      facets: [
+        {
+          label: 'First order',
+          condition: {
+            field: 'account.orders',
+            aggregate: { mode: 'pick', field },
+            take: 1,
+            operator: 'equals',
+            variable: { default: 'nobody' },
+          },
+        },
+      ],
+    });
+    expect(validateDecoration(fetched, pickOf('id'))).toHaveLength(1);
+    expect(validateDecoration(fetched, pickOf('["id"]'))).toHaveLength(1);
+  });
+});
+
+describe("a preset's variable inside a list with no fields to show", () => {
+  test('is not held to the column of the same name on the row around it', () => {
+    const maps = structuredClone({ app });
+    Object.assign(maps.app.models.User.fields, {
+      kind: { ...scalar('String'), values: ['a', 'b'] },
+    });
+    const decoration: Decoration = {
+      facets: [
+        {
+          label: 'By kind',
+          condition: {
+            field: 'meta',
+            arrayOperator: 'any',
+            condition: {
+              all: [{ field: 'kind', operator: 'equals', variable: { default: 'shipped' } }],
+            },
+          },
+        },
+      ],
+    };
+    expect(validateDecoration(rawView({ ...source, maps }), decoration)).toEqual([]);
   });
 });
 
@@ -319,13 +405,6 @@ describe('one value under two partitions', () => {
 });
 
 describe('a grouped field of a related row', () => {
-  const tierOf = (path: string, options: { value: string; label: string; groups: string[] }[]) => ({
-    path,
-    mapName: 'app',
-    model: path === 'User' ? 'User' : 'Account',
-    field: 'tier',
-    options,
-  });
   const maps = structuredClone({ app });
   Object.assign(maps.app.models.Account.fields, {
     kind: scalar('String'),
@@ -341,10 +420,16 @@ describe('a grouped field of a related row', () => {
     },
     {
       sourceValues: [
-        tierOf('User.account', [
-          { value: '1', label: 'Gold', groups: ['shop'] },
-          { value: '2', label: 'Late', groups: ['post'] },
-        ]),
+        {
+          path: 'User.account',
+          mapName: 'app',
+          model: 'Account',
+          field: 'tier',
+          options: [
+            { value: '1', label: 'Gold', groups: ['shop'] },
+            { value: '2', label: 'Late', groups: ['post'] },
+          ],
+        },
       ],
     },
   );

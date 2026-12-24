@@ -1,4 +1,4 @@
-import type { PickOption } from './controls';
+import type { PickOption } from './buildNodes/controls';
 
 /** A picker's options, and the name a rule already has where none of `offered` is it: a select shows
  *  its first option for a value it does not have. */

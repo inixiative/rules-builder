@@ -5,6 +5,7 @@ import {
 } from '@inixiative/json-rules';
 import { withValueSource } from '../../core/valueSource';
 import { AGGREGATE_MODE_LABELS } from '../../schema/aggregateModeLabels';
+import { withNamedOption } from '../withNamedOption';
 import { isAggregateColumnReadable, withAggregate } from './aggregateColumn';
 import { columnCompilesToPrisma, modeReadsColumn } from './aggregateMode';
 import { type AggregateList, aggregateReadingOf } from './aggregateReading';
@@ -17,7 +18,6 @@ import { commitNode, type NodeSite } from './nodeSite';
 import { operatorOptions } from './operatorOptions';
 import { valueShapeOf, withOperator } from './ruleOperator';
 import { sharedValueControl } from './sharedValueControl';
-import { withNamedOption } from './withNamedOption';
 
 /** The modes every declared target runs (json-rules decides: `pick` is check() only), and the
  *  authored one. */

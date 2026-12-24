@@ -21,7 +21,8 @@ export type ScopeOption = { prefix: string; label: string; options: PickOption[]
 
 export type FieldControl = {
   value?: string;
-  /** The fields to pick, and the one the rule names where it is not among them. */
+  /** The fields to pick, and the one the rule names where neither they nor the node's `scopes`
+   *  have it. */
   options: PickOption[];
   set: (name: string) => void;
   /** False when the lens shows no such field at the scope it names. One the picker does not offer
@@ -112,9 +113,10 @@ export type AggregateControl = {
    *  and the authored one. */
   modeOptions: PickOption<AggregateMode>[];
   /** Picker over the RELATED model's columns the mode reads (json-rules `aggregateModesForKind`,
-   *  which includes `Json` for `sum` / `avg`). For `sum` / `avg`, each option carries
-   *  `compilesToPrisma` and `compilesToPrisma` here reflects the currently-selected column
-   *  (`false` = a `Json` one, not compiled by `toPrisma()`); absent for `pick`. */
+   *  which includes `Json` for `sum` / `avg`), and the one the rule names where it is not among
+   *  them. For `sum` / `avg`, each column but that one carries `compilesToPrisma`, and
+   *  `compilesToPrisma` here is the selected column's (`false` = a `Json` one, not compiled by
+   *  `toPrisma()`); absent for `pick`. */
   field: {
     value?: string;
     options: PickOption[];

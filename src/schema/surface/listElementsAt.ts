@@ -1,4 +1,4 @@
-import { describeFieldPath } from './describeFieldPath';
+import { lastHopAt } from './lastHopAt';
 import { type ViewAt, viewAt } from './view';
 
 export type ListElements = {
@@ -9,7 +9,7 @@ export type ListElements = {
 
 /** The elements of the list of related rows a path ends on. */
 export const listElementsAt = (scope: ViewAt, path: string): ListElements | undefined => {
-  const list = describeFieldPath(scope, path)?.hops.at(-1);
+  const list = lastHopAt(scope, path);
   if (!list?.relation || !list.entry.isList) return undefined;
   return { relation: list.relation, elementsAt: viewAt(list.scope, list.field) };
 };

@@ -1,9 +1,9 @@
 import { arrayOperators, type BuilderField } from '../../schema/surface';
+import { withNamedOption } from '../withNamedOption';
 import type { Ctx } from './context';
 import type { PickOption, ScopeOption } from './controls';
 import type { NodeSite } from './nodeSite';
 import { type Scope, scopeLabel } from './scope';
-import { withNamedOption } from './withNamedOption';
 
 /** Scalars, enums, json, and list relations are directly rule-able; a to-one
  *  relation is not (you traverse it via a dotted path or its own array node). A list
@@ -34,7 +34,9 @@ export const fieldChoices = (
   { scope, ctx }: NodeSite,
   name: string | undefined,
 ): { options: PickOption[]; scopes?: ScopeOption[] } => {
-  const fields = scope.fields.filter((f) => f.name === name || isRuleable(f, ctx));
+  const fields = scope.fields.filter(
+    (f) => isRuleable(f, ctx) || (f.name === name && f.selectable !== false),
+  );
   const scopes = scope.ancestors.length
     ? scopeOptions(scope, ctx, (f) => isRuleable(f, ctx) && !f.seed).slice(1)
     : undefined;
