@@ -21,16 +21,18 @@ export type ScopeOption = { prefix: string; label: string; options: PickOption[]
 
 export type FieldControl = {
   value?: string;
+  /** The fields to pick, and the one the rule names where it is not among them. */
   options: PickOption[];
   set: (name: string) => void;
-  /** False when the scope the field names does not list it. A dotted column is listed only where a
-   *  facet offers it; elsewhere the rule on it can still be valid. */
+  /** False when the lens shows no such field at the scope it names. One the picker does not offer
+   *  (`account.age`, `account["age"]`) is valid too. */
   valid: boolean;
   /** The selected base field is a `Json` column → a freeform sub-path may be appended. */
   acceptsSubPath?: boolean;
   /** The current JSON sub-path (the segment after the base field), if any. */
   subPath?: string;
-  /** Set the freeform sub-path; composes `base[.sub]` into the rule's `field`. */
+  /** Set the freeform sub-path: `field` becomes `base.sub`, or `base["a.b"]` for one that starts
+   *  with a bracket. */
   setSubPath?: (sub: string) => void;
 };
 export type OperatorControl = {

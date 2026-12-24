@@ -3,7 +3,7 @@ import { combinations, compact, isEqual, isSubsetWith } from 'es-toolkit';
 import { isRawPick } from '../../core/nodes';
 import { getNode, type RulePath } from '../../core/tree';
 import { isOffered } from '../isOffered';
-import { builderFieldAt, type ViewAt, viewAt } from '../surface';
+import { builderFieldAt, listElementsAt, type ViewAt } from '../surface';
 import { canonicalKey } from './canonical';
 import { facetId } from './facetId';
 import { isAdmittedAt } from './isAdmittedAt';
@@ -23,8 +23,9 @@ const offeredAt = (
   const scopes = path.reduce<ViewAt[]>(
     (around, segment, i) => {
       if (segment !== 'condition' && segment !== 'filter') return around;
-      const list = readScopeRef(ruleAt(template, path.slice(0, i)).field ?? '', around);
-      return 'scope' in list ? around.concat(viewAt(list.scope, list.path)) : around;
+      const named = readScopeRef(ruleAt(template, path.slice(0, i)).field ?? '', around);
+      const list = 'scope' in named ? listElementsAt(named.scope, named.path) : undefined;
+      return list ? around.concat(list.elementsAt) : around;
     },
     [scope],
   );

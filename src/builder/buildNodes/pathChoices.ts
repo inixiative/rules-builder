@@ -2,12 +2,12 @@ import type { Condition } from '@inixiative/json-rules';
 import { withValueSource } from '../../core/valueSource';
 import { type BuilderField, describeFieldPath, isValueColumn } from '../../schema/surface';
 import type { Rec } from './context';
-import type { PickOption } from './controls';
 import { scopeOptions } from './fieldOptions';
 import { targetIssues } from './issues';
 import type { LeafColumn } from './leafColumn';
 import type { NodeSite } from './nodeSite';
 import type { Scope } from './scope';
+import { withNamedOption } from './withNamedOption';
 
 /** The type a column is declared as, which names an enum column's enum. */
 const declaredType = (namedScope: Scope, name: string): string | undefined =>
@@ -46,7 +46,6 @@ export const pathChoices = (site: NodeSite, column: LeafColumn) => {
       isSameType(namedScope, f, column) &&
       everyTargetTakes(`${prefix}${f.name}`),
   ).filter((s) => s.options.length > 0);
-  const isOffered = scopes.some((s) => s.options.some((option) => option.value === value));
-  const options: PickOption[] = value && !isOffered ? [{ value, label: value }] : [];
-  return { value, scopes, options };
+  const offered = scopes.flatMap((s) => s.options);
+  return { value, scopes, options: withNamedOption([], value, offered) };
 };

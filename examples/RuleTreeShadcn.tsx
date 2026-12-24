@@ -331,8 +331,10 @@ const FacetModeToggle = ({ mode }: { mode?: FacetModeControl }) =>
 
 type SelectorDecl = { field: string; label?: string; anyLabel?: string };
 const clauseField = (c: BuilderNode): string | undefined => {
-  if (c.kind === 'leaf')
-    return c.field?.subPath ? `${c.field.value}.${c.field.subPath}` : c.field?.value;
+  if (c.kind === 'leaf') {
+    const { value, subPath } = c.field ?? {};
+    return subPath ? `${value}${subPath.startsWith('[') ? '' : '.'}${subPath}` : value;
+  }
   if (c.kind === 'group') return clauseField(c.children[0] as BuilderNode);
   return undefined;
 };

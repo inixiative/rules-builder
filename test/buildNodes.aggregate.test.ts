@@ -865,13 +865,15 @@ describe('buildRoot — a pick: the values the window of an aggregate rule picks
       expect(blobAgg.aggregate?.value.kind).toBe('Float');
     }
 
-    const nestedList = over({
-      field: 'orders',
-      aggregate: { mode: 'sum', field: 'itemScores' },
-      operator: 'greaterThan',
-      value: 1,
-    });
-    expect(nestedList.aggregate?.field.options.map((o) => o.value)).toEqual(['total']);
+    const sumOf = (field?: string) =>
+      over({
+        field: 'orders',
+        aggregate: { mode: 'sum', field },
+        operator: 'greaterThan',
+        value: 1,
+      });
+    expect(sumOf().aggregate?.field.options.map((o) => o.value)).toEqual(['total']);
+    const nestedList = sumOf('itemScores');
     expect(nestedList.aggregate?.field.valid).toBe(false);
     expect(nestedList.aggregate?.field.compilesToPrisma).toBeUndefined();
   });

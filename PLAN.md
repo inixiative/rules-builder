@@ -26,8 +26,8 @@ operator catalog directly, so it can only offer what the engine can run.
 
 - **`src/schema/decor.ts`**: shared presentation types (`Decor`, `FieldDecor`,
   `DecorationLabels`, `PathHop`) and the single hop/model decor resolver (`hopDecor`,
-  `modelDecor`, using `@inixiative/field-map`'s `own`) consumed by `surface/`,
-  `lensScopeSurface.ts`, and `buildNodes/`.
+  `modelDecor`, using `@inixiative/field-map`'s `own`) consumed by `surface/`
+  and `buildNodes/`.
 - **`src/schema/surface/`**: sources and views. `composeNarrowed`, `builderSource`,
   `withAllRelations`, `resolve`, `createView`, `rawView` (every relation on, the raw record
   that permissions and transitions gate), `viewRoot` / `viewAt`, `describeScopeFields`

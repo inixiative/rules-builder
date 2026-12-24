@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
-import type { Condition, LensFieldMap } from '@inixiative/json-rules';
-import { type ArrayNode, buildRoot, type LeafNode } from '../src/builder';
+import type { ScalarType } from '@inixiative/field-map';
+import type { Condition, LensFieldMap, ValueExpression } from '@inixiative/json-rules';
+import { type ArrayNode, buildRoot, type GroupNode, type LeafNode } from '../src/builder';
 import { type Decoration, describeFacets, validateDecoration } from '../src/schema';
 import {
   type BuilderField,
@@ -13,8 +14,9 @@ import {
   viewRoot,
   withAllRelations,
 } from '../src/schema/surface';
+import { type AggregateValueNode, buildValueExpressionRoot } from '../src/values';
 
-const scalar = (type: string, isList = false) => ({ kind: 'scalar', type, isList }) as const;
+const scalar = (type: ScalarType, isList = false) => ({ kind: 'scalar', type, isList }) as const;
 const relationTo = (type: string, isList = false) => ({ kind: 'object', type, isList }) as const;
 
 const app: LensFieldMap = {
@@ -88,9 +90,56 @@ describe('a saved rule on a column of a related row, where no facet offers it', 
     }
   });
 
-  test('is still invalid where the lens does not show the column', () => {
-    const node = build({ field: 'account.nope', operator: 'equals', value: 3 }) as LeafNode;
-    expect(node.field?.valid).toBe(false);
+  test('is an option of its field, as is one no picker offers under `positive`', () => {
+    const optionsOf = (field: string, opts: SurfaceOptions = {}) =>
+      values((build({ field, operator: 'exists' }, view, opts) as LeafNode).field?.options);
+    expect(optionsOf('id')).toEqual(['id', 'kind', 'tier', 'tags', 'meta', 'orders']);
+    expect(optionsOf('account.age')).toEqual([...(optionsOf('id') ?? []), 'account.age']);
+    expect(optionsOf('tags', { positive: 'strict' })).toEqual([
+      'id',
+      'kind',
+      'tier',
+      'tags',
+      'meta',
+    ]);
+  });
+
+  test('is an option once where an enclosing scope offers it', () => {
+    const inOrders = (field: string) =>
+      build({
+        field: 'orders',
+        arrayOperator: 'any',
+        condition: { all: [{ field, operator: 'exists' }] },
+      } as Condition) as ArrayNode;
+    const leafOf = (node: ArrayNode) => (node.condition?.children as LeafNode[])[0];
+    const offered = leafOf(inOrders('$$.tier'));
+    expect(values(offered.field?.options)).toEqual(['id', 'total']);
+    expect(values(offered.scopes?.[0].options)).toContain('$$.tier');
+    expect(values(leafOf(inOrders('$$.account.age')).field?.options)).toContain('$$.account.age');
+  });
+
+  test('is an option of the column an aggregate reads', () => {
+    const node = build({
+      field: 'account.orders',
+      aggregate: { mode: 'sum', field: 'account.balance' },
+      operator: 'greaterThan',
+      value: 1,
+    } as Condition) as ArrayNode;
+    expect(values(node.aggregate?.field.options)).toEqual(['total', 'account.balance']);
+  });
+
+  test('is invalid where the lens does not show the column, or a list is on the way', () => {
+    for (const field of ['account.nope', 'orders.total', 'account.orders.total']) {
+      const node = build({ field, operator: 'equals', value: 3 }) as LeafNode;
+      expect(node.field?.valid).toBe(false);
+      expect(node.operator?.options).toEqual([]);
+    }
+  });
+
+  test('has no elements where it is an array rule on a single row', () => {
+    const condition = { all: [{ field: 'id', operator: 'exists' }] } as Condition;
+    const rule = { field: 'account', arrayOperator: 'any', condition } as Condition;
+    expect((build(rule) as ArrayNode).condition).toBeUndefined();
   });
 });
 
@@ -99,6 +148,32 @@ describe('a saved rule that names its path in brackets', () => {
     const node = build({ field: 'account["age"]', operator: 'equals', value: 3 }) as LeafNode;
     expect(node.field).toMatchObject({ value: 'account["age"]', valid: true });
     expect(node.value?.input).toBe('number');
+  });
+
+  test('shows its column where the first name is in brackets', () => {
+    for (const field of ['["account"].age', '["account"]["age"]']) {
+      const node = build({ field, operator: 'equals', value: 3 }) as LeafNode;
+      expect(node.field).toMatchObject({ value: field, valid: true });
+      expect(node.value?.input).toBe('number');
+    }
+    const below = build({ field: '["meta"].color', operator: 'equals', value: 'x' }) as LeafNode;
+    expect(below.field).toMatchObject({ value: '["meta"]', subPath: 'color', valid: true });
+    expect((build({ field: '["orders"]', arrayOperator: 'any' }) as ArrayNode).relation).toEqual({
+      mapName: 'app',
+      modelName: 'Order',
+    });
+  });
+
+  test('keeps the input of a key while its bracket is typed', () => {
+    for (const subPath of ['[', '["a', '["a.b"', 'a.'])
+      expect(
+        (
+          build({
+            field: `meta${subPath.startsWith('[') ? '' : '.'}${subPath}`,
+            operator: 'exists',
+          }) as LeafNode
+        ).field,
+      ).toMatchObject({ value: 'meta', subPath });
   });
 
   test('shows its key below a Json column, and keeps the brackets when it is edited', () => {
@@ -124,6 +199,49 @@ describe('a saved rule that names its path in brackets', () => {
   });
 });
 
+describe('a list named in brackets', () => {
+  test('has the columns of its elements in a value', () => {
+    const value = { field: 'account["orders"]', aggregate: { mode: 'sum', field: 'total' } };
+    const node = buildValueExpressionRoot(value as ValueExpression, {
+      view,
+      fields: describeScopeFields(viewRoot(view)),
+      commit: () => {},
+    });
+    expect(values((node as AggregateValueNode).field?.options)).toEqual(['id', 'total']);
+  });
+
+  test("holds a preset's default to the fetched values of its elements", () => {
+    const fetched = resolve(withAllRelations(source), {
+      sourceValues: [
+        {
+          path: 'User.account.orders',
+          mapName: 'app',
+          model: 'Order',
+          field: 'id',
+          options: [{ value: 'first' }],
+        },
+      ],
+    });
+    const presetOver = (field: string): Decoration => ({
+      facets: [
+        {
+          label: 'By order',
+          condition: {
+            field,
+            arrayOperator: 'any',
+            condition: {
+              all: [{ field: 'id', operator: 'equals', variable: { default: 'nobody' } }],
+            },
+          },
+        },
+      ],
+    });
+    const dotted = validateDecoration(fetched, presetOver('account.orders'));
+    expect(dotted).toHaveLength(1);
+    expect(validateDecoration(fetched, presetOver('account["orders"]'))).toEqual(dotted);
+  });
+});
+
 describe('a list of plain values', () => {
   test('offers the two operators that read no element', () => {
     const node = build({ field: 'tags', arrayOperator: 'notEmpty' }) as ArrayNode;
@@ -137,7 +255,23 @@ describe('lists under `positive`', () => {
     const offered = (opts: SurfaceOptions) =>
       values((build(rule, view, opts) as LeafNode).field?.options);
     expect(offered({})).toEqual(expect.arrayContaining(['tags', 'orders']));
-    expect(offered({ positive: true })).toEqual(['id', 'kind', 'tier', 'meta']);
+    expect(offered({ positive: 'strict' })).toEqual(['id', 'kind', 'tier', 'meta']);
+  });
+
+  test('start no rule, though one is the first column', () => {
+    const maps = {
+      app: { models: { User: { fields: { tags: scalar('String', true), id: scalar('String') } } } },
+    };
+    let next: Condition | undefined;
+    const added = (opts: SurfaceOptions) => {
+      const root = build({ all: [] }, rawView({ ...source, maps }), opts, (committed) => {
+        next = committed;
+      }) as GroupNode;
+      root.addRule();
+      return (next as { all: Condition[] }).all[0];
+    };
+    expect(added({})).toMatchObject({ field: 'tags' });
+    expect(added({ positive: 'strict' })).toMatchObject({ field: 'id' });
   });
 });
 
@@ -181,6 +315,56 @@ describe('one value under two partitions', () => {
   test('takes the label the decoration gives it in each', () => {
     const labels = { models: { 'User.tier': { values: { '1': { label: 'First' } } } } };
     expect(labelsIn('shop', { labels })).toEqual(['First']);
+  });
+});
+
+describe('a grouped field of a related row', () => {
+  const tierOf = (path: string, options: { value: string; label: string; groups: string[] }[]) => ({
+    path,
+    mapName: 'app',
+    model: path === 'User' ? 'User' : 'Account',
+    field: 'tier',
+    options,
+  });
+  const maps = structuredClone({ app });
+  Object.assign(maps.app.models.Account.fields, {
+    kind: scalar('String'),
+    tier: scalar('String'),
+  });
+  const grouped = resolve(
+    {
+      ...source,
+      maps,
+      narrowing: {
+        root: { relations: { account: { sources: { tier: { groupBy: 'kind' } } } } },
+      },
+    },
+    {
+      sourceValues: [
+        tierOf('User.account', [
+          { value: '1', label: 'Gold', groups: ['shop'] },
+          { value: '2', label: 'Late', groups: ['post'] },
+        ]),
+      ],
+    },
+  );
+  const tierBeside = (clause: Condition, field: string) => {
+    const rule = { all: [clause, { field, operator: 'equals', value: '1' }] } as Condition;
+    return (build(rule, grouped) as { children: LeafNode[] }).children[1].value;
+  };
+
+  test('is cut by its own row, however either is spelled', () => {
+    const own = { operator: 'equals', value: 'shop' };
+    for (const field of ['account.tier', 'account["tier"]', '["account"].tier'])
+      for (const axis of ['account.kind', 'account["kind"]']) {
+        const value = tierBeside({ field: axis, ...own } as Condition, field);
+        expect(value?.options?.map((o) => o.label)).toEqual(['Gold']);
+      }
+  });
+
+  test('is not cut by a column of the same name on the row above', () => {
+    const above = { field: 'kind', operator: 'equals', value: 'post' } as Condition;
+    expect(tierBeside(above, 'account["tier"]')).toMatchObject({ valid: true });
   });
 });
 

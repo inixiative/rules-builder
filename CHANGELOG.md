@@ -7,21 +7,26 @@
 Showed a valid saved rule as one on an unknown field, with no operators and a text input:
 
 - **A rule on a related row's column that no facet offers** (`account.age`), or on a key below its `Json` column (`account.meta.color`).
-- **A rule that names its path in brackets** (`account["age"]`, `meta["a.b"]`). Editing the key keeps the brackets.
-- **An array rule on a list named either way.** Its operators and its condition were missing.
+- **A rule that names its path in brackets** (`account["age"]`, `["account"].age`, `meta["a.b"]`). Editing a key keeps its brackets. A value over a list named so had no columns to pick, and a preset over one was not checked against the values fetched for it.
+- **An array rule on a list named either way.** Its operators were missing, and in brackets its condition too.
+
+Showed another field's name:
+
+- **A rule or an aggregate on a column its picker does not offer.** A select showed its first option. The column is now one of `options`.
 
 Offered the wrong things, or nothing:
 
 - **A list of plain values had no operators.** It now has `empty` and `notEmpty`.
-- **`positive` offered lists,** though it refuses every rule on one.
-- **One value under two partitions had one label for both.** Each option now has its own partition's, and `BuilderField.options` carry the label the decoration gives.
+- **`positive` offered lists, and a new rule could start on one,** though it refuses every array rule.
+- **One value under two partitions had one label for both.** Each option now has its own partition's.
+- **A clause that names a partition's column in brackets** did not cut the options.
 - **A facet path that ends on a dot (`account.orders.`)** was offered, and `validateDecoration` did not report it.
 
 Lost a relation:
 
-- **`withAllRelations` dropped a relation named `constructor`** that a later layer spells.
+- **`withAllRelations` lost a relation named `constructor`** that a later layer spells, once the source was saved as JSON.
 
-For callers: `lensScopeSurface` with `labels` gives an empty scope, not a `LensRefusal`, when `at` names a column. It did so without `labels` already.
+For callers: `field.valid` is `true` for every column the lens shows, offered or not. `BuilderField.options` carry the label the decoration gives each value. `lensScopeSurface` with `labels`, over a lens json-rules refuses, gives an empty scope and not a `LensRefusal` when `at` names a column, as it did without `labels`.
 
 ## 0.42.4
 

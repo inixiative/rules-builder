@@ -4,9 +4,10 @@ import { type DecorationLabels, hopDecor } from '../decor';
 import type { FieldPathDescription, FieldPathHop, FieldPathSpan } from './fieldPath';
 import { anchorHopsOf, anchorPathOf, type ViewAt, viewAt, viewRoot, visitOf } from './view';
 
-// Rejects empty paths, leading/trailing dots, consecutive dots, unquoted brackets, and
-// newlines inside quotes while accepting dotted names, bridge segments, and Json bracket keys.
-const VALID_FIELD_PATH = /^[^.[\]]+(?:\.[^.[\]]+|\[(?:\d+|"[^"\r\n]*"|'[^'\r\n]*')\])*$/;
+// Names between dots, a bridge's among them, or quoted in brackets, and an index below a Json
+// column: `account.age`, `["account"]["age"]`, `meta[0]`. Anything else is refused as a typo.
+const VALID_FIELD_PATH =
+  /^(?:[^.[\]]+|\[(?:"[^"\r\n]*"|'[^'\r\n]*')\])(?:\.[^.[\]]+|\[(?:\d+|"[^"\r\n]*"|'[^'\r\n]*')\])*$/;
 
 /**
  * Resolve `path` (dotted, from `scope`) through the lens via json-rules' `walkLensPath`,

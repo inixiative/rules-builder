@@ -4,6 +4,7 @@ import type { Decoration } from '../../schema/decoration';
 import {
   type BuilderField,
   builderFieldAt,
+  describeFieldPath,
   type SurfaceOptions,
   type ViewAt,
   visitOf,
@@ -37,13 +38,19 @@ export const locateField = (name: string | undefined, scope: Scope) => {
   return { namedScope, name: path, field: namedScope.fields.find((f) => f.name === path) };
 };
 
-/** The field a name reads at a scope, offered there or not (`account.age`, `account["age"]`). */
+/** The field a name reads at a scope, offered there or not (`account.age`, `account["age"]`). None
+ *  past a list, whose columns only an array rule reads. */
 export const fieldNamed = (
   scope: Scope,
   name: string,
   opts: SurfaceOptions,
-): BuilderField | undefined =>
-  scope.fields.find((f) => f.name === name) ?? builderFieldAt(scope.at, name, opts);
+): BuilderField | undefined => {
+  const offered = scope.fields.find((f) => f.name === name);
+  if (offered) return offered;
+  const hopsBefore = describeFieldPath(scope.at, name)?.hops.slice(0, -1);
+  if (hopsBefore?.some(({ entry }) => entry.isList)) return undefined;
+  return builderFieldAt(scope.at, name, opts);
+};
 
 export const modelLabel = (scope: Scope, ctx: Ctx): string | undefined => {
   const visit = visitOf(scope.at);

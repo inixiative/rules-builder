@@ -10,7 +10,7 @@ import type { Rec } from './context';
 import { elementScopesOf } from './elementScopes';
 import { facetModeControl } from './facetModeControl';
 import { facetOf } from './facetOf';
-import { enclosingScopeOptions } from './fieldOptions';
+import { fieldChoices } from './fieldOptions';
 import { hoistBadge } from './hoistBadge';
 import { isRuleValid } from './issues';
 import { listFieldOf } from './listField';
@@ -21,12 +21,13 @@ import type { ArrayNode } from './nodeTypes';
 import { siteWithin } from './siteWithin';
 
 export const buildArray = (site: NodeSite): ArrayNode => {
-  const { node, path, depth, ctx, scope } = site;
+  const { node, path, depth, scope } = site;
   const rec = node as Rec;
   const facet = facetOf(site);
   const listField = listFieldOf(site);
   const elements = elementScopesOf(siteWithin(site, facet), listField, facet);
   const list: AggregateList = { field: listField.field, elements: elements?.plain };
+  const { options, scopes } = fieldChoices(site, listField.name);
 
   const aggregate = isAggregateNode(node) ? aggregateControl(site, list) : undefined;
   const shape = arrayShapeOf(rec.arrayOperator as string | undefined);
@@ -38,7 +39,7 @@ export const buildArray = (site: NodeSite): ArrayNode => {
     path,
     depth,
     relation: listField.relation,
-    field: arrayFieldControl(site, listField, list),
+    field: arrayFieldControl(site, listField, list, options),
     hoist: hoistBadge(facet, scope.fields, listField.name ?? ''),
     facetMode: facetModeControl(site, facet),
     arrayOperator: aggregate
@@ -56,7 +57,7 @@ export const buildArray = (site: NodeSite): ArrayNode => {
       readsElements &&
       arrayConditionControls(site, aggregate ? elements.plain : elements.faceted, facet)),
     ...arrayWindowControls(site, list),
-    scopes: enclosingScopeOptions(scope, ctx),
+    scopes,
     valid: isRuleValid(site) && (!aggregate || (aggregate.field.valid && aggregate.value.valid)),
     remove: makeRemove(site),
   };

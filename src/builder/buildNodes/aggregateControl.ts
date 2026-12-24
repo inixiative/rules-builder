@@ -17,6 +17,7 @@ import { commitNode, type NodeSite } from './nodeSite';
 import { operatorOptions } from './operatorOptions';
 import { valueShapeOf, withOperator } from './ruleOperator';
 import { sharedValueControl } from './sharedValueControl';
+import { withNamedOption } from './withNamedOption';
 
 /** The modes every declared target runs (json-rules decides: `pick` is check() only), and the
  *  authored one. */
@@ -49,7 +50,7 @@ export const aggregateControl = (site: NodeSite, list: AggregateList): Aggregate
     setMode: (next) => edit({ mode: next }),
     field: {
       value: aggregate.field,
-      options,
+      options: withNamedOption(options, aggregate.field),
       set: (field) => edit({ field }),
       valid: isAggregateColumnReadable(site, rec, list),
       compilesToPrisma: options.find((option) => option.value === aggregate.field)

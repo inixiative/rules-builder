@@ -7,7 +7,7 @@ import {
   normalizeGroups,
   type SubConditionKey,
 } from '../../core/tree';
-import { describeFieldPath, type ViewAt, viewAt } from '../surface';
+import { listElementsAt, type ViewAt } from '../surface';
 import { facetAt } from './facetAt';
 import { type FacetBlock, facetBlockOf } from './facetBlock';
 import { scopedFacetId } from './facetId';
@@ -55,14 +55,13 @@ const stampElements = (rule: Condition, place: Place, block?: FacetBlock): Condi
   const { scope, decoration } = place;
   const around = [...place.ancestors, scope];
   const named = readScopeRef((rule as { field?: string }).field ?? '', around);
-  const list =
-    'scope' in named ? describeFieldPath(named.scope, named.path)?.hops.at(-1) : undefined;
-  if (!list?.relation || !list.entry.isList) return rule;
+  const list = 'scope' in named ? listElementsAt(named.scope, named.path) : undefined;
+  if (!list) return rule;
 
   const { mapName, modelName } = list.relation;
   const facets = isArrayNode(rule) ? modelFacets(decoration, mapName, modelName) : [];
   const plain: Place = {
-    scope: viewAt(list.scope, list.field),
+    scope: list.elementsAt,
     ancestors: around,
     decoration: withoutFacets(decoration),
   };

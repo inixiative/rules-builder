@@ -26,8 +26,8 @@ import {
   describeScopeFields,
   isValueColumn,
   type LensView,
+  listElementsAt,
   type SurfaceOptions,
-  viewAt,
   viewRoot,
 } from '../schema/surface';
 import { issuePathOf, setValueAt, type ValuePath } from './valueTree';
@@ -308,10 +308,9 @@ const build = (expr: ValueExpression, path: ValuePath, depth: number, ctx: Ctx):
       { surfaceOpts: ctx.surfaceOpts },
     ) as ArrayNode;
     const listPath = typeof rec.field === 'string' ? rec.field : '';
-    const itemFields = listPath
-      ? describeScopeFields(viewAt(viewRoot(ctx.view), listPath), ctx.surfaceOpts).filter(
-          isValueColumn,
-        )
+    const elementsAt = listElementsAt(viewRoot(ctx.view), listPath)?.elementsAt;
+    const itemFields = elementsAt
+      ? describeScopeFields(elementsAt, ctx.surfaceOpts).filter(isValueColumn)
       : [];
     const itemField = itemFields.find((f) => f.name === agg.field);
     const modes: ValueAggregateMode[] = itemField

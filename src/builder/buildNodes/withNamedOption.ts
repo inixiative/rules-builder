@@ -1,0 +1,12 @@
+import type { PickOption } from './controls';
+
+/** A picker's options, and the name a rule already has where none of `offered` is it: a select shows
+ *  its first option for a value it does not have. */
+export const withNamedOption = (
+  options: PickOption[],
+  name: string | undefined,
+  offered = options,
+): PickOption[] =>
+  !name || offered.some(({ value }) => value === name)
+    ? options
+    : [...options, { value: name, label: name }];
