@@ -389,7 +389,7 @@ const publishedHighScorePreset: Facet = {
 - **Insert (`presetSeed`):** fills each slot with `variable.default`; an open slot (`variable: {}`) inserts with no value source so validation blocks until filled.
 - **Recognize (`matchFacet`):** accepts any value source at slot positions and requires exact equality everywhere else. Fewest wildcard slots wins, matched presets beat path facets on the same field, and `facetId` erases defaults (so two presets differing only by default collide in `validateDecoration`).
 - **Render:** atomic nodes expose `variables: VariableControl[]` (`{ path, field, label, variable, options, value }`), where `value` is the live `ValueControl` or `AggregateControl['value']` already built for that slot. Non-builder consumers can read slots with `variableSlots(template)` and `getNode(normalizeGroups(node), slot.path)`.
-- **Validate (`validateDecoration`):** checks the seeded rule against the lens, verifies every `options` entry against the slot's lens visit, rejects `selectors` on presets, and flags two presets on the same body whose slot sets cross ambiguously.
+- **Validate (`validateDecoration`):** checks that the preset, with its variables left open, is a valid rule the lens admits, verifies each `default` and every `options` entry against the lens and the values the field offers, rejects `selectors` and `typedValue` on presets, and flags two presets on the same body whose slot sets cross ambiguously.
 
 ### Collection facets: `where`, `defaultWhere`, and rehydration
 
