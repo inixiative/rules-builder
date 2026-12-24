@@ -1,6 +1,5 @@
 import { pick } from 'es-toolkit';
 import { withComparison } from '../../core/comparison';
-import type { BuilderField } from '../../schema/surface';
 import { labelledOptions } from '../labelledOptions';
 import type { Rec } from './context';
 import type { ValueControl } from './controls';
@@ -14,10 +13,6 @@ const modeOf = (rec: Rec): ValueControl['mode'] => {
   if (rec.bind !== undefined) return 'bind';
   return rec.path !== undefined ? 'path' : 'value';
 };
-
-const isAllowed = (value: unknown, field: BuilderField | undefined): boolean =>
-  !field?.enumValues ||
-  [value].flat().every((v) => typeof v !== 'string' || field.enumValues?.includes(v));
 
 export const leafValueControl = (site: NodeSite, column: LeafColumn): ValueControl => {
   const { ctx } = site;
@@ -35,7 +30,6 @@ export const leafValueControl = (site: NodeSite, column: LeafColumn): ValueContr
       },
       ctx,
     ),
-    valid: isAllowed(rec.value, column.declared),
     mode,
     modeOptions: labelledOptions(ctx.controlLabels, 'valueMode'),
     setMode: (next) => {

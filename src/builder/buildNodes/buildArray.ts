@@ -59,8 +59,7 @@ export const buildArray = (site: NodeSite): ArrayNode => {
       conditionSurface(site, aggregate ? elements.plain : elements.faceted, facet)),
     ...(elements && windowSurface(site, elements.plain, list)),
     scopes: enclosingScopes(scope, ctx),
-    // An aggregate also needs a column its mode reads.
-    valid: isRuleValid(site) && (aggregate?.field.valid ?? true),
+    valid: isRuleValid(site) && (!aggregate || (aggregate.field.valid && aggregate.value.valid)),
     remove: makeRemove(site),
   };
   return asPreset(array, facet);

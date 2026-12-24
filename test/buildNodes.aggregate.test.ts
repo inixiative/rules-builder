@@ -371,6 +371,29 @@ describe('buildRoot — a pick: the values the window of an aggregate rule picks
     expect(agg(aggRule()).value.options).toBeUndefined();
   });
 
+  test('a value outside the fetched options of the column picked is invalid', () => {
+    const fetched = resolve(
+      withAllRelations({ maps: { app: map }, mapName: 'app', model: 'User' }),
+      {
+        sourceValues: [
+          {
+            path: 'User.orders',
+            mapName: 'app',
+            model: 'Order',
+            field: 'label',
+            options: [{ value: 'gold' }, { value: 'tin' }],
+          },
+        ],
+      },
+    );
+    const pickOf = (value: string) =>
+      buildRoot(pickRule({ value }), fetched, describeScopeFields(viewRoot(fetched)), 4, () => {})
+        .children[0] as ArrayNode;
+    expect(pickOf('gold').aggregate?.value.options?.map((o) => o.value)).toEqual(['gold', 'tin']);
+    expect([pickOf('gold').valid, pickOf('gold').aggregate?.value.valid]).toEqual([true, true]);
+    expect([pickOf('iron').valid, pickOf('iron').aggregate?.value.valid]).toEqual([false, false]);
+  });
+
   test('sum → pick keeps the window and a comparison the pick still takes', () => {
     agg(aggRule({ orderBy: [{ field: 'total', dir: 'desc' }], take: 1 })).setMode('pick');
     expect((committed as { all: unknown[] }).all[0]).toMatchObject({

@@ -126,11 +126,11 @@ export type AggregateControl = {
   operator: OperatorControl;
   /** What the aggregate is compared with, as a leaf's value control carries it. `kind` is what it
    *  compares as (json-rules `aggregateResultType`, falling back to `Float` while `sum` / `avg`
-   *  has no column selected); `options` are a picked column's allowed values; a list pick's
-   *  `shape` is one member (`scalar`). */
+   *  has no column selected); `options` are a picked column's allowed values, and `valid` is false
+   *  outside them; a list pick's `shape` is one member (`scalar`). */
   value: Pick<
     ValueControl,
-    'current' | 'shape' | 'kind' | 'options' | 'set' | keyof ValueInputControl
+    'current' | 'shape' | 'kind' | 'options' | 'valid' | 'set' | keyof ValueInputControl
   >;
 };
 

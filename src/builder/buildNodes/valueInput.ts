@@ -14,11 +14,16 @@ export const valueOptionsOf = (field: BuilderField | undefined): PickOption[] | 
       }))
     : field?.enumValues?.map((v) => ({ value: v, label: own(field.enumLabels, v) ?? v }));
 
+const isAllowed = (value: unknown, options: PickOption[] | undefined): boolean =>
+  !options ||
+  [value].flat().every((v) => typeof v !== 'string' || options.some((o) => o.value === v));
+
 /** What a leaf's value and an aggregate's threshold have in common. */
 export const valueInput = (
   value: Pick<ValueControl, 'current' | 'shape' | 'kind' | 'options' | 'set'>,
   ctx: Ctx,
 ): AggregateControl['value'] => ({
   ...value,
+  valid: isAllowed(value.current, value.options),
   ...buildValueInputControl({ ...value, labels: ctx.controlLabels }),
 });
