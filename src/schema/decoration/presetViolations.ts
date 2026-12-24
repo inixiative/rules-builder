@@ -1,12 +1,13 @@
 import type { Condition } from '@inixiative/json-rules';
 import { combinations, isEqual, isSubsetWith } from 'es-toolkit';
 import { getNode, type RulePath } from '../../core/tree';
+import { isOffered } from '../isOffered';
 import type { ViewAt } from '../surface';
+import { builderFieldAt } from './builderFieldAt';
 import { canonicalKey } from './canonical';
-import { columnAt } from './columnAt';
 import { facetId } from './facetId';
 import { isAdmittedAt } from './isAdmittedAt';
-import { fillSlots, fillVariables, presetSeed, templateOf, variableSlots } from './preset';
+import { fillSlots, fillSlotsFrom, presetSeed, templateOf, variableSlots } from './preset';
 import type { Facet } from './types';
 
 const ruleAt = (template: Condition, path: RulePath) =>
@@ -24,7 +25,7 @@ const offeredAt = (
   );
   const { field, aggregate } = ruleAt(template, path);
   if (aggregate !== undefined) return undefined;
-  return columnAt(scope, [...lists, field].join('.'))?.enumValues;
+  return builderFieldAt(scope, [...lists, field].join('.'))?.enumValues;
 };
 
 export const nameOf = (facet: Facet): string => facet.label ?? facetId(facet);
@@ -50,8 +51,7 @@ export const presetViolations = (scope: ViewAt, preset: Facet): string[] => {
       const rule = fillSlots(template, (slot) =>
         isEqual(slot.path, path) ? { value: option } : {},
       );
-      const isOffered = !offered || typeof option !== 'string' || offered.includes(option);
-      if (isOffered && isAdmittedAt(scope, rule)) continue;
+      if (isOffered(option, offered) && isAdmittedAt(scope, rule)) continue;
       const { field } = ruleAt(template, path);
       violations.push(
         `preset '${name}' option ${JSON.stringify(option)} at '${field}' is not allowed by the lens`,
@@ -70,8 +70,8 @@ const isAmbiguous = ([one, other]: Facet[]): boolean => {
   );
   if (isSubsetWith(paths, otherPaths, isEqual) || isSubsetWith(otherPaths, paths, isEqual))
     return false;
-  const rule = fillVariables(templateOf(one), templateOf(other));
-  return canonicalKey(fillVariables(templateOf(other), rule)) === canonicalKey(rule);
+  const rule = fillSlotsFrom(templateOf(one), templateOf(other));
+  return canonicalKey(fillSlotsFrom(templateOf(other), rule)) === canonicalKey(rule);
 };
 
 export const ambiguousPresetViolations = (presets: Facet[]): string[] =>

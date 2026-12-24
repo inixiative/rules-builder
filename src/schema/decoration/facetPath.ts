@@ -25,7 +25,7 @@ type Resolved = LeafResolved | CollectionResolved | BranchResolved;
 
 /** What a facet path names: a value, a relation's own fields (a branch), or, once it crosses a list,
  *  that list's elements. `undefined` for a path the lens doesn't show, for a list of values, and for
- *  a path over a list that ends on a relation, which no row can compare. */
+ *  a path over a list that ends on a to-one relation, which no row can compare. */
 export const resolvePath = (scope: ViewAt, path: string | undefined): Resolved | undefined => {
   if (!path) return undefined;
   const names = path.split('.');

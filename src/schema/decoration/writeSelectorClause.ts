@@ -1,9 +1,24 @@
 import type { Condition } from '@inixiative/json-rules';
 import { groupMeta } from '../../core/decorate';
 import { groupOperator } from '../../core/tree';
-import { conjoinedClauses, facetParts } from './identity';
-import { rowsGroupOf } from './normalizeFacetShape';
+import { conjoinedClauses } from './clauses';
+import { facetParts } from './facetParts';
+import { rowsGroupOf, shapeBlock } from './shapeBlock';
 import type { Facet } from './types';
+
+/** `block` with no clause on the selector's `field`. */
+const withoutPick = (facet: Facet, block: Condition, field: string): Condition => {
+  const { where, selectorClauses, rows } = facetParts(facet, conjoinedClauses(block));
+  const kept = selectorClauses.filter((picked) => picked.field !== field);
+  if (kept.length === selectorClauses.length) return block;
+  const rowsGroup = rowsGroupOf(rows);
+  // Beside nothing, the rows are the block again, and their toggle its own: unless one is on a
+  // selector's field, where out of its group it would read as the pick.
+  const { selectorClauses: misread } = facetParts(facet, conjoinedClauses(rowsGroup));
+  if (where.length || kept.length || misread.length)
+    return shapeBlock(facet, block, { where, selectorClauses: kept, rows });
+  return { ...groupMeta(block), ...(rowsGroup as object) } as Condition;
+};
 
 /**
  * A facet's block with `value` picked for the selector on `field`: one value or a list of them, or
@@ -20,21 +35,11 @@ export const writeSelectorClause = (
   value: unknown,
 ): Condition => {
   const block = condition ?? { all: [] };
-  const { where, picks, rows } = facetParts(facet, conjoinedClauses(block));
-  const isPicked = picks.some((pick) => pick.field === field);
-  const blockWith = (identity: Condition[]) =>
-    ({ ...(block as object), all: [...identity, rowsGroupOf(rows)] }) as Condition;
-
-  if (value === null) {
-    if (!isPicked) return block;
-    const kept = picks.filter((pick) => pick.field !== field).map(({ clause }) => clause);
-    if (where.length || kept.length) return blockWith([...where, ...kept]);
-    // With no clause left to stand beside, the rows are the block again, and their toggle its own.
-    return { ...groupMeta(block), ...(rowsGroupOf(rows) as object) } as Condition;
-  }
+  if (value === null) return withoutPick(facet, block, field);
 
   const clause = { field, operator: Array.isArray(value) ? 'in' : 'equals', value } as Condition;
   if (groupOperator(block) !== 'all') return { all: [clause, rowsGroupOf([block])] };
-  const clauses = picks.map((pick) => (pick.field === field ? clause : pick.clause));
-  return blockWith([...where, ...clauses, ...(isPicked ? [] : [clause])]);
+  const parts = facetParts(facet, conjoinedClauses(block));
+  const others = parts.selectorClauses.filter((picked) => picked.field !== field);
+  return shapeBlock(facet, block, { ...parts, selectorClauses: [...others, { field, clause }] });
 };

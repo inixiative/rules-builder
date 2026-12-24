@@ -76,6 +76,23 @@ describe('a pick in a rule built by hand', () => {
     expect(rule.rows()).toEqual([]);
   });
 
+  test('takes the place of the row on its field that ends the rule', () => {
+    const rule = edit(finalSurveys, final, is('answer', 'yes'), is('question', 'Q1'));
+    rule.pick('Q2');
+    expect(rule.picked()).toEqual(['Q2']);
+    expect(rule.rows()).toEqual(['answer yes']);
+  });
+
+  test('once cleared, leaves every other row on its field for the next pick', () => {
+    const questions = ['Q1', 'Q2', 'Q3'].map((value) => is('question', value));
+    const rule = edit(surveys, ...questions, { all: [is('answer', 'yes')] });
+    rule.pick('Q4');
+    rule.pick(null);
+    rule.pick('Q5');
+    expect(rule.picked()).toEqual(['Q5']);
+    expect(rule.rows()?.slice(0, 2)).toEqual(['question Q2', 'question Q3']);
+  });
+
   test('never takes the place of the fixed where, though that is on the same field', () => {
     const official: Facet = { ...surveys, label: 'Official', where: is('question', 'official') };
     const rule = edit(

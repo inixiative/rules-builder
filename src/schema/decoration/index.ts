@@ -1,11 +1,12 @@
 export { branchFields, facetBranchScope } from './branchFields';
+export { whereConditions } from './clauses';
 export { describeFacets, surfaceOptionsWithLabels } from './describeFacets';
 export { facetAt } from './facetAt';
 export type { FacetBlock } from './facetBlock';
 export { facetBlockOf } from './facetBlock';
 export { facetElementLeaf } from './facetElementLeaf';
 export { facetId, scopedFacetId } from './facetId';
-export { leadingIdentityCount, leadingWhereCount, whereConditions } from './identity';
+export { leadingIdentityCount, leadingWhereCount } from './leadingClauses';
 export { matchFacet } from './matchFacet';
 export { consumedTopFields, withFacetsFirst } from './pickerFields';
 export type { VariableSlot } from './preset';

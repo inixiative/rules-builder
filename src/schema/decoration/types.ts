@@ -7,7 +7,7 @@ import type {
 } from '@inixiative/json-rules';
 import type { Decor, DecorationLabels } from '../decor';
 
-/** A field a facet's user picks from a dropdown of its own, above the rows. */
+/** A field whose value the user picks from a dropdown of its own, above the rows. */
 export type FacetSelector = {
   field: string;
   label?: string;
@@ -39,16 +39,16 @@ export type FacetTypedValue = {
 export type Facet = {
   path?: string;
   /** The clauses that make a rule this facet, fixed and hidden: `key = 'nps'` makes a list of custom
-   *  fields the one field "NPS". A list's name the fields of its elements, and a branch's name them
-   *  by their path (`account.tier`), as its rows and selectors do. */
+   *  fields the one field "NPS". A collection's name the fields of the elements, and a branch's
+   *  name them by their path (`account.tier`), as its rows and selectors do. */
   where?: Condition;
   /** The operator a new rule starts with at each list the path crosses, `any` for one not given. */
   defaultWhere?: ArrayOperator[];
   /** The kind of a collection's value column, where the column itself is untyped. */
   kind?: FieldKind;
-  /** The fields picked from dropdowns above the rows. For a branch, or a path over one list. */
+  /** The dropdowns above the rows. For a branch, or a path over one list. */
   selectors?: FacetSelector[];
-  /** For a path over one list, with selectors. */
+  /** For a path to a column of one list's own elements, with selectors. */
   typedValue?: FacetTypedValue;
   /** Makes the facet a preset, whose path and what goes with one are not read. */
   condition?: FacetCondition;

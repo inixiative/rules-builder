@@ -8,7 +8,12 @@ import {
   type LeafNode,
 } from '../src/builder/buildNodes';
 import { normalizeGroups } from '../src/core/tree';
-import { type Decoration, describeFacets, stampFacetIds } from '../src/schema/decoration';
+import {
+  type Decoration,
+  describeFacets,
+  type Facet,
+  stampFacetIds,
+} from '../src/schema/decoration';
 import { describeScopeFields, resolve, viewRoot, withAllRelations } from '../src/schema/surface';
 
 const text = { kind: 'scalar', type: 'String' } as const;
@@ -69,6 +74,54 @@ describe('a preset that holds what another facet stands for', () => {
   });
 });
 
+describe('a preset holding a rule in the shape of another facet', () => {
+  const paidTotal = { path: 'orders.total', label: 'Paid total', where: paid };
+  /** `over5` with its value as `source` gives it, in the shape a load puts the facet's rule in. */
+  const inShape = (field: string, source: object) =>
+    some(field, paid, {
+      all: [{ field: 'total', operator: 'greaterThan', ...source } as Condition],
+    });
+  const presetOf = (condition: object) => ({ label: 'Big buyer', condition }) as Facet;
+  const named = { ...paid, field: 'name' };
+
+  test.each([
+    ['a group', (source: object) => ({ all: [inShape('orders', source), named] })],
+    ['an array rule', (source: object) => some('account.contracts', inShape('orders', source))],
+    ['an if', (source: object) => ({ if: named, then: inShape('orders', source) })],
+  ])('that is %s shows the variable in it', (_, ruleOf) => {
+    const preset = presetOf(ruleOf({ variable: { default: 5 } }));
+    const decoration = {
+      facets: [preset, paidTotal],
+      models: { Contract: [paidTotal] },
+    };
+    const { children } = load(
+      { all: [ruleOf({ value: 7 }) as Condition] },
+      decoration,
+    ) as GroupNode;
+    const node = children[0] as GroupNode;
+    expect(node.hoist?.label).toBe('Big buyer');
+    expect(node.atomic).toBe(true);
+    expect(node.variables?.map(({ value }) => value.current)).toEqual([7]);
+  });
+
+  test("hides nothing where it is also what the list's facet holds", () => {
+    const rule = some('orders', paid, {
+      all: [some('items', { ...over5, field: 'quantity' }, paid)],
+    });
+    const condition = (rule as unknown as { condition: Condition }).condition;
+    const paidItems = { path: 'items.quantity', label: 'Paid quantity', where: paid };
+    const decoration: Decoration = {
+      facets: [paidTotal],
+      models: { Order: [{ label: 'Order preset', condition }, paidItems] },
+    };
+    const list = (load({ all: [rule] }, decoration) as GroupNode).children[0] as ArrayNode;
+    expect(list.hoist?.label).toBe('Paid total');
+    const items = list.condition?.children[0] as ArrayNode;
+    expect(items.hoist?.label).toBe('Paid quantity');
+    expect(rowFieldsOf(items)).toEqual(['quantity']);
+  });
+});
+
 describe('a saved facet with its fixed clause among the rows', () => {
   const paidItems = { path: 'items.quantity', label: 'Paid quantity', where: paid };
   const saved = some('items', { ...over5, field: 'quantity' }, paid);
@@ -92,6 +145,16 @@ describe('a saved facet with its fixed clause among the rows', () => {
     const items = orders.condition?.children[0] as ArrayNode;
     expect(items.hoist?.label).toBe('Paid quantity');
     expect(rowFieldsOf(items)).toEqual(['quantity']);
+  });
+
+  test.each(['$.orders', '$$.orders'])('hides it below a list named %s', (named) => {
+    const outer = named === '$.orders' ? saved : some(named, saved);
+    const rule = named === '$.orders' ? some(named, outer) : some('orders', outer);
+    const decoration: Decoration = { facets: [], models: { Order: [paidItems] } };
+    let list = (load({ all: [rule] }, decoration) as GroupNode).children[0] as ArrayNode;
+    while (list.field.value !== 'items') list = list.condition?.children[0] as ArrayNode;
+    expect(list.hoist?.label).toBe('Paid quantity');
+    expect(rowFieldsOf(list)).toEqual(['quantity']);
   });
 
   test('hides it in an array rule inside a filter or an aggregate', () => {

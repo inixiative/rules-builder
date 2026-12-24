@@ -1,9 +1,10 @@
 import { relationTargetOf } from '@inixiative/json-rules';
 import { groupBy } from 'es-toolkit';
 import { type LensView, type ViewAt, viewAt, viewRoot, visitOf } from '../surface';
+import { facetListViolations } from './facetListViolations';
+import { labelViolations } from './labelViolations';
+import { modelFacets } from './scopedDecoration';
 import type { Decoration, Facet } from './types';
-import { validateFacetList } from './validateFacetList';
-import { validateLabels } from './validateLabels';
 
 /** A visit the lens shows, and whether a list leads to it, which is where an array rule's condition
  *  is built and its model's facets are offered. */
@@ -21,9 +22,13 @@ const shownVisits = (scope: ViewAt, isElements = false): ShownVisit[] => {
 };
 
 /** What is wrong with a model's facets at any scope that offers them, said once for all of them. */
-const modelFacetViolations = (visits: ShownVisit[], key: string, facets: Facet[]): string[] => {
+const modelFacetViolations = (
+  visits: ShownVisit[],
+  decoration: Decoration,
+  [key, facets]: [string, Facet[]],
+): string[] => {
   const bound = visits.filter(
-    ({ mapName, model }) => key === model || key === `${mapName}:${model}`,
+    ({ mapName, model }) => modelFacets(decoration, mapName, model) === facets,
   );
   if (!bound.length) return [`models['${key}'] does not bind to any model in the lens`];
   const offered = bound.filter(({ isElements }) => isElements);
@@ -32,7 +37,12 @@ const modelFacetViolations = (visits: ShownVisit[], key: string, facets: Facet[]
       `models['${key}'] is never an element scope — no list relation the lens turns on reaches it`,
     ];
   const found = offered.flatMap(({ scope, mapName, model }) =>
-    validateFacetList(scope, facets).map((message) => ({ message, mapName, model, at: scope.at })),
+    facetListViolations(scope, facets).map((message) => ({
+      message,
+      mapName,
+      model,
+      at: scope.at,
+    })),
   );
   return Object.entries(groupBy(found, ({ message }) => message)).map(([message, same]) => {
     const [{ mapName, model }] = same;
@@ -51,8 +61,8 @@ export const validateDecoration = (view: LensView, decoration: Decoration): stri
   const models = Object.entries(decoration.models ?? {});
   const visits = models.length ? shownVisits(root) : [];
   return [
-    ...validateFacetList(root, decoration.facets),
-    ...validateLabels(view, decoration.labels),
-    ...models.flatMap(([key, facets]) => modelFacetViolations(visits, key, facets)),
+    ...facetListViolations(root, decoration.facets),
+    ...labelViolations(view, decoration.labels),
+    ...models.flatMap((entry) => modelFacetViolations(visits, decoration, entry)),
   ];
 };

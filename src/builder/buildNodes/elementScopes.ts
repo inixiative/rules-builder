@@ -41,10 +41,10 @@ export const elementScopesOf = (
   // A new row starts on the first field: the value column of the custom field picked.
   const valueField =
     facet && typedValueFieldFor(scope.at, facet, (node as Rec).condition as Condition | undefined);
-  const scopeOf = (offered: BuilderField[], recognized: Scope['decoration']): Scope => ({
+  const scopeOf = (offered: BuilderField[], recognizedDecoration: Scope['decoration']): Scope => ({
     at,
     fields: partition(withFacetsFirst(offered, readable), (f) => f.name === valueField).flat(),
-    decoration: recognized,
+    decoration: recognizedDecoration,
     ancestors: [...scope.ancestors, scope],
   });
   return {

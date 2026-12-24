@@ -2,7 +2,7 @@ import type { Condition } from '@inixiative/json-rules';
 import { uniqBy } from 'es-toolkit';
 import type { Decor, DecorationLabels } from '../decor';
 import { type BuilderField, describeFieldPath, type SurfaceOptions, type ViewAt } from '../surface';
-import { columnAt } from './columnAt';
+import { builderFieldAt } from './builderFieldAt';
 import { facetId } from './facetId';
 import { type CollectionResolved, resolvePath } from './facetPath';
 import { branchSeed, collectionSeed } from './facetSeed';
@@ -41,7 +41,7 @@ const collectionFields = (
   opts: SurfaceOptions,
 ): BuilderField[] => {
   const { listField, listPath, elementLeaf } = resolved;
-  const list = columnAt(scope, listPath, opts);
+  const list = builderFieldAt(scope, listPath, opts);
   const whole = facetId(facet) === listPath ? list : undefined;
   const seed = collectionSeed(facet, resolved, opts);
   const entry: BuilderField = {
@@ -64,7 +64,7 @@ const facetFields = (scope: ViewAt, facet: Facet, opts: SurfaceOptions): Builder
     return [seedField(facet, branchSeed(facet, resolved, opts), prefix, whole)];
   }
   if (resolved.kind === 'collection') return collectionFields(scope, facet, resolved, opts);
-  const column = columnAt(scope, resolved.path, opts);
+  const column = builderFieldAt(scope, resolved.path, opts);
   if (!column) return [];
   return [{ ...column, label: facet.label ?? column.label, icon: facet.icon ?? column.icon }];
 };

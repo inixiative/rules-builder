@@ -51,7 +51,7 @@ const modelKeyViolations = (maps: Maps, key: string, decor: FieldDecor): string[
 
 /** What is wrong with a decoration's labels: keys that name no field, or name it in a spelling that
  *  is never looked up. */
-export const validateLabels = (view: LensView, labels: DecorationLabels | undefined): string[] => {
+export const labelViolations = (view: LensView, labels: DecorationLabels | undefined): string[] => {
   const { maps } = getLensRoot(view.lens);
   return [
     ...Object.keys(labels?.paths ?? {}).flatMap((path) => pathViolations(view, path)),

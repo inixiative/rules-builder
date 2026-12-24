@@ -3,7 +3,8 @@ import { compact } from 'es-toolkit';
 import { ruleForField } from '../../builder/nodes';
 import { groupOperator, isPathAtOrUnder } from '../../core/tree';
 import type { BuilderField, ViewAt } from '../surface';
-import { conjoinedClauses, leadingIdentityCount } from './identity';
+import { conjoinedClauses } from './clauses';
+import { leadingIdentityCount } from './leadingClauses';
 import { typedValueFieldFor } from './typedValue';
 import type { Facet } from './types';
 

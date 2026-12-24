@@ -43,7 +43,7 @@ const map: FieldMap = {
 const lens = resolve(withAllRelations({ maps: { app: map }, mapName: 'app', model: 'User' }));
 const scope = viewRoot(lens);
 const is = (field: string, value: unknown) => ({ field, operator: 'equals', value }) as Condition;
-const anyOrder = (...rules: Condition[]) =>
+const someOrder = (...rules: Condition[]) =>
   ({ field: 'orders', arrayOperator: 'any', condition: { all: rules } }) as Condition;
 const labelOf = (facets: Facet[], node: Condition) => matchFacet(scope, { facets }, node)?.label;
 const seedOf = (facet: Facet) => describeFacets(scope, { facets: [facet] })[0].seed as Condition;
@@ -60,12 +60,6 @@ describe('a preset is told from another by its values', () => {
     expect(labelOf([early], late.condition as Condition)).toBeUndefined();
   });
 
-  test('a date, and the text it is saved as', () => {
-    const preset = joinedAfter(new Date('2020-01-01'));
-    const saved = JSON.parse(JSON.stringify(preset.condition));
-    expect(labelOf([preset], saved)).toBe(preset.label as string);
-  });
-
   test('two patterns', () => {
     const matching = (value: RegExp): Facet => ({
       condition: { field: 'name', operator: 'match', value },
@@ -73,6 +67,13 @@ describe('a preset is told from another by its values', () => {
     expect(facetId(matching(/a/))).not.toBe(facetId(matching(/b/)));
     expect(facetId(matching(/a/))).not.toBe(facetId(matching(/a/i)));
   });
+});
+
+test('a preset holding a date is still it once the date is saved as text', () => {
+  const condition = { field: 'joinedAt', dateOperator: 'after', value: new Date('2020-01-01') };
+  const preset = { label: 'Joined in the twenties', condition } as Facet;
+  const saved = JSON.parse(JSON.stringify(condition));
+  expect(labelOf([preset], saved)).toBe('Joined in the twenties');
 });
 
 test('a preset with a key set to undefined is the one without it', () => {
@@ -83,7 +84,7 @@ test('a preset with a key set to undefined is the one without it', () => {
   expect(labelOf([preset], { field: 'orders', arrayOperator: 'notEmpty' })).toBe('Has orders');
 });
 
-describe("a facet's fixed where", () => {
+describe("a rule holding a facet's fixed where", () => {
   const whole: Facet = { path: 'account', label: 'Account' };
   const gold: Facet = { path: 'account', label: 'Gold', where: is('account.tier', 'gold') };
   const goldAcme: Facet = {
@@ -92,13 +93,13 @@ describe("a facet's fixed where", () => {
     where: { all: [is('account.tier', 'gold'), is('account.name', 'Acme')] },
   };
 
-  test('goes to the branch that says the most, whichever is listed first', () => {
+  test('is the branch with the most of it, whichever is listed first', () => {
     const node = { all: [is('account.tier', 'gold'), is('account.name', 'Acme')] };
     expect(labelOf([whole, gold, goldAcme], node)).toBe('Gold Acme');
     expect(labelOf([goldAcme, gold, whole], node)).toBe('Gold Acme');
   });
 
-  test('is a branch in any order, as it is a collection', () => {
+  test('is the branch or the collection in whatever order its clauses stand', () => {
     const node = {
       all: [
         is('account.region.code', 'EU'),
@@ -108,7 +109,7 @@ describe("a facet's fixed where", () => {
     };
     expect(labelOf([goldAcme], node)).toBe('Gold Acme');
     const paid: Facet = { path: 'orders.code', label: 'Paid', where: is('status', 'paid') };
-    expect(labelOf([paid], anyOrder(is('code', 'x'), is('status', 'paid')))).toBe('Paid');
+    expect(labelOf([paid], someOrder(is('code', 'x'), is('status', 'paid')))).toBe('Paid');
   });
 });
 
@@ -117,11 +118,11 @@ describe('a value column one relation past the list', () => {
 
   test('is recognized by its whole path', () => {
     expect(labelOf([regional], seedOf(regional))).toBe('Order region');
-    expect(labelOf([regional], anyOrder(is('region.code', 'EU')))).toBe('Order region');
+    expect(labelOf([regional], someOrder(is('region.code', 'EU')))).toBe('Order region');
   });
 
   test('is not another column of the same name', () => {
-    expect(labelOf([regional], anyOrder(is('code', 'x')))).toBeUndefined();
+    expect(labelOf([regional], someOrder(is('code', 'x')))).toBeUndefined();
   });
 
   test('is the field its rows pick', () => {
@@ -138,6 +139,91 @@ describe('a value column one relation past the list', () => {
 
 test('a Json value column is recognized below a bracket as below a dot', () => {
   const meta: Facet = { path: 'orders.meta', label: 'Order meta' };
-  expect(labelOf([meta], anyOrder(is('meta.color', 'red')))).toBe('Order meta');
-  expect(labelOf([meta], anyOrder(is('meta["color"]', 'red')))).toBe('Order meta');
+  expect(labelOf([meta], someOrder(is('meta.color', 'red')))).toBe('Order meta');
+  expect(labelOf([meta], someOrder(is('meta["color"]', 'red')))).toBe('Order meta');
+});
+
+describe('a branch without a fixed where', () => {
+  const account: Facet = {
+    path: 'account',
+    label: 'Account',
+    selectors: [{ field: 'account.tier' }],
+  };
+  const tiers = { any: [is('account.tier', 'gold'), is('account.tier', 'silver')] };
+
+  test('is still it once a load has put its rows in a group', () => {
+    const saved = { all: [tiers, is('account.name', 'Acme')] };
+    const loaded = stampFacetIds({ all: [saved] }, scope, { facets: [account] }) as {
+      all: Condition[];
+    };
+    const [first] = loaded.all as { all: Condition[] }[];
+    expect(first.all).toEqual([tiers, { all: [is('account.name', 'Acme')] }]);
+    expect(labelOf([account], saved)).toBe('Account');
+    expect(labelOf([account], { all: first.all })).toBe('Account');
+  });
+
+  test('is none where a rule in any of its groups is on another field', () => {
+    const mixed = { all: [is('account.tier', 'gold'), { any: [is('name', 'Ann')] }] };
+    expect(labelOf([account], mixed)).toBeUndefined();
+  });
+
+  test('is none for a group that only holds other groups', () => {
+    expect(labelOf([account], { all: [tiers, tiers] })).toBe('Account');
+    const named = { any: [is('account.name', 'Acme'), is('account.tier', 'gold')] };
+    expect(labelOf([account], { all: [named, named] })).toBeUndefined();
+  });
+});
+
+describe('of the facets a rule could be, it is the closest', () => {
+  const labelsOf = (facets: Facet[], node: Condition) =>
+    [facets, [...facets].reverse()].map((listed) => labelOf(listed, node));
+
+  test('a relation of a relation, where every rule is on that one', () => {
+    const facets = [
+      { path: 'account', label: 'Account' },
+      { path: 'account.region', label: 'Region' },
+    ];
+    expect(labelsOf(facets, { all: [is('account.region.code', 'EU')] })).toEqual([
+      'Region',
+      'Region',
+    ]);
+  });
+
+  test('a value of a list, where the rule has a row on it', () => {
+    const facets = [
+      { path: 'orders', label: 'Orders' },
+      { path: 'orders.code', label: 'Code' },
+    ];
+    expect(labelsOf(facets, someOrder(is('code', 'x')))).toEqual(['Code', 'Code']);
+    expect(labelsOf(facets, someOrder(is('status', 'paid')))).toEqual(['Orders', 'Orders']);
+  });
+
+  test('the value its rows are on, where a picked selector could be any of theirs', () => {
+    const selectors = [{ field: 'status' }];
+    const facets = [
+      { path: 'orders.code', label: 'Code', selectors },
+      { path: 'orders.meta', label: 'Meta', selectors },
+    ];
+    const picked = someOrder(is('status', 'paid'), { all: [is('code', 'x')] });
+    expect(labelsOf(facets, picked)).toEqual(['Code', 'Code']);
+  });
+});
+
+describe('a value facet of a list', () => {
+  const code: Facet = { path: 'orders.code', label: 'Code' };
+
+  test('is found by a row on its column in any group', () => {
+    const nested = { any: [{ all: [is('code', 'x'), is('status', 'paid')] }, is('status', 'new')] };
+    expect(labelOf([code], someOrder(nested, is('status', 'open')))).toBe('Code');
+  });
+
+  test('is found in a condition saved without a group', () => {
+    const bare = { field: 'orders', arrayOperator: 'any', condition: is('code', 'x') } as Condition;
+    expect(labelOf([code], bare)).toBe('Code');
+  });
+});
+
+test('a rule whose field is no text is no facet', () => {
+  const broken = { all: [{ field: 7, operator: 'equals', value: 1 } as unknown as Condition] };
+  expect(labelOf([{ path: 'account', label: 'Account' }], broken)).toBeUndefined();
 });

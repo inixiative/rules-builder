@@ -1,11 +1,13 @@
 import { describe, expect, test } from 'bun:test';
 import type { Condition, FieldMap } from '@inixiative/json-rules';
+import { difference } from 'es-toolkit';
 import { buildRoot, type GroupNode } from '../src/builder/buildNodes';
 import {
   consumedTopFields,
   type Decoration,
   describeFacets,
   type Facet,
+  facetElementLeaf,
   modelFacets,
   validateDecoration,
 } from '../src/schema/decoration';
@@ -16,7 +18,8 @@ const to = (type: string, isList = false) => ({ kind: 'object', type, isList }) 
 const map: FieldMap = {
   models: {
     User: { fields: { name: text, account: to('Account'), orders: to('Order', true) } },
-    Account: { fields: { tier: text, name: text } },
+    Account: { fields: { tier: text, name: text, contracts: to('Contract', true) } },
+    Contract: { fields: { status: text } },
     Order: {
       fields: {
         code: text,
@@ -66,6 +69,18 @@ describe('a path over a list', () => {
   });
 });
 
+test("a facet's kind offers no operator its column refuses", () => {
+  const operatorsOf = (kind?: Facet['kind']) =>
+    facetElementLeaf(viewRoot(lens), { path: 'orders.code', kind })?.operators;
+  const stored = operatorsOf();
+  for (const kind of ['Int', 'DateTime', 'Json'] as const) {
+    const { field, date } = operatorsOf(kind) ?? { field: [], date: [] };
+    expect(field.length).toBeGreaterThan(0);
+    expect(difference(field, stored?.field ?? [])).toEqual([]);
+    expect(difference(date, stored?.date ?? [])).toEqual([]);
+  }
+});
+
 describe('what goes with a path is a rule the lens admits', () => {
   test('a selector is on a value field, a Json one included', () => {
     const selectors = ['code', 'region.code', 'meta.color'].map((field) => ({ field }));
@@ -76,7 +91,9 @@ describe('what goes with a path is a rule the lens admits', () => {
   test.each([
     ['orders', 'ghost'],
     ['orders', 'region'],
+    ['orders', 'items.sku'],
     ['account', 'tier'],
+    ['account', 'account.contracts.status'],
   ])('for %s, a selector on %s is reported', (path, field) => {
     expect(violationsOf({ path, selectors: [{ field }] })).toEqual([
       `facet '${path}' has a selector on '${field}', which is not a value field it can read`,
@@ -129,6 +146,52 @@ describe('a preset with a path, which is not read', () => {
   test('takes no field out of the picker', () => {
     expect(consumedTopFields({ facets: [preset] })).toEqual(new Set());
   });
+});
+
+test('a typed value column is one value of an element', () => {
+  const typedValue = { keyBy: 'type', types: { text: 'code', texts: 'tags' } };
+  expect(
+    violationsOf({ path: 'orders.code', selectors: [{ field: 'status' }], typedValue }),
+  ).toEqual([
+    "facet 'orders.code' 'typedValue' maps 'texts' to 'tags', which is not a value field of its elements",
+  ]);
+});
+
+test('each value of a list option is one the field offers', () => {
+  const fetched = resolve(source, {
+    sourceValues: [
+      {
+        path: 'User',
+        mapName: 'app',
+        model: 'User',
+        field: 'name',
+        options: [{ value: 'Ann' }, { value: 'Bob' }],
+      },
+    ],
+  });
+  const preset = (...names: string[]): Facet => ({
+    label: 'Named',
+    condition: { field: 'name', operator: 'in', variable: { options: [names] } },
+  });
+  expect(validateDecoration(fetched, { facets: [preset('Ann', 'Bob')] })).toEqual([]);
+  expect(validateDecoration(fetched, { facets: [preset('Ann', 'nobody')] })).toHaveLength(1);
+});
+
+test("a model's facets are checked where they are offered, not where map:Model's take their place", () => {
+  const twoMaps = resolve(
+    withAllRelations({
+      maps: {
+        app: map,
+        crm: { models: { Order: { fields: { crmOnly: text } } } },
+      },
+      mapName: 'app',
+      model: 'User',
+    }),
+  );
+  const models = { 'app:Order': [{ path: 'code' }], Order: [{ path: 'crmOnly' }] };
+  expect(validateDecoration(twoMaps, { facets: [], models })).toEqual([
+    "models['Order'] does not bind to any model in the lens",
+  ]);
 });
 
 test('models are looked up by the keys a decoration has', () => {

@@ -1,7 +1,8 @@
 import { groupBy, last, partition } from 'es-toolkit';
 import { isPathAtOrUnder } from '../../core/tree';
-import { describeFieldPath, describeScopeFields, type ViewAt } from '../surface';
+import { describeScopeFields, isValueColumn, type ViewAt } from '../surface';
 import { claimClauses } from './canonical';
+import { whereConditions } from './clauses';
 import { facetId } from './facetId';
 import {
   type BranchResolved,
@@ -10,11 +11,10 @@ import {
   isDirectCollection,
   resolvePath,
 } from './facetPath';
-import { whereConditions } from './identity';
 import { isAdmittedAt } from './isAdmittedAt';
 import { isPreset } from './preset';
+import { ambiguousPresetViolations, nameOf, presetViolations } from './presetViolations';
 import type { Facet } from './types';
-import { ambiguousPresetViolations, nameOf, presetViolations } from './validatePreset';
 
 const typedValueViolations = (scope: ViewAt, facet: Facet): string[] => {
   const { path, typedValue, selectors } = facet;
@@ -24,7 +24,7 @@ const typedValueViolations = (scope: ViewAt, facet: Facet): string[] => {
     return [
       `facet '${path}' 'typedValue' applies only to single-hop collection facets with a direct element value field`,
     ];
-  const columns = describeScopeFields(resolved.targetAt).filter((field) => !field.relation);
+  const columns = describeScopeFields(resolved.targetAt).filter(isValueColumn);
   const unknown = Object.entries(typedValue.types).filter(
     ([, column]) => !columns.some(({ name }) => name === column),
   );
@@ -37,7 +37,8 @@ const typedValueViolations = (scope: ViewAt, facet: Facet): string[] => {
   ];
 };
 
-/** A branch's clauses name their fields from its own scope, a collection's from the elements. */
+/** A branch's clauses name their fields from the scope it is offered at, a collection's from the
+ *  elements. */
 const clauseViolations = (
   scope: ViewAt,
   { path = '', where, selectors = [] }: Facet,
@@ -45,16 +46,15 @@ const clauseViolations = (
 ): string[] => {
   const isBranch = resolved.kind === 'branch';
   const at = last(collectionsOf(resolved))?.targetAt ?? scope;
-  const isReadable = (field: string): boolean => {
-    const end = last(describeFieldPath(at, field)?.hops ?? []);
-    return end !== undefined && !end.relation && (!isBranch || isPathAtOrUnder(field, path));
-  };
-  const unreadable = selectors.filter(({ field }) => !isReadable(field));
+  const isPickable = (field: string): boolean =>
+    (!isBranch || isPathAtOrUnder(field, path)) &&
+    isAdmittedAt(at, { field, operator: 'equals', bind: 'pick' });
+  const unpickable = selectors.filter(({ field }) => !isPickable(field));
   return [
     ...(where && !isAdmittedAt(at, where)
       ? [`facet '${path}' has a 'where' that is not a valid rule against the lens`]
       : []),
-    ...unreadable.map(
+    ...unpickable.map(
       ({ field }) =>
         `facet '${path}' has a selector on '${field}', which is not a value field it can read`,
     ),
@@ -97,7 +97,7 @@ const collisionViolations = (target: string, facets: Facet[]): string[] =>
   });
 
 /** What is wrong with the facets offered together at `scope`. */
-export const validateFacetList = (scope: ViewAt, facets: Facet[]): string[] => {
+export const facetListViolations = (scope: ViewAt, facets: Facet[]): string[] => {
   const targetOf = ({ path = '' }: Facet) => {
     const resolved = resolvePath(scope, path);
     return resolved?.kind === 'collection' ? resolved.listPath : path;

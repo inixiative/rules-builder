@@ -1,7 +1,12 @@
-import type { Condition } from '@inixiative/json-rules';
+import { type Condition, readScopeRef } from '@inixiative/json-rules';
 import { mapValues } from 'es-toolkit';
 import { isAggregateNode, isArrayNode, isIfNode } from '../../builder/nodes';
-import { groupChildren, groupOperator, type SubConditionKey } from '../../core/tree';
+import {
+  groupChildren,
+  groupOperator,
+  normalizeGroups,
+  type SubConditionKey,
+} from '../../core/tree';
 import { listRelationScopeAt, type ViewAt } from '../surface';
 import { facetAt } from './facetAt';
 import { facetBlockOf } from './facetBlock';
@@ -13,9 +18,9 @@ import type { Decoration, Facet } from './types';
 
 type Rec = Record<string, unknown>;
 
-/** Where a node stands: what its fields may name, the facets it may be, and the group there that
- *  holds the rows of the facet around it, which is shown as itself. */
-type Place = { scope: ViewAt; decoration: Decoration; rows?: Condition };
+/** Where a node stands: the scope its fields are read in, those around it, and the facets it may
+ *  be. */
+type Place = { scope: ViewAt; ancestors: ViewAt[]; decoration: Decoration };
 
 const stampFacet = (node: Condition, facet: Facet, scope: ViewAt): Condition => {
   if ((node as Rec).__facetId !== undefined) return node;
@@ -25,7 +30,7 @@ const stampFacet = (node: Condition, facet: Facet, scope: ViewAt): Condition => 
   return stamped as Condition;
 };
 
-const stampKeys = (
+const stampSubConditions = (
   node: Condition,
   keys: SubConditionKey[],
   stamp: (child: Condition) => Condition,
@@ -34,49 +39,63 @@ const stampKeys = (
     keys.some((sub) => sub === key) && child !== undefined ? stamp(child as Condition) : child,
   ) as Condition;
 
+/** A group's rules, each in its place. The one at `rowsIndex` is the rows of the facet around it,
+ *  which the builder shows as themselves. */
+const stampRules = (group: Condition, place: Place, rowsIndex?: number): Condition => {
+  const rules = groupChildren(group)?.map((rule, i) =>
+    i === rowsIndex ? stampRules(rule, place) : stampNode(rule, place),
+  );
+  return { ...(group as Rec), [groupOperator(group) as string]: rules } as Condition;
+};
+
 /** The elements of the list a rule is over. Its model's facets are offered in an array rule's
  *  `condition`, and none in a `filter` or in an aggregate. */
-const stampElements = (
-  rule: Condition,
-  { scope, decoration }: Place,
-  facet: Facet | undefined,
-): Condition => {
-  const list = listRelationScopeAt(scope, (rule as { field?: string }).field);
+const stampElements = (rule: Condition, place: Place, facet: Facet | undefined): Condition => {
+  const { scope, decoration } = place;
+  const around = [...place.ancestors, scope];
+  const named = readScopeRef((rule as { field?: string }).field ?? '', around);
+  const list = 'scope' in named ? listRelationScopeAt(named.scope, named.path) : undefined;
   if (!list) return rule;
+
   const { mapName, modelName } = list.target;
   const facets = isArrayNode(rule) ? modelFacets(decoration, mapName, modelName) : [];
-  const filtered = stampKeys(rule, ['filter'], (root) =>
-    stampFacetIds(root, list.at, withoutFacets(decoration)),
+  const elements: Place = {
+    scope: list.at,
+    ancestors: around,
+    decoration: { ...decoration, facets },
+  };
+  const filtered = stampSubConditions(rule, ['filter'], (root) =>
+    stampNode(root, { ...elements, decoration: withoutFacets(decoration) }, true),
   );
-  const rows = facet && facetBlockOf(scope, facet, rule)?.rows;
-  const inside: Place = { scope: list.at, decoration: { ...decoration, facets }, rows };
-  return stampKeys(filtered, ['condition'], (root) => stampNode(root, inside, true));
+  const block = facet && facetBlockOf(scope, facet, rule);
+  return stampSubConditions(filtered, ['condition'], (root) =>
+    block ? stampRules(root, elements, block.rowsIndex) : stampNode(root, elements, true),
+  );
 };
 
 const stampNode = (node: Condition, place: Place, isRoot = false): Condition => {
-  if (isIfNode(node))
-    return stampKeys(node, ['if', 'then', 'else'], (slot) => stampNode(slot, place));
-  const operator = groupOperator(node);
-  if (!operator && !isArrayNode(node) && !isAggregateNode(node)) return node;
+  const isIf = isIfNode(node);
+  const isGroup = groupOperator(node) !== undefined;
+  if (!isIf && !isGroup && !isArrayNode(node) && !isAggregateNode(node)) return node;
 
   const { scope, decoration } = place;
-  const facet = node === place.rows ? undefined : facetAt(scope, decoration, node, isRoot);
+  const facet = facetAt(scope, decoration, node, isRoot);
   const stamped = facet ? stampFacet(node, facet, scope) : node;
   if (facet && isPreset(facet)) return stamped;
-  if (!operator) return stampElements(stamped, place, facet);
-  const inside = facet ? { scope, decoration: withoutFacets(decoration) } : place;
-  const children = groupChildren(stamped)?.map((child) => stampNode(child, inside));
-  return { ...(stamped as Rec), [operator]: children } as Condition;
+  if (isIf)
+    return stampSubConditions(node, ['if', 'then', 'else'], (slot) => stampNode(slot, place));
+  if (!isGroup) return stampElements(stamped, place, facet);
+  return stampRules(stamped, facet ? { ...place, decoration: withoutFacets(decoration) } : place);
 };
 
 /**
- * A condition entering the builder, with each group and array rule that is a facet marked as that
- * one (`__facetId`) and put in its shape, so that a node stays the facet it was as the rows beside
- * it change. A mark already there is kept, as is the `null` of a node the user detached. It lasts
+ * A condition entering the builder, with each node the builder shows as a facet stamped with that
+ * one's id (`__facetId`) and put in its shape, so that it stays the facet it was as the rows beside
+ * it change. A stamp already there is kept, as is the `null` of a node the user detached. It lasts
  * the session: stripMeta drops it from what is saved, and a load searches again.
  */
 export const stampFacetIds = (
   condition: Condition,
   scope: ViewAt,
   decoration: Decoration,
-): Condition => stampNode(condition, { scope, decoration }, true);
+): Condition => stampNode(normalizeGroups(condition), { scope, ancestors: [], decoration }, true);

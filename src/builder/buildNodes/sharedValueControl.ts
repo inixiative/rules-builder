@@ -1,4 +1,5 @@
 import { own } from '@inixiative/field-map';
+import { isOffered } from '../../schema/isOffered';
 import type { BuilderField } from '../../schema/surface';
 import { buildValueInputControl } from '../buildValueInputControl';
 import type { Ctx } from './context';
@@ -14,16 +15,15 @@ export const valueOptionsOf = (field: BuilderField | undefined): PickOption[] | 
       }))
     : field?.enumValues?.map((v) => ({ value: v, label: own(field.enumLabels, v) ?? v }));
 
-const isAllowed = (value: unknown, options: PickOption[] | undefined): boolean =>
-  !options ||
-  [value].flat().every((v) => typeof v !== 'string' || options.some((o) => o.value === v));
-
 /** What a leaf's value and an aggregate's threshold have in common. */
 export const sharedValueControl = (
   value: Pick<ValueControl, 'current' | 'shape' | 'kind' | 'options' | 'set'>,
   ctx: Ctx,
 ): AggregateControl['value'] => ({
   ...value,
-  valid: isAllowed(value.current, value.options),
+  valid: isOffered(
+    value.current,
+    value.options?.map((option) => option.value),
+  ),
   ...buildValueInputControl({ ...value, labels: ctx.controlLabels }),
 });

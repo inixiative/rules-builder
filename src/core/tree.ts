@@ -107,7 +107,7 @@ export const normalizeGroups = (cond: Condition): Condition => {
   const kids = groupChildren(cond);
   if (kids) rec[isAll(cond) ? 'all' : 'any'] = kids.map(normalizeGroups);
   for (const key of ['condition', 'filter'] as const)
-    if (rec[key] !== undefined) rec[key] = normalizeGroups(asGroupRoot(rec[key] as Condition));
+    if (rec[key] != null) rec[key] = normalizeGroups(asGroupRoot(rec[key] as Condition));
   for (const key of ['if', 'then', 'else'] as const)
     if (rec[key] !== undefined) rec[key] = normalizeGroups(rec[key] as Condition);
   return rec as unknown as Condition;

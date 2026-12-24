@@ -3,22 +3,27 @@ import type { Condition } from '@inixiative/json-rules';
 import { isEmptyObject } from 'es-toolkit';
 import { optionsInPartition } from '../partition';
 import type { ViewAt } from '../surface';
+import { conjoinedClauses } from './clauses';
+import { facetParts } from './facetParts';
 import { isDirectCollection, resolveFacet, resolvePath } from './facetPath';
-import { conjoinedClauses, facetParts } from './identity';
 import type { Facet, FacetTypedValue } from './types';
 
-/** The value column for the type of the option `pick` names, among those the clauses beside it
- *  leave. */
+/** The value column for the type of the option a selector's `clause` picks, among those the clauses
+ *  beside it leave. */
 const pickedColumn = (
   targetAt: ViewAt,
   { keyBy, types }: FacetTypedValue,
-  pick: Condition,
+  clause: Condition,
   clauses: Condition[],
 ): string | undefined => {
-  const { field, operator, value } = pick as { field: string; operator?: string; value?: unknown };
-  const column = resolvePath(targetAt, field);
-  if (operator !== 'equals' || value == null || column?.kind !== 'leaf') return undefined;
-  const { options = [], groupBy = [] } = column.entry;
+  const { field, operator, value } = clause as {
+    field: string;
+    operator?: string;
+    value?: unknown;
+  };
+  const selector = resolvePath(targetAt, field);
+  if (operator !== 'equals' || value == null || selector?.kind !== 'leaf') return undefined;
+  const { options = [], groupBy = [] } = selector.entry;
   const option = optionsInPartition(options, field, groupBy, clauses).find(
     (candidate) => candidate.value === String(value),
   );
@@ -39,10 +44,10 @@ export const typedValueFieldFor = (
   const resolved = resolveFacet(scope, facet);
   if (!isDirectCollection(resolved)) return undefined;
   const clauses = conjoinedClauses(condition);
-  const { picks } = facetParts(facet, clauses);
+  const { selectorClauses } = facetParts(facet, clauses);
   for (const { field } of selectors) {
-    const pick = picks.find((candidate) => candidate.field === field);
-    const column = pick && pickedColumn(resolved.targetAt, typedValue, pick.clause, clauses);
+    const picked = selectorClauses.find((candidate) => candidate.field === field);
+    const column = picked && pickedColumn(resolved.targetAt, typedValue, picked.clause, clauses);
     if (column) return column;
   }
   return resolved.elementLeaf;

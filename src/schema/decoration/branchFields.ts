@@ -8,18 +8,18 @@ import {
 import { resolveFacet } from './facetPath';
 import type { Facet } from './types';
 
-/** Every field a branch's rules may read, named by its path from the branch's own scope: the
- *  model's, and those of each to-one relation the lens turns on below it. A list stays one field,
- *  since only an array rule reads its elements. */
+/** Every field a branch's rules may read, named by its path from the scope the branch is offered at:
+ *  the model's, and those of each to-one relation the lens turns on below it. A list stays one
+ *  field, since only an array rule reads its elements. */
 export const branchFields = (
-  target: ViewAt,
+  targetAt: ViewAt,
   prefix: string,
   opts: SurfaceOptions = {},
 ): BuilderField[] =>
-  describeScopeFields(target, opts).flatMap((field) => {
+  describeScopeFields(targetAt, opts).flatMap((field) => {
     const name = `${prefix}.${field.name}`;
     return field.relation && !field.isList
-      ? branchFields(viewAt(target, field.name), name, opts)
+      ? branchFields(viewAt(targetAt, field.name), name, opts)
       : [{ ...field, name }];
   });
 

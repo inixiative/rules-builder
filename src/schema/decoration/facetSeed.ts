@@ -2,9 +2,9 @@ import type { Condition } from '@inixiative/json-rules';
 import { ruleForField } from '../../builder/nodes';
 import type { BuilderField, SurfaceOptions } from '../surface';
 import { branchFields } from './branchFields';
+import { whereConditions } from './clauses';
 import { elementColumn } from './facetElementLeaf';
 import type { BranchResolved, CollectionResolved } from './facetPath';
-import { whereConditions } from './identity';
 import type { Facet } from './types';
 
 /** A facet's block with one blank row on `column`. Beside a fixed `where` the rows get a group of

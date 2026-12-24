@@ -59,7 +59,7 @@ export const presetSeed = (facet: Facet): Condition =>
 
 /** The template with each variable given what `node` compares with there, so that a node is the
  *  preset exactly when the two are then equal. */
-export const fillVariables = (template: Condition, node: Condition): Condition => {
+export const fillSlotsFrom = (template: Condition, node: Condition): Condition => {
   const shaped = normalizeGroups(node);
   return fillSlots(template, ({ path }) =>
     valueSourceOf((getNode(shaped, path) ?? {}) as Record<string, unknown>),

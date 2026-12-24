@@ -8,10 +8,10 @@ const STRUCTURAL_KEYS = new Set<string>(['all', 'any', ...SUB_CONDITION_KEYS]);
 /** What a session adds to a rule: the coercion stamp and the editor's own keys. */
 const isSessionKey = (key: string): boolean => key === 'coerceType' || isMetaKey(key);
 
-/** A condition in one spelling: keys sorted, session keys dropped, a sub-condition always a group
- *  (`X` and `{ all: [X] }` are one rule), and a preset's variable a bare marker, since its default
- *  and options may change without making it another preset. Below a rule's own keys there is only
- *  data, where a `variable` key is a Json literal. */
+/** A condition in one spelling: keys sorted, session keys dropped, an array rule's `condition` and
+ *  `filter` always a group (`X` and `{ all: [X] }` are one rule), and a preset's variable a bare
+ *  marker, since its default and options may change without making it another preset. Below a rule's
+ *  own keys there is only data, where a `variable` key is a Json literal. */
 const canonical = (value: unknown, structural = true): unknown => {
   if (Array.isArray(value)) return value.map((item) => canonical(item, structural));
   if (value instanceof RegExp) return String(value);

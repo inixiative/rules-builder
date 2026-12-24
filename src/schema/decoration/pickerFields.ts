@@ -1,3 +1,4 @@
+import { differenceBy } from 'es-toolkit';
 import type { BuilderField } from '../surface';
 import { isPreset } from './preset';
 import type { Decoration } from './types';
@@ -12,11 +13,11 @@ export const consumedTopFields = (decoration: Decoration | undefined): Set<strin
     }),
   );
 
-/** What a picker offers: the facets, which lead, then every column none of them names whole. */
+/** What a picker offers: the facets, which lead, then every field none of them names whole. */
 export const withFacetsFirst = (
-  facets: BuilderField[],
-  columns: BuilderField[],
+  facetFields: BuilderField[],
+  fields: BuilderField[],
 ): BuilderField[] => {
-  const named = new Set(facets.filter((f) => f.selectable !== false).map((f) => f.name));
-  return [...facets, ...columns.filter((f) => !named.has(f.name))];
+  const offered = facetFields.filter(({ selectable }) => selectable !== false);
+  return [...facetFields, ...differenceBy(fields, offered, ({ name }) => name)];
 };
