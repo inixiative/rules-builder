@@ -6,6 +6,7 @@ import {
   validateRule,
 } from '@inixiative/json-rules';
 import { difference, omit } from 'es-toolkit';
+import { stripMeta } from '../../core/decorate';
 import { withoutValueSource } from '../../core/valueSource';
 import { knownValueShape, operandClass } from '../../schema/surface';
 import type { Rec } from './context';
@@ -32,7 +33,7 @@ const otherFamilyKeys = (family: OperatorFamily): string[] =>
   difference(keysOf(family === 'date' ? 'field' : 'date'), keysOf(family));
 
 const takesOffset = (rule: Rec): boolean =>
-  !validateRule(rule as Condition).errors.some(
+  !validateRule(stripMeta(rule as Condition)).errors.some(
     (issue) => issue.code === 'unsupported_offset_operator',
   );
 

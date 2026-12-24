@@ -25,8 +25,9 @@ export const isAggregateColumnReadable = (
     operator: 'equals',
     value: 0,
   };
-  const named = column ?? rule.field;
-  return !lensIssues(site, alone as Rec as Condition).some((issue) => issue.path === named);
+  return !lensIssues(site, alone as Rec as Condition).some(
+    (issue) => issue.path === column || issue.path === rule.field,
+  );
 };
 
 /** An aggregate rule under another mode or over another column. `coerceType`, which says how the old

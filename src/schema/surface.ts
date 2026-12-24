@@ -628,6 +628,19 @@ export const describeFieldPath = (
   };
 };
 
+/** The field a dotted path ends on, named by the whole path. */
+export const builderFieldAt = (
+  scope: ViewAt,
+  path: string,
+  opts?: SurfaceOptions,
+): BuilderField | undefined => {
+  const described = describeFieldPath(scope, path);
+  const hop = described?.hops.at(-1);
+  if (!hop || described?.jsonSubPath.length) return undefined;
+  const field = describeScopeFields(hop.scope, opts).find((f) => f.name === hop.field);
+  return field && { ...field, name: path };
+};
+
 export const valueShapeForOperator = (
   operator: Operator | DateOperator | ArrayOperator,
   family: OperatorFamily,

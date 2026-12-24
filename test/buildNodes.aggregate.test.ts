@@ -38,12 +38,13 @@ const map: FieldMap = {
       fields: {
         name: { kind: 'scalar', type: 'String' },
         income: { kind: 'scalar', type: 'Float' },
+        tier: { kind: 'enum', type: 'ShopTier' },
         staff: { kind: 'object', type: 'Account', isList: true },
       },
     },
     Account: { fields: { name: { kind: 'scalar', type: 'String' } } },
   },
-  enums: { OrderStatus: ['pending', 'paid'] },
+  enums: { OrderStatus: ['pending', 'paid'], ShopTier: ['gold', 'iron'] },
 };
 
 const lens = resolve(withAllRelations({ maps: { app: map }, mapName: 'app', model: 'User' }));
@@ -615,6 +616,36 @@ describe('buildRoot — a pick: the values the window of an aggregate rule picks
     expect((committed as { all: unknown[] }).all[0]).toMatchObject({
       aggregate: { mode: 'avg', field: 'shop.income' },
     });
+  });
+
+  test('a column of a related row is compared as its own type', () => {
+    const income = pickRule({ aggregate: { mode: 'pick', field: 'shop.income' }, value: 5 });
+    expect(agg(income).value).toMatchObject({ kind: 'Float', input: 'number' });
+    agg(income).field.set('quantity');
+    expect((committed as { all: unknown[] }).all[0]).toMatchObject({ value: 5 });
+
+    const tier = pickRule({ aggregate: { mode: 'pick', field: 'shop.tier' }, value: 'silver' });
+    const { value } = agg(tier, {
+      labels: { models: { 'Shop.tier': { values: { gold: { label: 'Gold tier' } } } } },
+    });
+    expect(value).toMatchObject({ kind: 'Enum', valid: false });
+    expect(value.options).toEqual([
+      { value: 'gold', label: 'Gold tier' },
+      { value: 'iron', label: 'iron' },
+    ]);
+  });
+
+  test('a value goes with its enum when a pick moves to a column of another', () => {
+    const status = pickRule({ aggregate: { mode: 'pick', field: 'status' }, value: 'paid' });
+    agg(status).field.set('shop.tier');
+    expect((committed as { all: unknown[] }).all[0]).not.toHaveProperty('value');
+    node(status).window?.setSkip(1);
+    expect((committed as { all: unknown[] }).all[0]).toMatchObject({ value: 'paid' });
+  });
+
+  test('no column of a list the lens does not show is readable', () => {
+    const unknown = agg(aggRule({ field: 'nope' }));
+    expect(unknown.field.valid).toBe(false);
   });
 
   test('an aggregate over rows names one value on each', () => {
