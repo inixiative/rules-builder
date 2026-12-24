@@ -18,7 +18,7 @@ type Place = { scope: ViewAt; decoration: Decoration };
 const stampFacet = (node: Condition, facet: Facet, scope: ViewAt): Condition => {
   if ((node as Rec).__facetId !== undefined) return node;
   // A preset is its rule as written, so it has no other shape to be put in.
-  const shaped = isPreset(facet) ? node : normalizeFacetShape(scope, facet, node);
+  const shaped = isPreset(facet) ? node : normalizeFacetShape(facet, node);
   const stamped: Rec = { ...(shaped as Rec), __facetId: scopedFacetId(scope, facet) };
   return stamped as Condition;
 };

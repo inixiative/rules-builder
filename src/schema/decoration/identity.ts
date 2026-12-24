@@ -1,7 +1,8 @@
 import type { Condition } from '@inixiative/json-rules';
+import { last, takeWhile } from 'es-toolkit';
 import { groupChildren, groupOperator } from '../../core/tree';
 import type { ViewAt } from '../surface';
-import { isLeadingPrefix } from './canonical';
+import { claimClauses, isLeadingPrefix } from './canonical';
 import { selectorClauseField, selectorsApply } from './selectorClause';
 import type { Facet } from './types';
 
@@ -20,41 +21,48 @@ export const blockOf = (node: Condition): Condition =>
 export const conjoinedClauses = (block: Condition | undefined): Condition[] =>
   (block !== undefined && groupOperator(block) === 'all' && groupChildren(block)) || [];
 
-const whereCountIn = (facet: Facet, clauses: Condition[]): number => {
-  const where = whereConditions(facet.where);
-  return isLeadingPrefix(where, clauses) ? where.length : 0;
+/** A block's clauses, sorted into what makes the rule the facet and what the user adds to it. */
+type FacetParts = {
+  where: Condition[];
+  /** The first clause on each selector's field; a second is a row, or nothing would show it. */
+  picks: { field: string; clause: Condition }[];
+  rows: Condition[];
 };
 
-/** The selector field each clause is the pick of. The fixed `where` is not the user's, even on a
- *  selector's field, and the last clause is always a row: a block in shape ends with the rows. */
-export const pickedFields = (facet: Facet, clauses: Condition[]): (string | undefined)[] => {
-  const whereCount = whereCountIn(facet, clauses);
-  return clauses.map((clause, i) =>
-    i < whereCount || i === clauses.length - 1 ? undefined : selectorClauseField(facet, clause),
-  );
-};
-
-/** How many clauses lead the rows: the fixed `where`, then the first pick of each selector field. A
- *  second pick on a field is a row, or it would be hidden with nothing to show it. */
-export const identityCountIn = (facet: Facet, clauses: Condition[]): number => {
-  const whereCount = whereCountIn(facet, clauses);
-  const picked = pickedFields(facet, clauses);
-  const firstRow = picked.findIndex(
-    (field, i) => i >= whereCount && (field === undefined || picked.indexOf(field) < i),
-  );
-  return firstRow < 0 ? clauses.length : firstRow;
+/** `endsInRow` for a block whose last clause is a row even on a selector's field. */
+export const facetParts = (
+  facet: Facet,
+  clauses: Condition[],
+  { endsInRow }: { endsInRow: boolean },
+): FacetParts => {
+  const found = claimClauses(whereConditions(facet.where), clauses);
+  const { claimed: where, rest } = found ?? { claimed: [], rest: clauses };
+  const parts: FacetParts = { where, picks: [], rows: [] };
+  for (const clause of rest) {
+    const isEndRow = endsInRow && clause === last(clauses);
+    const field = isEndRow ? undefined : selectorClauseField(facet, clause);
+    const isPicked = parts.picks.some((pick) => pick.field === field);
+    if (field === undefined || isPicked) parts.rows.push(clause);
+    else parts.picks.push({ field, clause });
+  }
+  return parts;
 };
 
 /** How many of a matched `node`'s leading clauses are the facet's fixed `where`. A renderer hides
  *  exactly this many. */
-export const leadingWhereCount = (facet: Facet, node: Condition): number =>
-  whereCountIn(facet, conjoinedClauses(blockOf(node)));
+export const leadingWhereCount = (facet: Facet, node: Condition): number => {
+  const where = whereConditions(facet.where);
+  return isLeadingPrefix(where, conjoinedClauses(blockOf(node))) ? where.length : 0;
+};
 
 /** {@link leadingWhereCount} and the picked selectors after it: every clause that makes the node
  *  the facet, and so stands outside the rows a user groups and toggles. */
 export const leadingIdentityCount = (scope: ViewAt, facet: Facet, node: Condition): number => {
-  const clauses = conjoinedClauses(blockOf(node));
-  const whereCount = whereCountIn(facet, clauses);
+  const whereCount = leadingWhereCount(facet, node);
   const isWhole = whereCount === whereConditions(facet.where).length;
-  return isWhole && selectorsApply(scope, facet) ? identityCountIn(facet, clauses) : whereCount;
+  if (!isWhole || !selectorsApply(scope, facet)) return whereCount;
+  const clauses = conjoinedClauses(blockOf(node));
+  const { picks } = facetParts(facet, clauses, { endsInRow: true });
+  const leading = takeWhile(picks, ({ clause }, i) => clause === clauses[whereCount + i]);
+  return whereCount + leading.length;
 };

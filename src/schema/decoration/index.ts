@@ -5,9 +5,9 @@ export { facetElementLeaf } from './facetElementLeaf';
 export { facetId, scopedFacetId } from './facetId';
 export {
   blockOf,
+  facetParts,
   leadingIdentityCount,
   leadingWhereCount,
-  pickedFields,
   whereConditions,
 } from './identity';
 export { matchFacet } from './matchFacet';

@@ -4,7 +4,7 @@ import { isEmptyObject, without } from 'es-toolkit';
 import { optionsInPartition } from '../partition';
 import type { ViewAt } from '../surface';
 import { isDirectCollection, resolvePath } from './facetPath';
-import { conjoinedClauses, pickedFields } from './identity';
+import { conjoinedClauses, facetParts } from './identity';
 import { selectorsApply } from './selectorClause';
 import type { Facet, FacetTypedValue } from './types';
 
@@ -22,11 +22,10 @@ export const resolveTypedValue = (scope: ViewAt, facet: Facet): ResolvedTypedVal
 /** The value column for the type of the option `pick` names, among those the clauses beside it leave. */
 const pickedColumn = (
   { targetAt, keyBy, types }: ResolvedTypedValue,
-  field: string,
   pick: Condition,
   clauses: Condition[],
 ): string | undefined => {
-  const { operator, value } = pick as { operator?: string; value?: unknown };
+  const { field, operator, value } = pick as { field: string; operator?: string; value?: unknown };
   const column = resolvePath(targetAt, field);
   if (operator !== 'equals' || value == null || column?.kind !== 'leaf') return undefined;
   const { options = [], groupBy = [] } = column.entry;
@@ -43,10 +42,10 @@ export const activeTypedValueField = (
   condition: Condition | undefined,
 ): string | undefined => {
   const clauses = conjoinedClauses(condition);
-  const picked = pickedFields(facet, clauses);
+  const { picks } = facetParts(facet, clauses, { endsInRow: true });
   for (const { field } of facet.selectors ?? []) {
-    const at = picked.indexOf(field);
-    const column = at < 0 ? undefined : pickedColumn(typedValue, field, clauses[at], clauses);
+    const pick = picks.find((candidate) => candidate.field === field);
+    const column = pick && pickedColumn(typedValue, pick.clause, clauses);
     if (column) return column;
   }
   return typedValue.elementLeaf;

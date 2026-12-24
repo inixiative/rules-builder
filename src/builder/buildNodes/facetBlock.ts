@@ -1,6 +1,12 @@
 import type { Condition } from '@inixiative/json-rules';
 import { groupChildren } from '../../core/tree';
-import { blockOf, type Facet, leadingIdentityCount, pickedFields } from '../../schema/decoration';
+import {
+  blockOf,
+  type Facet,
+  facetParts,
+  leadingIdentityCount,
+  leadingWhereCount,
+} from '../../schema/decoration';
 import type { ViewAt } from '../../schema/surface';
 import { isGroupNode } from '../nodes';
 import { buildPlainGroup } from './buildPlainGroup';
@@ -22,9 +28,9 @@ export const facetBlockOf = (at: ViewAt, facet: Facet, node: Condition): FacetBl
   const rowsIndex = leadingIdentityCount(at, facet, node);
   const rows = clauses[rowsIndex];
   if (rowsIndex === 0 || clauses.length !== rowsIndex + 1 || !isGroupNode(rows)) return undefined;
-  const selectorClauses = pickedFields(facet, clauses).flatMap((field, index) =>
-    field === undefined ? [] : { field, clause: clauses[index], index },
-  );
+  const whereCount = leadingWhereCount(facet, node);
+  const { picks } = facetParts(facet, clauses, { endsInRow: true });
+  const selectorClauses = picks.map((pick, i) => ({ ...pick, index: whereCount + i }));
   return { rows, rowsIndex, selectorClauses };
 };
 
