@@ -682,6 +682,7 @@ export const retargetTypedValueRows = (
     const key = groupOperator(cond);
     if (kids && key)
       return { ...(cond as Record<string, unknown>), [key]: kids.map(walk) } as Condition;
+    if (typeof cond === 'boolean') return cond;
     const rec = cond as Record<string, unknown>;
     if ('if' in rec && 'then' in rec) {
       return {
