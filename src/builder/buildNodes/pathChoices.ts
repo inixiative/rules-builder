@@ -3,11 +3,11 @@ import { withComparison } from '../../core/comparison';
 import { type BuilderField, describeFieldPath, isValueColumn } from '../../schema/surface';
 import type { Rec } from './context';
 import type { PickOption } from './controls';
-import { fieldOptions } from './fieldOptions';
+import { scopeOptions } from './fieldOptions';
 import { targetIssues } from './issues';
 import type { LeafColumn } from './leafColumn';
 import type { NodeSite } from './nodeSite';
-import { type Scope, scopeLabel } from './scope';
+import type { Scope } from './scope';
 
 /** The type a column is declared as, which names an enum column's enum. */
 const declaredType = (frame: Scope, name: string): string | undefined =>
@@ -36,19 +36,15 @@ export const pathChoices = (site: NodeSite, column: LeafColumn) => {
     !targetIssues(site, withComparison(rec, { path }) as Condition).some((issue) =>
       issue.path.endsWith('.path'),
     );
-  const scopes = [scope, ...[...scope.ancestors].reverse()]
-    .map((frame, i) => {
-      const prefix = `${'$'.repeat(i + 1)}.`;
-      const fields = frame.fields.filter(
-        (f) =>
-          f.selectable !== false &&
-          isValueColumn(f) &&
-          isSameType(frame, f, column) &&
-          everyTargetTakes(`${prefix}${f.name}`),
-      );
-      return { prefix, label: scopeLabel(frame, ctx), options: fieldOptions(fields, prefix) };
-    })
-    .filter((s) => s.options.length > 0);
+  const scopes = scopeOptions(
+    scope,
+    ctx,
+    (f, frame, prefix) =>
+      f.selectable !== false &&
+      isValueColumn(f) &&
+      isSameType(frame, f, column) &&
+      everyTargetTakes(`${prefix}${f.name}`),
+  ).filter((s) => s.options.length > 0);
   const isOffered = scopes.some((s) => s.options.some((option) => option.value === value));
   const options: PickOption[] = value && !isOffered ? [{ value, label: value }] : [];
   return { value, scopes, options };

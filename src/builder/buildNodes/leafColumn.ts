@@ -21,16 +21,15 @@ export type LeafColumn = {
 
 export const leafColumnOf = ({ node, path, ctx, scope }: NodeSite): LeafColumn => {
   const name = (node as Rec).field as string | undefined;
-  const located = name === undefined ? undefined : locate(name, scope);
+  const located = locate(name, scope);
   if (name === undefined || !located) return { name };
-  const { frame, prefix } = located;
-  const named = frame.fields.find((f) => f.name === located.name);
-  if (named) {
-    const field = pinField(named, name, axisSiblings(ctx.root, path));
+  const { frame } = located;
+  if (located.field) {
+    const field = pinField(located.field, name, axisSiblings(ctx.root, path));
     return { name, field, declared: field, frame };
   }
   const json = frame.fields.find((f) => f.acceptsSubPath && located.name.startsWith(`${f.name}.`));
   if (!json) return { name, frame };
   const subPath = located.name.slice(json.name.length + 1);
-  return { name: `${prefix}${json.name}`, subPath, field: json, frame };
+  return { name: name.slice(0, -subPath.length - 1), subPath, field: json, frame };
 };

@@ -1,4 +1,4 @@
-import type { Condition } from '@inixiative/json-rules';
+import { type Condition, parseScopeRef } from '@inixiative/json-rules';
 
 /** The keys a clause holds its column to, or `undefined` where it names none (another operator, a
  *  path, a binding, or a value not typed yet). */
@@ -11,7 +11,10 @@ const keysHeld = (clause: Condition): Set<string> | undefined => {
 };
 
 /** `$.tier` and `tier` are one column of the current row. */
-const onCurrentRow = (field: string): string => field.replace(/^\$\./, '');
+const onCurrentRow = (field: string): string => {
+  const ref = parseScopeRef(field);
+  return ref?.depth === 1 ? ref.path : field;
+};
 
 /**
  * A grouped field's options, cut to the partition the clauses conjoined with it select on its axes.

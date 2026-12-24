@@ -7,8 +7,9 @@ import { scopeFieldOptions } from './fieldOptions';
 import { fitAggregate } from './fitAggregate';
 import type { ListColumn } from './listColumn';
 import { type NodeSite, replaceNode } from './nodeSite';
-import { pickedField, pickField } from './pickField';
+import { pickField } from './pickField';
 import type { AggregateList } from './readAggregate';
+import { locate } from './scope';
 
 export const arrayFieldControl = (
   site: NodeSite,
@@ -20,15 +21,13 @@ export const arrayFieldControl = (
     value: name,
     options: scopeFieldOptions(site.scope),
     set: (picked) => {
-      const next = pickedField(picked, site.scope);
+      const next = locate(picked, site.scope)?.field;
       if (!isAggregateNode(site.node) || !next?.isList || !next.relation)
         return pickField(site, picked);
       // Another relation's elements have other columns: the aggregate stays with its comparison,
       // and its column, window and condition go with the old list.
-      const { mode } = rec.aggregate as { mode?: string };
-      const kept = { ...pick(rec, ['operator', '__id']), ...comparisonOf(rec) };
-      const edited = { ...kept, field: picked, aggregate: { mode } };
-      replaceNode(site, fitAggregate(rec, edited, list, { columns: [] }));
+      const kept = { ...pick(rec, ['aggregate', 'operator', '__id']), ...comparisonOf(rec) };
+      replaceNode(site, fitAggregate(rec, { ...kept, field: picked }, list, { columns: [] }));
     },
     valid: field !== undefined,
   };

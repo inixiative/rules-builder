@@ -1,6 +1,6 @@
-import { matchFacet } from '../../schema/decoration';
 import { labelledOptions } from '../labelledOptions';
 import { defaultRule } from '../nodes';
+import { facetOf } from './facetOf';
 import { enclosingScopes } from './fieldOptions';
 import { hoistBadge } from './hoistBadge';
 import { isLeafValid } from './issues';
@@ -38,7 +38,7 @@ export const buildLeaf = (site: NodeSite): LeafNode => {
     };
 
   const column = leafColumnOf(site);
-  const facet = scope.decoration && matchFacet(scope.at, scope.decoration, node);
+  const facet = facetOf(site);
   const value = leafValueControl(site, column);
   const leaf: LeafNode = {
     ...place,

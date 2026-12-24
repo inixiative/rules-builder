@@ -1,9 +1,8 @@
 import { own } from '@inixiative/field-map';
-import type { FieldKind, ValueShape } from '@inixiative/json-rules';
 import type { BuilderField } from '../../schema/surface';
 import { buildValueInputControl } from '../buildValueInputControl';
 import type { Ctx } from './context';
-import type { AggregateControl, PickOption } from './controls';
+import type { AggregateControl, PickOption, ValueControl } from './controls';
 
 /** The constrained set a field's value is picked from: its sourced options, else its enum. */
 export const valueOptionsOf = (field: BuilderField | undefined): PickOption[] | undefined =>
@@ -17,13 +16,7 @@ export const valueOptionsOf = (field: BuilderField | undefined): PickOption[] | 
 
 /** What a leaf's value and an aggregate's threshold have in common. */
 export const valueInput = (
-  value: {
-    current: unknown;
-    shape: ValueShape;
-    kind: FieldKind | undefined;
-    options: PickOption[] | undefined;
-    set: (value: unknown) => void;
-  },
+  value: Pick<ValueControl, 'current' | 'shape' | 'kind' | 'options' | 'set'>,
   ctx: Ctx,
 ): AggregateControl['value'] => ({
   ...value,

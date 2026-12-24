@@ -987,6 +987,12 @@ export const consumedTopFields = (decoration: Decoration | undefined): Set<strin
   return consumed;
 };
 
+/** What a picker offers: the facets, which lead, then every column none of them names whole. */
+export const ledByFacets = (facets: BuilderField[], columns: BuilderField[]): BuilderField[] => {
+  const named = new Set(facets.filter((f) => f.selectable !== false).map((f) => f.name));
+  return [...facets, ...columns.filter((f) => !named.has(f.name))];
+};
+
 /** The target a facet's fixed `where` is matched under — the array field for a
  *  collection, the field path for a leaf. Facets sharing a target must have
  *  prefix-free fixed `where`s (see {@link validateDecoration}). */

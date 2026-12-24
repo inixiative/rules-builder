@@ -1,12 +1,12 @@
-import { type Facet, isPreset, matchFacet } from '../../schema/decoration';
 import { isAggregateNode } from '../nodes';
 import { aggregateControl } from './aggregateControl';
 import { arrayFieldControl } from './arrayFieldControl';
-import { arrayOperatorClass, arrayOperatorControl } from './arrayOperatorControl';
+import { arrayOperatorControl, arrayShapeOf } from './arrayOperatorControl';
 import { conditionSurface } from './conditionSurface';
 import type { Rec } from './context';
 import { elementScopesOf } from './elementScope';
 import { facetModeControl } from './facetMode';
+import { facetOf } from './facetOf';
 import { enclosingScopes } from './fieldOptions';
 import { hoistBadge } from './hoistBadge';
 import { isRuleValid } from './issues';
@@ -19,28 +19,18 @@ import type { AggregateList } from './readAggregate';
 import { makeRemove } from './removeControl';
 import { windowSurface } from './windowSurface';
 
-/** An aggregate is never a path facet: it has no `arrayOperator`, and a facet without a `where`
- *  would match it by its field alone. It can be a preset, which matches the whole rule. */
-const arrayFacetOf = ({ node, scope }: NodeSite): Facet | undefined => {
-  if (!scope.decoration) return undefined;
-  const { facets } = scope.decoration;
-  const decoration = isAggregateNode(node)
-    ? { ...scope.decoration, facets: facets.filter(isPreset) }
-    : scope.decoration;
-  return matchFacet(scope.at, decoration, node);
-};
-
 export const buildArray = (site: NodeSite): ArrayNode => {
   const { node, path, depth, ctx, scope } = site;
   const rec = node as Rec;
-  const facet = arrayFacetOf(site);
+  // A path facet without a `where` would match an aggregate by its field alone.
+  const facet = facetOf(site, isAggregateNode(node));
   const column = listColumnOf(site);
   const elements = elementScopesOf(site, column, facet);
   const list: AggregateList = { field: column.field, columns: elements?.plain.fields };
 
   const aggregate = isAggregateNode(node) ? aggregateControl(site, list) : undefined;
-  const operatorClass = arrayOperatorClass(rec.arrayOperator as string | undefined);
-  const readsElements = aggregate !== undefined || operatorClass !== 'presence';
+  const shape = arrayShapeOf(rec.arrayOperator as string | undefined);
+  const readsElements = aggregate !== undefined || shape !== 'none';
 
   const array: ArrayNode = {
     kind: 'array',
@@ -54,7 +44,7 @@ export const buildArray = (site: NodeSite): ArrayNode => {
     arrayOperator: aggregate ? undefined : arrayOperatorControl(site, column, facet !== undefined),
     aggregate,
     count:
-      !aggregate && operatorClass === 'count'
+      shape === 'count'
         ? {
             value: rec.count as number | undefined,
             set: (count) => replaceNode(site, { ...rec, count }),

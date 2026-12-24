@@ -7,6 +7,7 @@ import {
 } from '@inixiative/json-rules';
 import { stripMeta } from '../../core/decorate';
 import { getNode, groupOperator, isIssuePathAtOrUnder, type RulePath } from '../../core/tree';
+import { schemaOf } from '../../schema/surface';
 import type { Ctx } from './context';
 import type { NodeSite } from './nodeSite';
 import { enclose } from './scope';
@@ -25,22 +26,22 @@ export const targetIssues = (
     (target) =>
       validateRule(stripMeta(enclose(scope, rule)), {
         target,
-        ...ctx.schema,
-        ...(positive ? { positive } : {}),
-        ...(positive && ctx.surfaceOpts.rowKey ? { rowKey: ctx.surfaceOpts.rowKey } : {}),
+        ...schemaOf(scope.at.view.lens),
+        positive,
+        rowKey: ctx.surfaceOpts.rowKey,
       }).errors,
   );
 
-const passesLens = ({ node, ctx, scope }: NodeSite): boolean =>
-  validateRuleInLens(enclose(scope, node), ctx.view.lens).ok;
+const passesLens = ({ node, scope }: NodeSite): boolean =>
+  validateRuleInLens(enclose(scope, node), scope.at.view.lens).ok;
 
 /** The path json-rules reports a node's issues at: `$`, then `.all[i]` / `.any[i]` through groups
  *  and the key through an implication or an array rule's sub-condition. */
 const issuePathOf = (root: Condition, path: RulePath): string =>
   path.reduce<string>((at, segment, depth) => {
     if (typeof segment !== 'number') return `${at}.${segment}`;
-    const parent = getNode(root, path.slice(0, depth));
-    return `${at}.${(parent !== undefined && groupOperator(parent)) || 'all'}[${segment}]`;
+    const group = getNode(root, path.slice(0, depth)) as Condition;
+    return `${at}.${groupOperator(group)}[${segment}]`;
   }, '$');
 
 /** A leaf's refusals: on each target alone, and under `positive` the whole rule's at its path. */

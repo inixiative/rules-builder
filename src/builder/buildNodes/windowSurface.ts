@@ -1,5 +1,4 @@
 import type { Condition } from '@inixiative/json-rules';
-import { omit } from 'es-toolkit';
 import { isValueColumn } from '../../schema/surface';
 import { buildSortControl } from '../buildSortControl';
 import { labelledOptions } from '../labelledOptions';
@@ -8,6 +7,7 @@ import { buildGroup } from './buildGroup';
 import type { Rec } from './context';
 import type { WindowControl } from './controls';
 import { clearSyntheticEmpty } from './emptyGroup';
+import { fieldOptions } from './fieldOptions';
 import { fitAggregate } from './fitAggregate';
 import { targetIssues } from './issues';
 import { type NodeSite, replaceNode } from './nodeSite';
@@ -15,6 +15,7 @@ import type { ArrayNode } from './nodeTypes';
 import type { AggregateList } from './readAggregate';
 import type { Scope } from './scope';
 import { subSite } from './subSite';
+import { withKey } from './withKey';
 
 /** An element rule always takes a window. An aggregate takes one where every target does
  *  (json-rules decides), and keeps one already authored. */
@@ -27,23 +28,21 @@ const takesWindow = (site: NodeSite): boolean => {
 
 const windowControl = (site: NodeSite, elements: Scope, list: AggregateList): WindowControl => {
   const rec = site.node as Rec;
-  const edited = (key: 'orderBy' | 'take' | 'skip', value: unknown): Rec =>
-    value === undefined ? omit(rec, [key]) : { ...rec, [key]: value };
   return {
     ...buildSortControl(
       (rec.orderBy as WindowControl['orderBy'] | undefined) ?? [],
-      elements.fields.filter(isValueColumn).map((f) => ({ value: f.name, label: f.label })),
+      fieldOptions(elements.fields.filter(isValueColumn)),
       labelledOptions(site.ctx.controlLabels, 'sortDirection'),
-      (orderBy) => replaceNode(site, edited('orderBy', orderBy.length ? orderBy : undefined)),
+      (orderBy) => replaceNode(site, withKey(rec, 'orderBy', orderBy.length ? orderBy : undefined)),
     ),
     take: rec.take as number | undefined,
     // `take` decides whether a pick is one value or a list.
     setTake: (take) => {
-      const next = edited('take', take);
+      const next = withKey(rec, 'take', take);
       replaceNode(site, isAggregateNode(site.node) ? fitAggregate(rec, next, list) : next);
     },
     skip: rec.skip as number | undefined,
-    setSkip: (skip) => replaceNode(site, edited('skip', skip)),
+    setSkip: (skip) => replaceNode(site, withKey(rec, 'skip', skip)),
   };
 };
 
@@ -58,7 +57,7 @@ export const windowSurface = (
   const filter = buildGroup(subSite(site, 'filter', elements));
   return {
     filter: clearSyntheticEmpty(rec.filter, filter),
-    removeFilter: () => replaceNode(site, omit(rec, ['filter'])),
+    removeFilter: () => replaceNode(site, withKey(rec, 'filter', undefined)),
     window: windowControl(site, elements, list),
   };
 };

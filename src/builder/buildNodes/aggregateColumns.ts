@@ -10,17 +10,15 @@ import { type BuilderField, isValueColumn } from '../../schema/surface';
 export const modeReadsColumn = (field: BuilderField, mode: AggregateMode): boolean =>
   isValueColumn(field) && aggregateModesForKind(field.kind).includes(mode);
 
-// For compiled aggregate modes (`sum`/`avg`) over a readable column: whether toPrisma compiles it
-// (`true` for numeric scalars, `false` for `Json`, `undefined` for `pick` or non-readable columns).
+/** Whether toPrisma compiles a mode over a column it reads: `false` for a `sum` or `avg` of `Json`,
+ *  `undefined` for a `pick`, which is check() only. */
 export const columnCompilesToPrisma = (
-  field: BuilderField,
+  { kind }: BuilderField,
   mode: AggregateMode,
 ): boolean | undefined =>
-  isCompiledAggregateMode(mode) && modeReadsColumn(field, mode)
-    ? aggregateModesForKind(field.kind, { compiled: true }).includes(mode)
+  isCompiledAggregateMode(mode)
+    ? aggregateModesForKind(kind, { compiled: true }).includes(mode)
     : undefined;
 
 export const aggregateModeOf = (mode: string | undefined): AggregateMode =>
-  (AGGREGATE_MODES as readonly string[]).includes(mode ?? '')
-    ? (mode as AggregateMode)
-    : (AGGREGATE_MODES[0] as AggregateMode);
+  AGGREGATE_MODES.find((known) => known === mode) ?? AGGREGATE_MODES[0];

@@ -1,8 +1,8 @@
-import { omit } from 'es-toolkit';
 import type { Facet } from '../../schema/decoration';
 import type { Rec } from './context';
 import type { FacetModeControl } from './controls';
 import { type NodeSite, replaceNode } from './nodeSite';
+import { withKey } from './withKey';
 
 /**
  * The faceted ⇄ raw toggle — the session escape hatch from facet capture. `raw`
@@ -22,7 +22,7 @@ export const facetModeControl = (
     value,
     set: (mode) => {
       if (mode === value) return;
-      replaceNode(site, mode === 'raw' ? { ...rec, __facetId: null } : omit(rec, ['__facetId']));
+      replaceNode(site, withKey(rec, '__facetId', mode === 'raw' ? null : undefined));
     },
   };
 };

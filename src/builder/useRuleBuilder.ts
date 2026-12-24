@@ -10,12 +10,7 @@ import {
 } from '@inixiative/json-rules';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { stripMeta, withIds } from '../core/decorate';
-import {
-  consumedTopFields,
-  type Decoration,
-  stampFacetIds,
-  useFacetFields,
-} from '../schema/decoration';
+import { type Decoration, ledByFacets, stampFacetIds, useFacetFields } from '../schema/decoration';
 import {
   describeScopeFields,
   type LensView,
@@ -87,17 +82,10 @@ export const useRuleBuilder = (opts: UseRuleBuilderOptions): UseRuleBuilder => {
     }),
     [opts.decoration?.labels, opts.targets, opts.positive, opts.operatorLabels, opts.controlLabels],
   );
-  const anchorFields = useMemo(() => {
-    const all = describeScopeFields(viewRoot(view), surfaceOpts);
-    const consumed = consumedTopFields(opts.decoration);
-    return consumed.size ? all.filter((f) => !consumed.has(f.name)) : all;
-  }, [view, surfaceOpts, opts.decoration]);
   const hoisted = useFacetFields(view, opts.decoration, surfaceOpts);
-  // Facets lead the picker: they are the named, curated entries a decoration exists
-  // to surface, so they sort ahead of the anchor model's raw fields.
   const fields = useMemo(
-    () => (hoisted.length ? [...hoisted, ...anchorFields] : anchorFields),
-    [anchorFields, hoisted],
+    () => ledByFacets(hoisted, describeScopeFields(viewRoot(view), surfaceOpts)),
+    [hoisted, view, surfaceOpts],
   );
   const maxDepth = opts.maxDepth ?? 4;
 

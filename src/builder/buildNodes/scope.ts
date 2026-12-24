@@ -16,18 +16,14 @@ export type Scope = {
   via?: string;
 };
 
-export type Located = { frame: Scope; name: string; prefix: string };
-
-/** Where a (possibly `$`-prefixed) field name resolves: the scope it names and the
- *  name within it. Undefined when the prefix reaches past the root. */
-export const locate = (name: string, scope: Scope): Located | undefined => {
+/** Where a (possibly `$`-prefixed) field name resolves: the scope it names, the name within it, and
+ *  the field that scope has under it. Undefined when the prefix reaches past the root. */
+export const locate = (name: string | undefined, scope: Scope) => {
+  if (name === undefined) return undefined;
   const target = readScopeRef(name, [...scope.ancestors, scope]);
   if ('outOfBounds' in target) return undefined;
-  return {
-    frame: target.scope,
-    name: target.path,
-    prefix: name.slice(0, name.length - target.path.length),
-  };
+  const { scope: frame, path } = target;
+  return { frame, name: path, field: frame.fields.find((f) => f.name === path) };
 };
 
 /** The node as the engine will meet it: wrapped in the array rules that descended

@@ -34,24 +34,17 @@ export const ruleForField = (field: BuilderField, keepId?: string): Condition =>
   if (field.seed) return { ...(field.seed as object), ...id } as Condition;
   // A list/relation field is an array rule: a predicate/count/presence over its elements.
   if (field.isList) return { field: field.name, arrayOperator: 'notEmpty', ...id } as Condition;
-  const first = firstOperator(field);
-  if (!first) return { field: field.name, operator: 'equals', value: '', ...id } as Condition;
-  const takesOperand =
-    operandClass(first.op, first.key === 'dateOperator' ? 'date' : 'field') !== 'none';
+  const { key, op } = firstOperator(field) ?? { key: 'operator', op: 'equals' };
+  const takesOperand = operandClass(op, key === 'dateOperator' ? 'date' : 'field') !== 'none';
   return {
     field: field.name,
-    [first.key]: first.op,
+    [key]: op,
     ...(takesOperand ? { value: '' } : {}),
     ...id,
   } as Condition;
 };
 
 export const defaultRule = (fields: BuilderField[]): Condition => {
-  const scalar = fields.find((f) => firstOperator(f) !== null);
-  if (scalar) return ruleForField(scalar);
-  const list = fields.find((f) => f.isList);
-  if (list) return ruleForField(list);
-  return fields[0]
-    ? ruleForField(fields[0])
-    : ({ field: '', operator: 'equals', value: '' } as Condition);
+  const field = fields.find(firstOperator) ?? fields.find((f) => f.isList) ?? fields[0];
+  return field ? ruleForField(field) : { field: '', operator: 'equals', value: '' };
 };

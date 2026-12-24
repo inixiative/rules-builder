@@ -7,7 +7,7 @@ import { facetBlockOf, facetRows } from './facetBlock';
 import type { NodeSite } from './nodeSite';
 import type { ArrayNode } from './nodeTypes';
 import type { Scope } from './scope';
-import { makeSetSelectorClause, selectorClauseNodes } from './selectorClauses';
+import { selectorSurface } from './selectorSurface';
 import { subSite } from './subSite';
 
 type ConditionSurface = Pick<
@@ -32,13 +32,5 @@ export const conditionSurface = (
   // Another custom field may hold another type, so the rows move to the column that holds it.
   const commit = (next: Condition) =>
     sub.ctx.commit(retargetTypedValueRows(at, facet, next, elements.fields));
-  const setSelectorClause = makeSetSelectorClause(facet, sub.node, commit);
-  return {
-    condition,
-    selectors: facet.selectors,
-    setSelectorClause,
-    selectorClauses:
-      block &&
-      selectorClauseNodes({ ...sub, ctx: { ...sub.ctx, commit } }, block, setSelectorClause),
-  };
+  return { condition, ...selectorSurface({ ...sub, ctx: { ...sub.ctx, commit } }, facet, block) };
 };

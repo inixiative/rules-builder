@@ -36,6 +36,10 @@ export const aggregateControl = (site: NodeSite, list: AggregateList): Aggregate
     replaceNode(site, fitAggregate(rec, { ...rec, aggregate: { ...target, ...change } }, list));
 
   const columns = list.columns?.filter((f) => modeReadsColumn(f, mode)) ?? [];
+  const options = fieldOptions(columns).map((option, i) => ({
+    ...option,
+    compilesToPrisma: columnCompilesToPrisma(columns[i], mode),
+  }));
   const isRawPick = mode === 'pick' && rec.coerceType === undefined;
   return {
     mode,
@@ -43,13 +47,10 @@ export const aggregateControl = (site: NodeSite, list: AggregateList): Aggregate
     setMode: (next) => edit({ mode: next }),
     field: {
       value: target.field,
-      options: fieldOptions(columns).map((option, i) => ({
-        ...option,
-        compilesToPrisma: columnCompilesToPrisma(columns[i], mode),
-      })),
+      options,
       set: (field) => edit({ field }),
       valid: reading.isReadable,
-      compilesToPrisma: list.columns && read && columnCompilesToPrisma(read, mode),
+      compilesToPrisma: options.find((option) => option.value === target.field)?.compilesToPrisma,
     },
     operator: {
       value: operator,

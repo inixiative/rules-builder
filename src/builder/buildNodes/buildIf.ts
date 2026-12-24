@@ -2,8 +2,7 @@ import type { Condition } from '@inixiative/json-rules';
 import { omit } from 'es-toolkit';
 import { setNode } from '../../core/tree';
 import { buildNode } from './buildNode';
-import { asRoot } from './buildRoot';
-import type { Ctx, Rec } from './context';
+import type { Rec } from './context';
 import { clearSyntheticEmpty } from './emptyGroup';
 import { isRuleValid } from './issues';
 import { nodeId } from './nodeId';
@@ -15,15 +14,11 @@ import { makeRemove } from './removeControl';
 const buildSlot = (site: NodeSite, key: 'if' | 'then' | 'else'): BuilderNode => {
   const { path, depth, ctx } = site;
   const rec = site.node as Rec;
-  const authored = rec[key] as Condition | undefined;
-  const node = asRoot(authored ?? undefined);
-  const slotCtx: Ctx =
-    node === authored
-      ? ctx
-      : { ...ctx, root: setNode(ctx.root, path, { ...rec, [key]: node } as Rec as Condition) };
+  const node = (rec[key] ?? { all: [] }) as Condition;
+  const root = setNode(ctx.root, path, { ...rec, [key]: node } as Condition);
   return clearSyntheticEmpty(
-    authored,
-    buildNode({ ...site, node, path: [...path, key], depth: depth + 1, ctx: slotCtx }),
+    rec[key],
+    buildNode({ ...site, node, path: [...path, key], depth: depth + 1, ctx: { ...ctx, root } }),
   );
 };
 

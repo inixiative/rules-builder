@@ -1,10 +1,10 @@
 import type { Condition } from '@inixiative/json-rules';
-import { omit } from 'es-toolkit';
 import { isRedundantOptionalSubCondition } from '../../core/decorate';
 import { asGroupRoot } from '../../core/tree';
 import type { Rec } from './context';
 import { type NodeSite, replaceNode } from './nodeSite';
 import type { Scope } from './scope';
+import { withKey } from './withKey';
 
 /** An array rule's `condition` or `filter` as a tree of its own: built over its own root, and
  *  written back whole under its key. */
@@ -23,9 +23,7 @@ export const subSite = (site: NodeSite, key: 'condition' | 'filter', scope: Scop
       commit: (next) =>
         replaceNode(
           site,
-          isRedundantOptionalSubCondition(rec, key, next)
-            ? omit(rec, [key])
-            : { ...rec, [key]: next },
+          withKey(rec, key, isRedundantOptionalSubCondition(rec, key, next) ? undefined : next),
         ),
     },
   };

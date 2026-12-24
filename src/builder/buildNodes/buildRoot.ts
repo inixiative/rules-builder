@@ -1,7 +1,7 @@
 import { type Condition, validateRule } from '@inixiative/json-rules';
-import { mapValues } from 'es-toolkit';
+import { toMerged } from 'es-toolkit';
 import { stripMeta } from '../../core/decorate';
-import { CONTROL_LABELS, type ControlLabels } from '../../schema/controlLabels';
+import { CONTROL_LABELS } from '../../schema/controlLabels';
 import { type Decoration, surfaceOptionsWithLabels } from '../../schema/decoration';
 import {
   type BuilderField,
@@ -14,12 +14,6 @@ import { buildNode } from './buildNode';
 import type { Ctx } from './context';
 import { clearSyntheticEmpty } from './emptyGroup';
 import type { BuilderNode } from './nodeTypes';
-
-const controlLabelsOf = ({ controlLabels }: SurfaceOptions): ControlLabels =>
-  mapValues(CONTROL_LABELS, (labels, table) => ({
-    ...labels,
-    ...controlLabels?.[table],
-  })) as ControlLabels;
 
 /** The root is the condition itself — never synthetically wrapped. Only an absent condition
  *  becomes `empty` — a blank group by default (a first-class, add-into-able container), or a
@@ -43,22 +37,18 @@ export const buildRoot = (
 ): BuilderNode => {
   const normalized = asRoot(root ?? undefined);
   const surfaceOpts = surfaceOptionsWithLabels(opts.decoration?.labels, opts.surfaceOpts);
+  const { positive, rowKey } = surfaceOpts;
   const ctx: Ctx = {
     root: normalized,
     maxDepth,
     commit,
-    view,
     decoration: opts.decoration,
     surfaceOpts,
-    controlLabels: controlLabelsOf(surfaceOpts),
-    schema: schemaOf(view.lens),
+    controlLabels: toMerged(CONTROL_LABELS, surfaceOpts.controlLabels ?? {}),
+    positiveIssues: positive
+      ? validateRule(stripMeta(normalized), { ...schemaOf(view.lens), positive, rowKey }).errors
+      : undefined,
   };
-  if (ctx.surfaceOpts.positive)
-    ctx.positiveIssues = validateRule(stripMeta(normalized), {
-      ...ctx.schema,
-      positive: ctx.surfaceOpts.positive,
-      ...(ctx.surfaceOpts.rowKey ? { rowKey: ctx.surfaceOpts.rowKey } : {}),
-    }).errors;
   return clearSyntheticEmpty(
     root,
     buildNode({

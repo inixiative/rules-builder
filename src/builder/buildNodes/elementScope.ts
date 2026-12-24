@@ -4,6 +4,7 @@ import {
   describeFacets,
   type Facet,
   facetElementLeaf,
+  ledByFacets,
   scopedDecoration,
   typedValueFieldFor,
 } from '../../schema/decoration';
@@ -21,12 +22,6 @@ export type ElementScopes = {
   /** What a filter, a sort and an aggregate see, where none is: a facet that would write a whole
    *  rule is not offered, and the column it stood for is. */
   plain: Scope;
-};
-
-/** Facets lead the picker, and a column one of them names is not offered twice. */
-const ledByFacets = (facets: BuilderField[], columns: BuilderField[]): BuilderField[] => {
-  const named = new Set(facets.filter((f) => f.selectable !== false).map((f) => f.name));
-  return [...facets, ...columns.filter((f) => !named.has(f.name))];
 };
 
 export const elementScopesOf = (

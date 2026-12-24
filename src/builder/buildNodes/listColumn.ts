@@ -16,9 +16,9 @@ export type ListColumn = {
 
 export const listColumnOf = ({ node, scope }: NodeSite): ListColumn => {
   const name = (node as Rec).field as string | undefined;
-  const located = name === undefined ? undefined : locate(name, scope);
+  const located = locate(name, scope);
   if (!located) return { name };
-  const field = located.frame.fields.find((f) => f.name === located.name);
+  const { field } = located;
   if (field?.relation) {
     const elementsAt = viewAt(located.frame.at, located.name);
     return { name, field, relation: field.relation, elementsAt };
