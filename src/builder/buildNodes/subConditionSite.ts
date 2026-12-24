@@ -3,14 +3,14 @@ import { isRedundantOptionalSubCondition } from '../../core/decorate';
 import { asGroupRoot } from '../../core/tree';
 import type { Rec } from './context';
 import { commitNode, type NodeSite } from './nodeSite';
-import type { Scope } from './scope';
+import type { EnclosingArrayRule, Scope } from './scope';
 import { withKey } from './withKey';
 
 /** An array rule's `condition` or `filter` as a tree of its own: built over its own root, and
  *  written back whole under its key. */
 export const subConditionSite = (
   site: NodeSite,
-  key: 'condition' | 'filter',
+  key: EnclosingArrayRule['key'],
   scope: Scope,
 ): NodeSite => {
   const rec = site.node as Rec;
@@ -19,7 +19,7 @@ export const subConditionSite = (
     node: root,
     path: [],
     depth: site.depth + 1,
-    scope: { ...scope, enclosing: { rule: rec, key } },
+    scope: { ...scope, enclosingArrayRule: { rule: rec, key } },
     ctx: {
       ...site.ctx,
       root,

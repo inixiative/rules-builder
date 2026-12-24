@@ -112,9 +112,27 @@ describe('column refs are gated by the builder targets (A2)', () => {
     const leaf = counted.condition?.children[0] as LeafNode;
     expect([counted.valid, leaf.valid, leaf.value.path?.scopes]).toEqual([false, false, []]);
 
-    // toSql refuses the array rule itself, whatever its elements are asked.
-    const refused = inside({ arrayOperator: 'any' }, ['toSql']);
-    expect([refused.valid, refused.condition?.children[0].valid]).toEqual([false, true]);
+    // toSql refuses the array rule itself, or its having a condition, whatever its elements are asked.
+    const aggregate = { mode: 'sum', field: 'total' };
+    for (const rule of [{ arrayOperator: 'any' }, { aggregate, operator: 'equals', value: 1 }]) {
+      const refused = inside(rule, ['toSql']);
+      expect([refused.valid, refused.condition?.children[0].valid]).toEqual([false, true]);
+    }
+  });
+
+  test("an element rule is not marked for its array rule's other elements", () => {
+    const elements = (name: string) => ({ all: [{ field: name, operator: 'equals', value: 1 }] });
+    const array = build({
+      field: 'orders',
+      arrayOperator: 'any',
+      condition: elements('total'),
+      filter: elements('nope'),
+    } as Condition).children[0] as ArrayNode;
+    expect([
+      array.valid,
+      array.condition?.children[0].valid,
+      array.filter?.children[0].valid,
+    ]).toEqual([false, true, false]);
   });
 
   test('the path picker offers only same-type refs', () => {

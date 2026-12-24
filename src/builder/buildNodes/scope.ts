@@ -4,16 +4,19 @@ import type { Decoration } from '../../schema/decoration';
 import { type BuilderField, type ViewAt, visitOf } from '../../schema/surface';
 import type { Ctx, Rec } from './context';
 
+/** An array rule, and which of its two sub-conditions a row stands in. */
+export type EnclosingArrayRule = { rule: Rec; key: 'condition' | 'filter' };
+
 /** What a node sees: the visit it sits on, and the facets and fields its pickers draw from. On descent into an
  *  array node's elements, this swaps to the relation's own visit; the scopes it descended through
- *  stay reachable as `ancestors` (root first), and `enclosing` is the array rule that opened this
- *  one, with the key its elements are tested under. */
+ *  stay reachable as `ancestors` (root first), and `enclosingArrayRule` is the one that opened
+ *  this scope. */
 export type Scope = {
   at: ViewAt;
   fields: BuilderField[];
   decoration?: Decoration;
   ancestors: Scope[];
-  enclosing?: { rule: Rec; key: 'condition' | 'filter' };
+  enclosingArrayRule?: EnclosingArrayRule;
 };
 
 /** Where a (possibly `$`-prefixed) field name resolves: the scope it names, the name within it, and
