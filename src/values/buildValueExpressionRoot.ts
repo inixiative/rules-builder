@@ -317,7 +317,11 @@ const build = (expr: ValueExpression, path: ValuePath, depth: number, ctx: Ctx):
     const itemFields = elementsAt
       ? describeScopeFields(elementsAt, ctx.surfaceOpts).filter(isValueColumn)
       : [];
-    // The picker offers the elements' own columns; a rule may read a related row's too.
+    const columns = withNamedOption(
+      itemFields.map((f) => opt(f.name, f.label)),
+      agg.field,
+    );
+    // The picker offers the elements' own columns; a value may read a related row's too.
     const columnNamed = (name = ''): BuilderField | undefined => {
       const column = elementsAt && builderFieldAt(elementsAt, name, ctx.surfaceOpts);
       return column && isValueColumn(column) ? column : undefined;
@@ -345,24 +349,22 @@ const build = (expr: ValueExpression, path: ValuePath, depth: number, ctx: Ctx):
         ),
         set: (m) => write({ ...rec, aggregate: { ...agg, mode: m } } as ValueExpression),
       },
-      field: itemFields.length
-        ? {
-            value: agg.field,
-            options: withNamedOption(
-              itemFields.map((f) => opt(f.name, f.label)),
-              agg.field,
-            ),
-            // A new column may not take the current mode: count of rows is always valid.
-            set: (field) => {
-              const kind = columnNamed(field)?.kind;
-              const keep = kind && agg.mode && aggregateModesForKind(kind).includes(agg.mode);
-              write({
-                ...rec,
-                aggregate: { mode: keep ? agg.mode : 'count', ...(field ? { field } : {}) },
-              } as ValueExpression);
-            },
-          }
-        : undefined,
+      field:
+        elementsAt && columns.length
+          ? {
+              value: agg.field,
+              options: columns,
+              // A new column may not take the current mode: count of rows is always valid.
+              set: (field) => {
+                const kind = columnNamed(field)?.kind;
+                const keep = kind && agg.mode && aggregateModesForKind(kind).includes(agg.mode);
+                write({
+                  ...rec,
+                  aggregate: { mode: keep ? agg.mode : 'count', ...(field ? { field } : {}) },
+                } as ValueExpression);
+              },
+            }
+          : undefined,
     };
   }
 

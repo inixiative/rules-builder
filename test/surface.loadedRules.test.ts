@@ -71,10 +71,10 @@ const build = (
   const fields: BuilderField[] = describeScopeFields(viewRoot(at), surfaceOpts);
   return buildRoot(rule, at, fields, 4, onCommit, { surfaceOpts });
 };
-const buildValue = (value: ValueExpression) =>
+const buildValue = (value: ValueExpression, at: LensView = view) =>
   buildValueExpressionRoot(value, {
-    view,
-    fields: describeScopeFields(viewRoot(view)),
+    view: at,
+    fields: describeScopeFields(viewRoot(at)),
     commit: () => {},
   });
 const values = (options: readonly { value: string }[] | undefined) => options?.map((o) => o.value);
@@ -151,6 +151,32 @@ describe('a saved rule on a column of a related row, where no facet offers it', 
     expect(values(node.window?.primarySort.options)).toEqual(['id', 'total', 'account.age']);
   });
 
+  test('is an option of each sort by it', () => {
+    const orderBy = [{ field: 'account.age' }, { field: 'account.balance' }];
+    const node = build({
+      field: 'orders',
+      arrayOperator: 'any',
+      condition: { all: [] },
+      orderBy,
+    } as Condition) as ArrayNode;
+    expect(values(node.window?.orderByOptions)).toEqual([
+      'id',
+      'total',
+      'account.age',
+      'account.balance',
+    ]);
+  });
+
+  test('is an option of a value where the rows of its list show no column', () => {
+    const maps = structuredClone({ app });
+    const picks: string[] = [];
+    const relations = { orders: { picks, relations: { account: { picks: ['balance'] } } } };
+    const joined = resolve({ ...source, maps, narrowing: { root: { relations } } });
+    const value = { field: 'orders', aggregate: { mode: 'sum', field: 'account.balance' } };
+    const node = buildValue(value as ValueExpression, joined) as AggregateValueNode;
+    expect(values(node.field?.options)).toEqual(['account.balance']);
+  });
+
   test('is an option of the value that reads it, as is the mode it is read by', () => {
     const source = buildValue({ path: 'account["age"]' }) as SourceValueNode;
     expect(values(source.sourcePath?.options)).toContain('account["age"]');
@@ -159,7 +185,12 @@ describe('a saved rule on a column of a related row, where no facet offers it', 
       aggregate: { mode: 'sum', field: 'account.balance' },
     }) as AggregateValueNode;
     expect(values(sum.field?.options)).toEqual(['id', 'total', 'account.balance']);
-    expect(values(sum.mode.options)).toContain('sum');
+    expect(values(sum.mode.options)).toContain('avg');
+    const belowJson = buildValue({
+      field: 'account.orders',
+      aggregate: { mode: 'sum', field: 'account.meta.score' },
+    }) as AggregateValueNode;
+    expect(values(belowJson.mode.options)).toEqual(['count', 'sum']);
   });
 
   test('is an option once beside a facet over the same list', () => {
@@ -176,6 +207,13 @@ describe('a saved rule on a column of a related row, where no facet offers it', 
       const node = build({ field, operator: 'equals', value: 3 }) as LeafNode;
       expect(node.field?.valid).toBe(false);
       expect(node.operator?.options).toEqual([]);
+    }
+  });
+
+  test('is invalid as an aggregate over a single row, which `check()` throws on', () => {
+    for (const aggregate of [{ mode: 'sum' }, { mode: 'sum', field: 'age' }]) {
+      const rule = { field: 'account', aggregate, operator: 'greaterThan', value: 0 } as Condition;
+      expect(build(rule).valid).toBe(false);
     }
   });
 

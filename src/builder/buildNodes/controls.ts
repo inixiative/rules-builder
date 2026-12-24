@@ -114,17 +114,16 @@ export type AggregateControl = {
   modeOptions: PickOption<AggregateMode>[];
   /** Picker over the RELATED model's columns the mode reads (json-rules `aggregateModesForKind`,
    *  which includes `Json` for `sum` / `avg`), and the one the rule names where it is not among
-   *  them. For `sum` / `avg`, each column but that one carries `compilesToPrisma`, and
-   *  `compilesToPrisma` here is the selected column's (`false` = a `Json` one, not compiled by
-   *  `toPrisma()`); absent for `pick`. */
+   *  them. */
   field: {
     value?: string;
     options: PickOption[];
     set: (name: string) => void;
     /** False when no column is selected or the mode does not read it. */
     valid: boolean;
-    /** False when the selected `sum` / `avg` column does not compile to Prisma (e.g. a `Json`
-     *  column — supported by `check()` and `toSql()`). Absent for `pick`. */
+    /** The selected column's own `compilesToPrisma`: `false` for a `Json` one, which `check()` and
+     *  `toSql()` read. A column that is an option only because the rule names it has none, and
+     *  under `targets` the node's `valid` answers for it. Absent for `pick`. */
     compilesToPrisma?: boolean;
   };
   /** The comparison, of json-rules `getAggregateOperators` for the mode: a pick of one value

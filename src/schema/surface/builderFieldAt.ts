@@ -4,7 +4,8 @@ import { makeFieldDescriber } from './makeFieldDescriber';
 import type { SurfaceOptions } from './surfaceOptions';
 import type { ViewAt } from './view';
 
-/** The field a path ends on (`account.age`, `account["age"]`), named by the whole path. */
+/** The field a path ends on (`account.age`, `account["age"]`), named by the whole path. None past a
+ *  list. */
 export const builderFieldAt = (
   scope: ViewAt,
   path: string,
