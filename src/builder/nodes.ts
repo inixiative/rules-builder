@@ -1,6 +1,6 @@
 import type { Condition } from '@inixiative/json-rules';
 import { groupOperator } from '../core/tree';
-import type { BuilderField } from '../schema/surface';
+import { type BuilderField, operandClass } from '../schema/surface';
 
 export const isGroupNode = (n: Condition): boolean => groupOperator(n) !== undefined;
 
@@ -37,7 +37,14 @@ export const ruleForField = (field: BuilderField, keepId?: string): Condition =>
   if (field.isList) return { field: field.name, arrayOperator: 'notEmpty', ...id } as Condition;
   const first = firstOperator(field);
   if (!first) return { field: field.name, operator: 'equals', value: '', ...id } as Condition;
-  return { field: field.name, [first.key]: first.op, value: '', ...id } as Condition;
+  const takesOperand =
+    operandClass(first.op, first.key === 'dateOperator' ? 'date' : 'field') !== 'none';
+  return {
+    field: field.name,
+    [first.key]: first.op,
+    ...(takesOperand ? { value: '' } : {}),
+    ...id,
+  } as Condition;
 };
 
 export const defaultRule = (fields: BuilderField[]): Condition => {

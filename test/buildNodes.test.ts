@@ -291,6 +291,22 @@ describe('buildRoot — Json sub-path leaves are open-ended', () => {
     expect(ops).toEqual(['isEmpty', 'notEmpty', 'exists', 'notExists']);
   });
 
+  test('picking a Json column starts on an operator that takes no value, and writes none', () => {
+    let committed: Condition | undefined;
+    const leaf = buildRoot(
+      { field: 'metadata.theme', operator: 'equals', value: 'dark' },
+      jsonLens,
+      jsonFields,
+      4,
+      (next) => {
+        committed = next;
+      },
+    ) as LeafNode;
+    leaf.field?.set('metadata');
+    expect(committed).toEqual({ field: 'metadata', operator: 'isEmpty' });
+    expect(jsonLeaf(committed as Condition).valid).toBe(true);
+  });
+
   test('a sub-path leaf ignores the column value set (no options, no kind, always valid)', () => {
     const leaf = jsonLeaf({ field: 'metadata.theme', operator: 'equals', value: 'whatever' });
     expect(leaf.value?.options).toBeUndefined();
