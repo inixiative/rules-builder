@@ -346,6 +346,10 @@ Trace one schema declaration from Prisma to a rendered dropdown and back to runt
 
 `v0.42.0`: 7,953 lines (316 KB) of production TypeScript across 44 files in `src/`; 11,538 lines (433 KB) across 48 test files (568 tests, 1,807 assertions).
 
+## Contributing
+
+Contributions are welcome. Read the [contributing guide](https://github.com/inixiative/.github/blob/main/CONTRIBUTING.md) before you open a pull request. Aron Greenspan and the inixiative project own all inixiative work, and merged contributions become theirs under the contributor agreement.
+
 ## License
 
 MIT
