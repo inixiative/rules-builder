@@ -61,6 +61,7 @@ export const buildLeaf = (
   const localName = located?.name;
   let field = pinField(
     frameFields.find((f) => f.name === localName),
+    fieldName ?? '',
     axisSiblings(ctx.root, path),
   );
   let baseName = fieldName;

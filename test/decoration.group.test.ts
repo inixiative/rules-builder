@@ -135,6 +135,18 @@ describe('sibling-derived pin — surface axes narrow the value picker', () => {
     expect(leaf.value?.options?.map((o) => o.value)).toEqual(['Retail']);
   });
 
+  test('the current row named with `$.` pins as a bare name does', () => {
+    const cond = eavBlock([
+      { field: 'source', operator: 'equals', value: 'HubSpot' },
+      { field: '$.value', operator: 'equals', value: '' },
+    ]);
+    const leaf = valueLeafOf(
+      buildRoot(cond, lens, fields, 4, () => {}),
+      1,
+    );
+    expect(leaf.value?.options?.map((o) => o.value)).toEqual(['Retail']);
+  });
+
   test('no axis sibling → the full sectioned set, ungrouped options included', () => {
     const cond = eavBlock([{ field: 'value', operator: 'equals', value: '' }]);
     const leaf = valueLeafOf(
@@ -293,5 +305,62 @@ describe('facet selectors — decoration-declared inner rows', () => {
       .children[0] as ArrayNode;
     expect(arr.hoist?.label).toBe('Salesforce');
     expect(arr.selectors).toEqual([{ field: 'key', label: 'Field', anyLabel: 'Any field' }]);
+  });
+});
+
+// Read through a relation, the field and its axes sit on the related row: `definition.uuid` is cut
+// by `definition.source`, never by a `source` of the row that points at it.
+describe('a grouped field read through a relation', () => {
+  const definitionMaps: Record<string, FieldMap> = {
+    app: {
+      models: {
+        Attribute: {
+          fields: {
+            source: { kind: 'scalar', type: 'String' },
+            definition: { kind: 'object', type: 'Definition' },
+          },
+        },
+        Definition: {
+          fields: {
+            source: { kind: 'scalar', type: 'String' },
+            uuid: {
+              kind: 'scalar',
+              type: 'String',
+              groupBy: ['source'],
+              options: [
+                { value: 'crm-tier', groups: ['crm'] },
+                { value: 'survey-tier', groups: ['survey'] },
+              ],
+            },
+          },
+        },
+      },
+    },
+  };
+  const attributes = resolve(
+    withAllRelations({ maps: definitionMaps, mapName: 'app', model: 'Attribute' }),
+  );
+  const uuidOptions = (pointingRow: Condition[], relatedRow: Condition[]) => {
+    const uuid: Condition = { field: 'definition.uuid', operator: 'equals', value: '' };
+    const root = buildRoot(
+      { all: [{ all: [...relatedRow, uuid] }, ...pointingRow] },
+      attributes,
+      describeScopeFields(viewRoot(attributes)),
+      4,
+      () => {},
+      { decoration: { facets: [{ path: 'definition', label: 'Definition' }] } },
+    ) as GroupNode;
+    const leaf = (root.children[0] as GroupNode).children[relatedRow.length] as LeafNode;
+    return leaf.value?.options?.map((o) => o.value);
+  };
+
+  test('is cut by an axis on the related row', () => {
+    const crm: Condition = { field: 'definition.source', operator: 'equals', value: 'crm' };
+    expect(uuidOptions([], [crm])).toEqual(['crm-tier']);
+  });
+
+  test("is not cut by the pointing row's column of the same name", () => {
+    const crm: Condition = { field: 'source', operator: 'equals', value: 'crm' };
+    expect(uuidOptions([crm], [])).toEqual(['crm-tier', 'survey-tier']);
   });
 });

@@ -22,6 +22,7 @@ import {
   setNode,
 } from '../core/tree';
 import type { Decor, DecorationLabels } from './decor';
+import { partitionOptions } from './partition';
 import {
   anchorPathOf,
   type BuilderField,
@@ -580,43 +581,6 @@ const resolveTypedValue = (scope: ViewAt, facet: Facet): ResolvedTypedValue | un
 const matchesValueField = (field: string, name: string): boolean =>
   field === name || field.startsWith(`${name}.`);
 
-const pinEntryOptions = (
-  entry: FieldMapEntry,
-  selectorField: string,
-  siblings: Condition[],
-): NonNullable<FieldMapEntry['options']> => {
-  const options = entry.options ?? [];
-  if (!entry.groupBy?.length || !options.length) return options;
-  const prefix = selectorField.includes('.')
-    ? `${selectorField.slice(0, selectorField.lastIndexOf('.'))}.`
-    : '';
-  const constraints = new Map<number, Set<string>>();
-  for (const sibling of siblings) {
-    if (!sibling || typeof sibling !== 'object') continue;
-    const r = sibling as { field?: unknown; operator?: string; value?: unknown };
-    if (typeof r.field !== 'string' || r.value === undefined || r.value === '') continue;
-    let axis = entry.groupBy.indexOf(r.field);
-    if (axis < 0 && prefix && r.field.startsWith(prefix))
-      axis = entry.groupBy.indexOf(r.field.slice(prefix.length));
-    if (axis < 0) continue;
-    const keys =
-      r.operator === 'equals'
-        ? new Set([String(r.value)])
-        : r.operator === 'in' && Array.isArray(r.value)
-          ? new Set(r.value.map(String))
-          : undefined;
-    if (!keys) continue;
-    const prev = constraints.get(axis);
-    constraints.set(axis, prev ? new Set([...prev].filter((k) => keys.has(k))) : keys);
-  }
-  if (!constraints.size) return options;
-  return options.filter(
-    (o) =>
-      o.groups !== undefined &&
-      [...constraints].every(([i, keys]) => o.groups?.[i] !== undefined && keys.has(o.groups[i])),
-  );
-};
-
 const activeTypedValueField = (
   tv: ResolvedTypedValue,
   facet: Facet,
@@ -635,9 +599,12 @@ const activeTypedValueField = (
     const axis = entry?.groupBy?.indexOf(tv.keyBy) ?? -1;
     if (axis < 0 || !entry) continue;
     const siblings = conds.filter((c) => c !== clause);
-    const option = pinEntryOptions(entry, selector.field, siblings).find(
-      (o) => String(o.value) === String(clause.value),
-    );
+    const option = partitionOptions(
+      entry.options ?? [],
+      selector.field,
+      entry.groupBy ?? [],
+      siblings,
+    ).find((o) => String(o.value) === String(clause.value));
     const key = option?.groups?.[axis];
     const mapped = key !== undefined && Object.hasOwn(tv.types, key) ? tv.types[key] : undefined;
     if (mapped) return mapped;
