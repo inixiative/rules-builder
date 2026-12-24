@@ -9,13 +9,16 @@ export const leafFieldControl = (site: NodeSite, column: LeafColumn): FieldContr
   const { name, subPath, field } = column;
   return {
     value: name,
-    options: scopeFieldOptions(site.scope),
+    options: scopeFieldOptions(site.scope, site.ctx),
     set: (picked) => commitRuleForField(site, picked),
     valid: field !== undefined,
     acceptsSubPath: field?.acceptsSubPath,
     subPath,
     setSubPath: field?.acceptsSubPath
-      ? (sub) => commitNode(site, { ...(site.node as Rec), field: sub ? `${name}.${sub}` : name })
+      ? (sub) => {
+          const separator = !sub || sub.startsWith('[') ? '' : '.';
+          commitNode(site, { ...(site.node as Rec), field: `${name}${separator}${sub}` });
+        }
       : undefined,
   };
 };

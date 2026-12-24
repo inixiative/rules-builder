@@ -10,7 +10,7 @@ export const valueOptionsOf = (field: BuilderField | undefined): PickOption[] | 
   field?.options
     ? field.options.map((o) => ({
         value: o.value,
-        label: own(field.enumLabels, o.value) ?? o.label ?? o.value,
+        label: o.label ?? o.value,
         groups: o.groups,
       }))
     : field?.enumValues?.map((v) => ({ value: v, label: own(field.enumLabels, v) ?? v }));

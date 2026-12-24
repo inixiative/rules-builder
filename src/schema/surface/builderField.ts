@@ -23,8 +23,8 @@ export type BuilderField = {
   /** False for a hoist *resolver* field — present only so a seeded array node's
    *  dotted `field` resolves its relation, never offered in the picker. */
   selectable?: boolean;
-  /** The surface's option set verbatim — a grouped source's options carry their
-   *  partition keys in `groups` (index-aligned with `groupBy`). `enumValues`/
+  /** The surface's option set, each under the label the decoration gives its value, if any — a
+   *  grouped source's options carry their partition keys in `groups` (index-aligned with `groupBy`). `enumValues`/
    *  `enumLabels` stay the flattened view for renderers that don't partition. */
   options?: readonly SourceOption[];
   /** The source's partition axes (dotted paths on this model, json-rules 2.18) —

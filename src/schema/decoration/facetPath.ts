@@ -10,8 +10,7 @@ export type CollectionResolved = {
   kind: 'collection';
   listField: string;
   listPath: string;
-  /** The model its elements belong to, and the visit they are read at. */
-  target: { mapName: string; modelName: string };
+  /** The visit the list's elements are read at. */
   targetAt: ViewAt;
   /** The value its rows compare, dotted from the elements. */
   elementLeaf?: string;
@@ -40,14 +39,13 @@ export const resolvePath = (scope: ViewAt, path: string | undefined): Resolved |
     if (!target) return isEnd && !entry.isList ? { kind: 'leaf', path, entry } : undefined;
     at = viewAt(at, name);
     if (!entry.isList) continue;
-    const elementLeaf = names.slice(i + 1).join('.') || undefined;
+    const elementLeaf = isEnd ? undefined : names.slice(i + 1).join('.');
     const element = resolvePath(at, elementLeaf);
-    if (elementLeaf && (!element || element.kind === 'branch')) return undefined;
+    if (!isEnd && (!element || element.kind === 'branch')) return undefined;
     return {
       kind: 'collection',
       listField: name,
       listPath: names.slice(0, i + 1).join('.'),
-      target,
       targetAt: at,
       elementLeaf,
       inner: element?.kind === 'collection' ? element : undefined,
@@ -69,10 +67,3 @@ export const isDirectCollection = (
 /** One for each list a path crosses, outermost first. */
 export const collectionsOf = (resolved: Resolved | undefined): CollectionResolved[] =>
   resolved?.kind === 'collection' ? [resolved, ...collectionsOf(resolved.inner)] : [];
-
-/** The list a path ends on. `undefined` where it ends on anything else. */
-export const listAt = (scope: ViewAt, path: string | undefined): CollectionResolved | undefined => {
-  const lists = collectionsOf(resolvePath(scope, path));
-  const pathOfLists = lists.map(({ listPath }) => listPath).join('.');
-  return pathOfLists === path ? lists.at(-1) : undefined;
-};

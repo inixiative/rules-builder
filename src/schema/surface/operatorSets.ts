@@ -4,6 +4,7 @@ import {
   type FieldKind,
   getArrayOperators,
   getOperatorsForKind,
+  getValueShape,
   type Positive,
   type RuleTarget,
 } from '@inixiative/json-rules';
@@ -60,3 +61,7 @@ export const genericOperators = ({ targets, positive }: SurfaceOptions): Operato
  *  on a missing list. */
 export const arrayOperators = ({ targets, positive }: SurfaceOptions): ArrayOperator[] =>
   positive ? [] : onEveryTarget(targets, getArrayOperators);
+
+/** Those of a list of plain values, which has no elements to read: `empty` and `notEmpty`. */
+export const presenceOperators = (opts: SurfaceOptions): ArrayOperator[] =>
+  arrayOperators(opts).filter((operator) => getValueShape(operator, 'array') === 'none');

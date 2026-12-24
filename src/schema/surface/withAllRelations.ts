@@ -1,3 +1,4 @@
+import { own } from '@inixiative/field-map';
 import {
   createLens,
   type LensModelEntry,
@@ -23,7 +24,7 @@ const turnOn = (node: ModelNarrowing, spelled: ModelNarrowing['relations']): Mod
   if (!spelled || Object.keys(spelled).length === 0) return node;
   const relations: Record<string, ModelNarrowing> = { ...node.relations };
   for (const [name, child] of Object.entries(spelled))
-    relations[name] = turnOn(relations[name] ?? {}, child.relations);
+    relations[name] = turnOn(own(relations, name) ?? {}, child.relations);
   return { ...node, relations };
 };
 

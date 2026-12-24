@@ -19,7 +19,7 @@ export const arrayFieldControl = (
   const rec = site.node as Rec;
   return {
     value: name,
-    options: scopeFieldOptions(site.scope),
+    options: scopeFieldOptions(site.scope, site.ctx),
     set: (picked) => {
       const next = locateField(picked, site.scope)?.field;
       if (!isAggregateNode(site.node) || !next?.isList || !next.relation)
