@@ -58,7 +58,7 @@ export const resolvePath = (scope: ViewAt, path: string | undefined): Resolved |
 export const resolveFacet = (scope: ViewAt, facet: Facet): Resolved | undefined =>
   isPreset(facet) ? undefined : resolvePath(scope, facet.path);
 
-/** A collection over one list whose rows compare a column of the elements themselves. */
+/** A collection over one list, for a path that ends on it or on a column of its own elements. */
 export const isDirectCollection = (
   resolved: Resolved | undefined,
 ): resolved is CollectionResolved =>

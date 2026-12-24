@@ -1,8 +1,8 @@
-import type { Condition } from '@inixiative/json-rules';
-import { combinations, isEqual, isSubsetWith } from 'es-toolkit';
+import { type AggregateRule, type Condition, readScopeRef } from '@inixiative/json-rules';
+import { combinations, compact, isEqual, isSubsetWith } from 'es-toolkit';
 import { getNode, type RulePath } from '../../core/tree';
 import { isOffered } from '../isOffered';
-import type { ViewAt } from '../surface';
+import { type ViewAt, viewAt } from '../surface';
 import { builderFieldAt } from './builderFieldAt';
 import { canonicalKey } from './canonical';
 import { facetId } from './facetId';
@@ -11,21 +11,28 @@ import { fillSlots, fillSlotsFrom, presetSeed, templateOf, variableSlots } from 
 import type { Facet } from './types';
 
 const ruleAt = (template: Condition, path: RulePath) =>
-  getNode(template, path) as { field?: string; aggregate?: unknown };
+  getNode(template, path) as Partial<Pick<AggregateRule, 'field' | 'aggregate'>>;
 
-/** The values the field of the rule at `path` offers where that rule stands, its fetched ones
- *  included, which the lens does not know. `undefined` where it offers any. */
+/** The values offered by the column the rule at `path` compares, its fetched ones included, which the
+ *  lens does not know. `undefined` where it offers any. */
 const offeredAt = (
   scope: ViewAt,
   template: Condition,
   path: RulePath,
 ): readonly string[] | undefined => {
-  const lists = path.flatMap((segment, i) =>
-    segment === 'condition' || segment === 'filter' ? ruleAt(template, path.slice(0, i)).field : [],
+  const scopes = path.reduce<ViewAt[]>(
+    (around, segment, i) => {
+      if (segment !== 'condition' && segment !== 'filter') return around;
+      const list = readScopeRef(ruleAt(template, path.slice(0, i)).field ?? '', around);
+      return 'scope' in list ? around.concat(viewAt(list.scope, list.path)) : around;
+    },
+    [scope],
   );
-  const { field, aggregate } = ruleAt(template, path);
-  if (aggregate !== undefined) return undefined;
-  return builderFieldAt(scope, [...lists, field].join('.'))?.enumValues;
+  const { field = '', aggregate } = ruleAt(template, path);
+  const named = readScopeRef(field, scopes);
+  if ('outOfBounds' in named || (aggregate && aggregate.mode !== 'pick')) return undefined;
+  const column = compact([named.path, aggregate?.field]).join('.');
+  return builderFieldAt(named.scope, column)?.enumValues;
 };
 
 export const nameOf = (facet: Facet): string => facet.label ?? facetId(facet);
@@ -35,12 +42,9 @@ export const nameOf = (facet: Facet): string => facet.label ?? facetId(facet);
 export const presetViolations = (scope: ViewAt, preset: Facet): string[] => {
   const name = nameOf(preset);
   const violations: string[] = [];
-  if (preset.selectors?.length)
-    violations.push(`preset '${name}' cannot carry 'selectors' — its editable slots are variables`);
-  if (preset.typedValue)
-    violations.push(
-      `preset '${name}' cannot carry 'typedValue' — 'typedValue' applies only to single-hop collection facets`,
-    );
+  const carried = [preset.selectors?.length && 'selectors', preset.typedValue && 'typedValue'];
+  for (const key of compact(carried))
+    violations.push(`preset '${name}' cannot carry '${key}' — its editable slots are variables`);
   if (!isAdmittedAt(scope, presetSeed(preset)))
     violations.push(`preset '${name}' is not a valid rule against the lens`);
 

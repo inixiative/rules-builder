@@ -11,6 +11,7 @@ import {
   describeFacets,
   type Facet,
   leadingIdentityCount,
+  writeSelectorClause,
 } from '../src/schema/decoration';
 import { describeScopeFields, resolve, viewRoot, withAllRelations } from '../src/schema/surface';
 
@@ -59,6 +60,11 @@ describe('a pick in a rule built by hand', () => {
     const block: Condition = { all: [q1, rows, q1] };
     const node = { field: 'surveys', arrayOperator: 'any', condition: block } as Condition;
     expect(leadingIdentityCount(viewRoot(lens), surveys, node)).toBe(1);
+  });
+
+  test('takes the place of the one a condition saved without a group is', () => {
+    const [q1, q2] = [is('question', 'Q1'), is('question', 'Q2')];
+    expect(writeSelectorClause(surveys, q1, 'question', 'Q2')).toEqual({ all: [q2, { all: [] }] });
   });
 
   test('leaves the rule the facet its fixed where makes it, wherever that stands', () => {

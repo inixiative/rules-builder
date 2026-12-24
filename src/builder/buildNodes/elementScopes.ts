@@ -45,6 +45,7 @@ export const elementScopesOf = (
     at,
     fields: partition(withFacetsFirst(offered, readable), (f) => f.name === valueField).flat(),
     decoration: recognizedDecoration,
+    isInPreset: scope.isInPreset,
     ancestors: [...scope.ancestors, scope],
   });
   return {

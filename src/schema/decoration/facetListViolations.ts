@@ -22,7 +22,7 @@ const typedValueViolations = (scope: ViewAt, facet: Facet): string[] => {
   const resolved = resolvePath(scope, path);
   if (!isDirectCollection(resolved))
     return [
-      `facet '${path}' 'typedValue' applies only to single-hop collection facets with a direct element value field`,
+      `facet '${path}' 'typedValue' applies only to a path over one list that ends on it or on a column of its own elements`,
     ];
   const columns = describeScopeFields(resolved.targetAt).filter(isValueColumn);
   const unknown = Object.entries(typedValue.types).filter(
@@ -68,7 +68,7 @@ const pathFacetViolations = (scope: ViewAt, facet: Facet): string[] => {
   const violations = typedValueViolations(scope, facet);
   if (resolved.kind === 'leaf' && (where || defaultWhere))
     violations.push(
-      `leaf facet '${path}' cannot carry 'where'/'defaultWhere' — those are collection concepts`,
+      `leaf facet '${path}' cannot carry 'where'/'defaultWhere' — a leaf is one rule, with no clauses of its own`,
     );
   if (resolved.kind !== 'leaf') violations.push(...clauseViolations(scope, facet, resolved));
   const crossed = collectionsOf(resolved).length;

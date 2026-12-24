@@ -81,6 +81,13 @@ test("a facet's kind offers no operator its column refuses", () => {
   }
 });
 
+test("a facet's kind has all its operators on a Json column, which holds any", () => {
+  const operatorsOf = (kind: Facet['kind']) =>
+    facetElementLeaf(viewRoot(lens), { path: 'orders.meta', kind })?.operators;
+  expect(operatorsOf('Int')?.field).toContain('greaterThan');
+  expect(operatorsOf('DateTime')?.date).toContain('before');
+});
+
 describe('what goes with a path is a rule the lens admits', () => {
   test('a selector is on a value field, a Json one included', () => {
     const selectors = ['code', 'region.code', 'meta.color'].map((field) => ({ field }));
@@ -93,6 +100,7 @@ describe('what goes with a path is a rule the lens admits', () => {
     ['orders', 'region'],
     ['orders', 'items.sku'],
     ['account', 'tier'],
+    ['account', 'name'],
     ['account', 'account.contracts.status'],
   ])('for %s, a selector on %s is reported', (path, field) => {
     expect(violationsOf({ path, selectors: [{ field }] })).toEqual([
@@ -200,4 +208,54 @@ test('models are looked up by the keys a decoration has', () => {
   expect(validateDecoration(lens, { facets: [], models })).toEqual([
     "models['app:Order:x'] does not bind to any model in the lens",
   ]);
+});
+
+test('a facet list two models share is checked for each', () => {
+  const shared: Facet[] = [{ path: 'code' }];
+  const models = { Order: shared, Item: shared, Ghost: shared };
+  expect(validateDecoration(lens, { facets: [], models })).toEqual([
+    "models['Item'] @ app:Item (User.orders.items): facet 'code' does not resolve against the lens",
+    "models['Ghost'] does not bind to any model in the lens",
+  ]);
+});
+
+describe('an option of a preset is one its column offers', () => {
+  const fetched = resolve(source, {
+    sourceValues: [
+      { path: 'User', mapName: 'app', model: 'User', field: 'name', options: [{ value: 'Ann' }] },
+      {
+        path: 'User.orders',
+        mapName: 'app',
+        model: 'Order',
+        field: 'code',
+        options: [{ value: 'Ann' }],
+      },
+    ],
+  });
+  const rule = (field: string, option: string) => ({
+    field,
+    operator: 'equals',
+    variable: { options: [option] },
+  });
+  const someOrder = (condition: object) => ({ field: 'orders', arrayOperator: 'any', condition });
+  const picked = (option: string) => ({
+    ...rule('orders', option),
+    aggregate: { mode: 'pick', field: 'code' },
+    take: 1,
+  });
+
+  test.each([
+    ['of the rule itself', (option: string) => rule('$.name', option)],
+    ["of the list's elements", (option: string) => someOrder(rule('code', option))],
+    ['of the elements, by scope', (option: string) => someOrder(rule('$.code', option))],
+    ['of the scope around the list', (option: string) => someOrder(rule('$$.name', option))],
+    ['of the element an aggregate picks', picked],
+  ])('%s', (_, conditionOf) => {
+    const validate = (option: string) => {
+      const condition = conditionOf(option) as Facet['condition'];
+      return validateDecoration(fetched, { facets: [{ label: 'P', condition }] });
+    };
+    expect(validate('Ann')).toEqual([]);
+    expect(validate('nobody')).toHaveLength(1);
+  });
 });

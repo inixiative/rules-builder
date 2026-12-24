@@ -41,8 +41,8 @@ const matchAmong = (scope: ViewAt, facets: Facet[], node: Condition): Facet | un
  *
  * A node may carry `__facetId`, the session's own stamp ({@link stampFacetIds}): `null` for one the
  * user detached, which is no facet, or the id of the facet it was. That decides which facet a node
- * is where it could be several. It never makes one of a node that has stopped being it, so an edit
- * that removes what the facet stands on shows as one.
+ * is where it could be several. A node that has stopped being that one is another facet, or none, so
+ * an edit that removes what the facet stands on shows.
  */
 export const matchFacet = (
   scope: ViewAt,

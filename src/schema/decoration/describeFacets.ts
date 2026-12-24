@@ -1,5 +1,5 @@
 import type { Condition } from '@inixiative/json-rules';
-import { uniqBy } from 'es-toolkit';
+import { differenceBy, partition, uniqBy } from 'es-toolkit';
 import type { Decor, DecorationLabels } from '../decor';
 import { type BuilderField, describeFieldPath, type SurfaceOptions, type ViewAt } from '../surface';
 import { builderFieldAt } from './builderFieldAt';
@@ -69,7 +69,8 @@ const facetFields = (scope: ViewAt, facet: Facet, opts: SurfaceOptions): Builder
   return [{ ...column, label: facet.label ?? column.label, icon: facet.icon ?? column.icon }];
 };
 
-/** A decoration's facets as builder fields, to offer beside the anchor's own. */
+/** A decoration's facets as builder fields, to offer beside the anchor's own. A field no picker offers
+ *  gives way to a facet of its name, which is the one a pick means. */
 export const describeFacets = (
   scope: ViewAt,
   decoration: Decoration,
@@ -77,5 +78,7 @@ export const describeFacets = (
 ): BuilderField[] => {
   const surfaceOpts = surfaceOptionsWithLabels(decoration.labels, opts);
   const fields = decoration.facets.flatMap((facet) => facetFields(scope, facet, surfaceOpts));
-  return uniqBy(fields, (field) => (field.selectable === false ? field.name : field));
+  const [offered, unoffered] = partition(fields, ({ selectable }) => selectable !== false);
+  const nameOf = ({ name }: BuilderField) => name;
+  return [...offered, ...differenceBy(uniqBy(unoffered, nameOf), offered, nameOf)];
 };

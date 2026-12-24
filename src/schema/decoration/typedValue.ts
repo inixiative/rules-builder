@@ -1,12 +1,17 @@
 import { own } from '@inixiative/field-map';
 import type { Condition } from '@inixiative/json-rules';
-import { isEmptyObject } from 'es-toolkit';
+import { compact, isEmptyObject } from 'es-toolkit';
 import { optionsInPartition } from '../partition';
 import type { ViewAt } from '../surface';
 import { conjoinedClauses } from './clauses';
 import { facetParts } from './facetParts';
 import { isDirectCollection, resolveFacet, resolvePath } from './facetPath';
 import type { Facet, FacetTypedValue } from './types';
+
+/** The element columns that may hold a collection facet's value: its path's own, and one for each
+ *  type. */
+export const valueColumns = ({ typedValue }: Facet, elementLeaf: string | undefined): string[] =>
+  compact([elementLeaf, ...Object.values(typedValue?.types ?? {})]);
 
 /** The value column for the type of the option a selector's `clause` picks, among those the clauses
  *  beside it leave. */

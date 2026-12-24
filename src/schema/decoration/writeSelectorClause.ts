@@ -1,12 +1,13 @@
 import type { Condition } from '@inixiative/json-rules';
 import { groupMeta } from '../../core/decorate';
-import { groupOperator } from '../../core/tree';
+import { asGroupRoot, groupChildren, groupOperator } from '../../core/tree';
 import { conjoinedClauses } from './clauses';
 import { facetParts } from './facetParts';
 import { rowsGroupOf, shapeBlock } from './shapeBlock';
 import type { Facet } from './types';
 
-/** `block` with no clause on the selector's `field`. */
+/** `block` without the clause picked for the selector on `field`. Another clause on that field is a
+ *  row, and stays. */
 const withoutPick = (facet: Facet, block: Condition, field: string): Condition => {
   const { where, selectorClauses, rows } = facetParts(facet, conjoinedClauses(block));
   const kept = selectorClauses.filter((picked) => picked.field !== field);
@@ -25,7 +26,7 @@ const withoutPick = (facet: Facet, block: Condition, field: string): Condition =
  * `null` for no pick. A new pick goes above the rows, never among them, so an `any` the user toggled
  * the rows to still means what it said: `{ any: rows }` becomes `{ all: [pick, { any: rows }] }`.
  *
- * The block is a branch's own group or a collection rule's `condition`. A facet its selectors do not
+ * The block is a branch's own group or an array rule's `condition`. A facet its selectors do not
  * apply to ({@link selectorsApply}) has none to write in.
  */
 export const writeSelectorClause = (
@@ -34,11 +35,12 @@ export const writeSelectorClause = (
   field: string,
   value: unknown,
 ): Condition => {
-  const block = condition ?? { all: [] };
+  const block = asGroupRoot(condition);
   if (value === null) return withoutPick(facet, block, field);
 
   const clause = { field, operator: Array.isArray(value) ? 'in' : 'equals', value } as Condition;
-  if (groupOperator(block) !== 'all') return { all: [clause, rowsGroupOf([block])] };
+  if (groupOperator(block) === 'any')
+    return { ...groupMeta(block), all: [clause, { any: groupChildren(block) }] } as Condition;
   const parts = facetParts(facet, conjoinedClauses(block));
   const others = parts.selectorClauses.filter((picked) => picked.field !== field);
   return shapeBlock(facet, block, { ...parts, selectorClauses: [...others, { field, clause }] });

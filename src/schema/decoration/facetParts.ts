@@ -13,7 +13,8 @@ export type FacetParts = {
   rows: Condition[];
 };
 
-/** A group that ends the block is the rows, even where all of them are on a selector's field. */
+/** The clause left last once the `where` is taken is the rows if it is a group, even where all of them
+ *  are on a selector's field. */
 export const facetParts = (facet: Facet, clauses: Condition[]): FacetParts => {
   const found = claimClauses(whereConditions(facet.where), clauses);
   const { claimed: where, rest } = found ?? { claimed: [], rest: clauses };

@@ -3,7 +3,7 @@ import { groupBy } from 'es-toolkit';
 import { type LensView, type ViewAt, viewAt, viewRoot, visitOf } from '../surface';
 import { facetListViolations } from './facetListViolations';
 import { labelViolations } from './labelViolations';
-import { modelFacets } from './scopedDecoration';
+import { modelFacetsKey } from './scopedDecoration';
 import type { Decoration, Facet } from './types';
 
 /** A visit the lens shows, and whether a list leads to it, which is where an array rule's condition
@@ -28,7 +28,7 @@ const modelFacetViolations = (
   [key, facets]: [string, Facet[]],
 ): string[] => {
   const bound = visits.filter(
-    ({ mapName, model }) => modelFacets(decoration, mapName, model) === facets,
+    ({ mapName, model }) => modelFacetsKey(decoration, mapName, model) === key,
   );
   if (!bound.length) return [`models['${key}'] does not bind to any model in the lens`];
   const offered = bound.filter(({ isElements }) => isElements);
@@ -36,17 +36,12 @@ const modelFacetViolations = (
     return [
       `models['${key}'] is never an element scope — no list relation the lens turns on reaches it`,
     ];
-  const found = offered.flatMap(({ scope, mapName, model }) =>
-    facetListViolations(scope, facets).map((message) => ({
-      message,
-      mapName,
-      model,
-      at: scope.at,
-    })),
+  const found = offered.flatMap((visit) =>
+    facetListViolations(visit.scope, facets).map((message) => ({ message, visit })),
   );
   return Object.entries(groupBy(found, ({ message }) => message)).map(([message, same]) => {
-    const [{ mapName, model }] = same;
-    const paths = same.map(({ at }) => at).join(', ');
+    const { mapName, model } = same[0].visit;
+    const paths = same.map(({ visit }) => visit.scope.at).join(', ');
     return `models['${key}'] @ ${mapName}:${model} (${paths}): ${message}`;
   });
 };

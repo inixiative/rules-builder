@@ -458,7 +458,7 @@ describe('describeFacets / matchFacet — branch facets', () => {
 });
 
 describe('validateDecoration — collision-free guarantee', () => {
-  test('accepts prefix-free facets on the same list', () => {
+  test('accepts facets on the same list, each with a fixed clause of its own', () => {
     const violations = validateDecoration(eav, {
       facets: [
         { path: 'customFields.value', where: { field: 'key', operator: 'equals', value: 'nps' } },

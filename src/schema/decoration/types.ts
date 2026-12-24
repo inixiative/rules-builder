@@ -48,7 +48,7 @@ export type Facet = {
   kind?: FieldKind;
   /** The dropdowns above the rows. For a branch, or a path over one list. */
   selectors?: FacetSelector[];
-  /** For a path to a column of one list's own elements, with selectors. */
+  /** For a path over one list, ending on it or on a column of its own elements, with selectors. */
   typedValue?: FacetTypedValue;
   /** Makes the facet a preset, whose path and what goes with one are not read. */
   condition?: FacetCondition;

@@ -227,3 +227,58 @@ test('a rule whose field is no text is no facet', () => {
   const broken = { all: [{ field: 7, operator: 'equals', value: 1 } as unknown as Condition] };
   expect(labelOf([{ path: 'account', label: 'Account' }], broken)).toBeUndefined();
 });
+
+describe('a rule inside an if', () => {
+  const beside = (field: string) =>
+    ({
+      all: [is('account.tier', 'gold'), { if: is(field, 'x'), then: is(field, 'y') }],
+    }) as Condition;
+
+  test('is one of the rules a branch is told by', () => {
+    const account: Facet = { path: 'account', label: 'Account' };
+    expect(labelOf([account], beside('account.name'))).toBe('Account');
+    expect(labelOf([account], beside('name'))).toBeUndefined();
+  });
+
+  test('is one of the rows a value facet of a list is found by', () => {
+    const rule = { if: is('status', 'paid'), then: is('code', 'x') } as Condition;
+    expect(labelOf([{ path: 'orders.code', label: 'Code' }], someOrder(rule))).toBe('Code');
+  });
+});
+
+test('a branch with a fixed where is none beside a rule on another field', () => {
+  const gold: Facet = { path: 'account', label: 'Gold', where: is('account.tier', 'gold') };
+  const beside = (field: string) => ({ all: [is('account.tier', 'gold'), is(field, 'x')] });
+  expect(labelOf([gold], beside('account.name'))).toBe('Gold');
+  expect(labelOf([gold], beside('name'))).toBeUndefined();
+});
+
+test('a fixed where of a branch may itself be on another field', () => {
+  const ann: Facet = { path: 'account', label: "Ann's", where: is('name', 'Ann') };
+  expect(labelOf([ann], { all: [is('name', 'Ann'), is('account.tier', 'gold')] })).toBe("Ann's");
+});
+
+test('a list rule without a condition reads no value, though its list has the name of one', () => {
+  const nested: FieldMap = {
+    models: {
+      User: { fields: { notes: to('Note', true) } },
+      Note: { fields: { notes: text } },
+    },
+  };
+  const at = viewRoot(
+    resolve(withAllRelations({ maps: { app: nested }, mapName: 'app', model: 'User' })),
+  );
+  const facets = [{ path: 'notes.notes', label: 'Text' }];
+  const node = { field: 'notes', arrayOperator: 'notEmpty' } as Condition;
+  expect(matchFacet(at, { facets }, node)).toBeUndefined();
+});
+
+test('the stamp says which facet a node is where it could be several', () => {
+  const facets: Facet[] = [
+    { path: 'account', label: 'Account' },
+    { path: 'account.region', label: 'Region' },
+  ];
+  const node = { all: [is('account.region.code', 'EU')], __facetId: 'app:User/account' };
+  expect(labelOf(facets, node)).toBe('Account');
+  expect(labelOf(facets, { ...node, __facetId: undefined } as Condition)).toBe('Region');
+});

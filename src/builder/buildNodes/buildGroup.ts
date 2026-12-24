@@ -26,8 +26,8 @@ export const buildGroup = (site: NodeSite): GroupNode => {
   const inside: NodeSite = branch
     ? { ...site, scope: { ...scope, fields: branch.fields, decoration } }
     : siteWithin(site, facet);
-  const block = facet && branch && facetBlockOf(scope.at, facet, node);
-  const hasSelectors = facet && branch && selectorsApply(scope.at, facet);
+  const block = facet && facetBlockOf(scope.at, facet, node);
+  const hasSelectors = facet && selectorsApply(scope.at, facet);
   const hoist = hoistBadge(facet, scope.fields, branch?.prefix ?? '');
 
   const group: GroupNode = {

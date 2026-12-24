@@ -607,11 +607,11 @@ describe('validateDecoration — typedValue', () => {
       ],
     };
     expect(validateDecoration(resolve(source), bad)).toEqual([
-      "facet 'profile.nickname' 'typedValue' applies only to single-hop collection facets with a direct element value field",
-      "facet 'orders.items.value' 'typedValue' applies only to single-hop collection facets with a direct element value field",
-      "facet 'attributes.definition.valueType' 'typedValue' applies only to single-hop collection facets with a direct element value field",
+      "facet 'profile.nickname' 'typedValue' applies only to a path over one list that ends on it or on a column of its own elements",
+      "facet 'orders.items.value' 'typedValue' applies only to a path over one list that ends on it or on a column of its own elements",
+      "facet 'attributes.definition.valueType' 'typedValue' applies only to a path over one list that ends on it or on a column of its own elements",
       "facet 'attributes.value' 'typedValue' requires at least one selector",
-      "preset 'Some preset' cannot carry 'typedValue' — 'typedValue' applies only to single-hop collection facets",
+      "preset 'Some preset' cannot carry 'typedValue' — its editable slots are variables",
     ]);
   });
 });

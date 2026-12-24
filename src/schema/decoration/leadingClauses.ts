@@ -4,15 +4,17 @@ import type { ViewAt } from '../surface';
 import { canonicalKey } from './canonical';
 import { blockOf, conjoinedClauses, whereConditions } from './clauses';
 import { facetParts } from './facetParts';
+import { isPreset } from './preset';
 import { selectorsApply } from './selectorClause';
 import type { Facet } from './types';
 
-/** How many of a matched `node`'s leading clauses are the facet's fixed `where`. A renderer hides
- *  exactly this many. */
+/** How many of a matched `node`'s leading clauses are the facet's fixed `where`: none for a preset,
+ *  whose `where` is not read. A renderer hides exactly this many. */
 export const leadingWhereCount = (facet: Facet, node: Condition): number => {
+  if (isPreset(facet)) return 0;
   const where = whereConditions(facet.where);
   const leading = conjoinedClauses(blockOf(node)).slice(0, where.length);
-  return canonicalKey(leading) === canonicalKey(where) ? where.length : 0;
+  return canonicalKey({ all: leading }) === canonicalKey({ all: where }) ? where.length : 0;
 };
 
 /** {@link leadingWhereCount} and the picked selectors after it: every clause that makes the node

@@ -60,7 +60,7 @@ export type GroupNode = {
   children: BuilderNode[];
   /** True when this group is an authored empty group (`all: []` → always matches, `any: []` →
    *  never matches) that a UI should warn on. False on non-empty groups, on absent/invalid
-   *  sub-condition placeholders, and on canonical faceted groups whose hidden identity rows
+   *  sub-condition placeholders, and on the rows of a facet whose hidden identity clauses
    *  still apply (an empty `any` tail on a facet still warns because it forces `false`). */
   warnWhenEmpty: boolean;
   addRule: () => void;
@@ -87,12 +87,12 @@ export type GroupNode = {
   /** The matched branch facet's declared inner selector rows (mirrors
    *  {@link ArrayNode.selectors}). */
   selectors?: FacetSelector[];
-  /** The canonical selector clauses hoisted out of the rows surface (mirrors
-   *  {@link ArrayNode.selectorClauses}); absent when the group isn't canonical. */
+  /** The picked selector clauses, hoisted out of the rows (mirrors
+   *  {@link ArrayNode.selectorClauses}). */
   selectorClauses?: BuilderNode[];
   /** Create/replace (value) or remove (`null`) the clause for a declared selector
    *  field — writes into the top of the group itself, where branch identity
-   *  lives, preserving the canonical shape and the rows group's operator. */
+   *  lives, keeping the rows in a group with their own operator. */
   setSelectorClause?: (field: string, value: unknown | null) => void;
   remove?: () => void;
 };
@@ -138,15 +138,15 @@ export type ArrayNode = {
    *  inside a source container) — a renderer draws these generically instead of
    *  hardcoding field paths. */
   selectors?: FacetSelector[];
-  /** The canonical selector clauses (at most one per declared selector field),
+  /** The picked selector clauses (at most one per declared selector field),
    *  hoisted OUT of `condition` so the rows toggle can never absorb them. A
    *  renderer's selector dropdowns read and edit through these nodes — usually a
    *  leaf, but a complex selector (an internal OR block, "question is Q1 or Q2")
-   *  surfaces as its own group. Absent when the node isn't in the shape a load puts
-   *  a facet in, as a rule put together by hand need not be. */
+   *  surfaces as its own group. Absent where nothing is picked, and where the node is
+   *  not in the shape a load puts a facet in, as a rule put together by hand need not be. */
   selectorClauses?: BuilderNode[];
   /** Create/replace (value) or remove (`null`) the clause for a declared selector
-   *  field, preserving the canonical shape and the rows group's operator — a new
+   *  field, keeping the rows in a group with their own operator — a new
    *  clause conjoins ABOVE the rows group, never inside it. */
   setSelectorClause?: (field: string, value: unknown | null) => void;
   /** The related model the elements belong to (present for relation lists). */

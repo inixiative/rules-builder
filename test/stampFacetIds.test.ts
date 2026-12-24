@@ -13,6 +13,7 @@ import {
   describeFacets,
   type Facet,
   stampFacetIds,
+  validateDecoration,
 } from '../src/schema/decoration';
 import { describeScopeFields, resolve, viewRoot, withAllRelations } from '../src/schema/surface';
 
@@ -104,7 +105,15 @@ describe('a preset holding a rule in the shape of another facet', () => {
     expect(node.variables?.map(({ value }) => value.current)).toEqual([7]);
   });
 
-  test("hides nothing where it is also what the list's facet holds", () => {
+  test('shows it whatever `where` it was given, which is not read', () => {
+    const preset = { ...presetOf(inShape('orders', { variable: {} })), where: paid };
+    const saved = { all: [inShape('orders', { value: 7 })] };
+    const node = (load(saved, { facets: [preset] }) as GroupNode).children[0] as ArrayNode;
+    expect(node.hoist?.label).toBe('Big buyer');
+    expect(node.variables?.map(({ value }) => value.current)).toEqual([7]);
+  });
+
+  test("leaves the facets inside to be found where it is also what the list's facet holds", () => {
     const rule = some('orders', paid, {
       all: [some('items', { ...over5, field: 'quantity' }, paid)],
     });
@@ -217,7 +226,7 @@ describe('a saved facet with picked selectors', () => {
     expect(rowFieldsOf(list)).toEqual(['buyer.tier', 'buyer.name']);
   });
 
-  test('reads a group that ends the rule as its rows, wherever the fixed clause stands', () => {
+  test('reads a group that is last beside the fixed clause as its rows', () => {
     const tiers = { any: [tier, { ...tier, value: 'silver' }] };
     for (const list of [loaded(paid, tiers), loaded(tiers, paid)]) {
       expect(list.selectorClauses).toBeUndefined();
@@ -262,4 +271,42 @@ describe('a node the builder never shows as a facet', () => {
     expect(list.hoist).toBeUndefined();
     expect(rowFieldsOf(list)).toEqual(['amount', 'status']);
   });
+});
+
+test.each([
+  ['a list', 'orders.total', 'total', (...rules: Condition[]) => some('orders', ...rules)],
+  ['a branch', 'account', 'account.name', (...all: Condition[]) => ({ all })],
+])("%s keeps a fixed clause that is also a facet of a model's own", (_, path, field, ruleOf) => {
+  const bulk = some('items', { ...over5, field: 'quantity' }, paid);
+  const where = path === 'account' ? some('account.contracts', some('orders', bulk)) : bulk;
+  const decoration: Decoration = {
+    facets: [{ path, label: 'Bulk', where }],
+    models: { Order: [{ path: 'items.quantity', label: 'Paid quantity', where: paid }] },
+  };
+  expect(validateDecoration(lens, decoration)).toEqual([]);
+  const saved = ruleOf(where, { all: [{ ...paid, field }] });
+  const node = (load({ all: [saved] }, decoration) as GroupNode).children[0];
+  expect((node as ArrayNode).hoist?.label).toBe('Bulk');
+});
+
+test("a list in a branch still has its model's facets", () => {
+  const contracts = some('account.contracts', { ...over5, field: 'amount' });
+  const decoration: Decoration = {
+    facets: [{ path: 'account', label: 'Account' }],
+    models: { Contract: [{ path: 'amount', label: 'Value' }] },
+  };
+  const { children } = load({ all: [{ all: [contracts] }] }, decoration) as GroupNode;
+  const list = (children[0] as GroupNode).children[0] as ArrayNode;
+  expect((list.condition?.children[0] as LeafNode).hoist?.label).toBe('Value');
+});
+
+test("a variable is called what the facets of its rule's list call its field", () => {
+  const rule = (source: object) =>
+    some('orders', { field: 'buyer.tier', operator: 'equals', ...source } as Condition);
+  const decoration: Decoration = {
+    facets: [{ label: 'Tier', condition: rule({ variable: {} }) as Facet['condition'] }],
+    models: { Order: [{ path: 'buyer.tier', label: 'Buyer tier' }] },
+  };
+  const { children } = load({ all: [rule({ value: 'gold' })] }, decoration) as GroupNode;
+  expect((children[0] as ArrayNode).variables?.map(({ label }) => label)).toEqual(['Buyer tier']);
 });
