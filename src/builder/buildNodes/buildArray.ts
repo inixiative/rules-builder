@@ -18,13 +18,14 @@ import { makeRemove } from './makeRemove';
 import { nodeId } from './nodeId';
 import { commitNode, type NodeSite } from './nodeSite';
 import type { ArrayNode } from './nodeTypes';
+import { siteWithin } from './siteWithin';
 
 export const buildArray = (site: NodeSite): ArrayNode => {
   const { node, path, depth, ctx, scope } = site;
   const rec = node as Rec;
   const facet = facetOf(site);
   const listField = listFieldOf(site);
-  const elements = elementScopesOf(site, listField, facet);
+  const elements = elementScopesOf(siteWithin(site, facet), listField, facet);
   const list: AggregateList = { field: listField.field, elements: elements?.plain };
 
   const aggregate = isAggregateNode(node) ? aggregateControl(site, list) : undefined;

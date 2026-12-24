@@ -142,9 +142,8 @@ export type ArrayNode = {
    *  hoisted OUT of `condition` so the rows toggle can never absorb them. A
    *  renderer's selector dropdowns read and edit through these nodes — usually a
    *  leaf, but a complex selector (an internal OR block, "question is Q1 or Q2")
-   *  surfaces as its own group. Absent when the node isn't in canonical shape (a
-   *  legacy flat tree keeps its clause inside `condition` until ingest
-   *  normalizes it). */
+   *  surfaces as its own group. Absent when the node isn't in the shape a load puts
+   *  a facet in, as a rule put together by hand need not be. */
   selectorClauses?: BuilderNode[];
   /** Create/replace (value) or remove (`null`) the clause for a declared selector
    *  field, preserving the canonical shape and the rows group's operator — a new
@@ -189,6 +188,11 @@ export type IfNode = {
   /** Add an `else` (a blank group), or drop it. */
   addElse?: () => void;
   removeElse?: () => void;
+  /** Set when this node is a **preset**, as they are on an {@link ArrayNode}. */
+  hoist?: HoistBadge;
+  atomic?: boolean;
+  variables?: VariableControl[];
+  facetMode?: FacetModeControl;
   /** Gated as the whole implication, in situ. */
   valid: boolean;
   remove: () => void;

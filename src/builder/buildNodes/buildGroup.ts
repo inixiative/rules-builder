@@ -15,6 +15,7 @@ import { makeGroupRemove } from './makeRemove';
 import type { NodeSite } from './nodeSite';
 import type { GroupNode } from './nodeTypes';
 import { modelLabel } from './scope';
+import { siteWithin } from './siteWithin';
 
 export const buildGroup = (site: NodeSite): GroupNode => {
   const { node, path, ctx, scope } = site;
@@ -24,7 +25,7 @@ export const buildGroup = (site: NodeSite): GroupNode => {
   const decoration = scope.decoration && withoutFacets(scope.decoration);
   const inside: NodeSite = branch
     ? { ...site, scope: { ...scope, fields: branch.fields, decoration } }
-    : site;
+    : siteWithin(site, facet);
   const block = facet && branch && facetBlockOf(scope.at, facet, node);
   const hasSelectors = facet && branch && selectorsApply(scope.at, facet);
   const hoist = hoistBadge(facet, scope.fields, branch?.prefix ?? '');
