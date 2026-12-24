@@ -173,6 +173,16 @@ describe('buildRoot — aggregate nodes', () => {
     expect(windows.map((w) => valid(w, ['toSql']))).toEqual([false, false, false, false]);
   });
 
+  test('an authored window a target refuses is shown, to be seen and dropped', () => {
+    const windowOf = (over: Record<string, unknown>, targets?: SurfaceOptions['targets']) =>
+      (build(aggRule(over), { targets }).children[0] as ArrayNode).window;
+    expect(windowOf({}, ['toSql'])).toBeUndefined();
+    windowOf({ take: 5 }, ['toSql'])?.setTake(undefined);
+    expect((committed as { all: unknown[] }).all[0]).not.toHaveProperty('take');
+    windowOf({ skip: 2 }, ['toPrisma'])?.setSkip(undefined);
+    expect((committed as { all: unknown[] }).all[0]).not.toHaveProperty('skip');
+  });
+
   test('the operator picker offers every aggregate operator, whatever the targets', () => {
     const a = build(aggRule(), { targets: ['toPrisma'] }).children[0] as ArrayNode;
     expect(a.aggregate?.operator.options.map((o) => o.value)).toEqual([

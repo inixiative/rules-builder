@@ -17,13 +17,15 @@ import type { Scope } from './scope';
 import { subSite } from './subSite';
 import { withKey } from './withKey';
 
+const refusesWindow = (site: NodeSite, rule: Rec): boolean =>
+  targetIssues(site, rule as Condition).some((issue) => issue.code.endsWith('_window'));
+
 /** An element rule always takes a window. An aggregate takes one where every target does
- *  (json-rules decides), and keeps one already authored. */
+ *  (json-rules decides), and an authored one a target refuses is shown, to be dropped. */
 const takesWindow = (site: NodeSite): boolean => {
   const rec = site.node as Rec;
-  if (!isAggregateNode(site.node) || rec.filter !== undefined) return true;
-  const filtered = { ...rec, filter: { all: [] } } as Rec as Condition;
-  return !targetIssues(site, filtered).some((issue) => issue.code.endsWith('_window'));
+  if (!isAggregateNode(site.node) || refusesWindow(site, rec)) return true;
+  return !refusesWindow(site, { ...rec, filter: { all: [] } });
 };
 
 const windowControl = (site: NodeSite, elements: Scope, list: AggregateList): WindowControl => {
