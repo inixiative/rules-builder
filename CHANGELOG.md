@@ -2,16 +2,38 @@
 
 ## 0.42.3
 
-`src/builder/buildNodes.ts` (1,781 lines) is now a folder of small files. Exports are unchanged. Splitting it showed eight bugs, all fixed:
+`src/builder/buildNodes.ts` (1,781 lines) is now a folder of small files. Exports are unchanged. Splitting it showed these bugs, all fixed:
 
-- **Removing a rule from an `if` or a `then` threw.** It now leaves a blank group there, as removing the root rule does. A group in either slot has no `remove`, as the root group has none.
-- **Picking a custom field threw when one of its rows was a `true` or `false` literal.**
-- **Picking a `Json` or `Bytes` field made an invalid rule:** it starts on `isEmpty`, which takes no value, and carried an empty one.
-- **An aggregate compared with a path or a binding broke when edited.** A typed value now replaces the path or binding, an operator that takes nothing drops it, and re-pointing the list keeps it. A leaf's typed value replaces a path or a binding too.
-- **A grouped field read through a relation offered every partition's options.** `definition.uuid` is now cut by a clause on `definition.source`, and no longer by one on the pointing row's own `source`.
+Threw:
+
+- **Removing a rule from an `if` or a `then`.** It now leaves a blank group there, as removing the root rule does. A group in either slot has no `remove`, as the root group has none.
+- **Picking a custom field when one of its rows was a `true` or `false` literal.**
+
+Made or kept an invalid rule:
+
+- **Picking a `Json` or `Bytes` field** wrote an empty value beside `isEmpty`, which takes none.
+- **Editing an aggregate compared with a path or a binding.** A typed value now replaces either, an operator that takes nothing drops it, and re-pointing the list keeps it. A leaf's typed value replaces either too.
+- **Editing a rule with `bindOptional` or an `offset`.** `bindOptional` goes with its binding. An `offset` stays until the operator takes none or the comparison goes.
+- **`useRuleBuilder`'s `validate` ignored `positive`**, so it passed rules the builder marked invalid.
+
+Marked a valid rule invalid:
+
+- **An aggregate over a text column read through `coerceType`.** Editing it also dropped the column.
+- **A `Json` path below a related row's column** (`account.meta.theme`).
+
+Offered the wrong things:
+
+- **A filter, a sort and an aggregate's column and condition offered the related model's presets and branch facets**, which they never recognise. They now offer the plain columns, with a leaf facet's label where it has one.
+- **A grouped field read through a relation offered every partition's options.** `definition.uuid` is now cut by a clause on `definition.source`, and no longer by one on the pointing row's own `source`. A clause holding an axis to null cuts nothing.
+- **An enum column of a related row could be compared with a column of another enum.**
 - **A facet's rows that all sat on one relation offered that relation's columns only.**
-- **An `if` rule's `id` changed when the rule above it was removed.**
+
+Lost track of a rule:
+
+- **An `if` rule, and every rule inside one, changed `id` when the rule above it was removed.**
+- **A rule missing its `if` or its `then` was built as a leaf.** It is an `if` with a blank group to fill.
 - **Clearing a branch facet's selector that was not picked** committed an unchanged rule.
+- **A preset with no `label` had a blank badge**, and an enum value named `constructor` had no text label.
 
 ## 0.42.2
 
