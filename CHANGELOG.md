@@ -44,7 +44,7 @@ Offered or passed a facet that makes no valid rule:
 - **A preset that also has a `path` or a `where`,** which are not read, lost its variables' labels or controls, and took that field out of the picker.
 - **A model named `constructor`** had a facet list in every decoration.
 
-For callers: `scopedDecoration` gives a decoration with no facets, not `undefined`, for a model that has none; and `validateDecoration` lists its messages in another order, with those for a collision and a misplaced `typedValue` or `where` reworded.
+For callers: `scopedDecoration` gives a decoration with no facets, not `undefined`, for a model that has none; and `validateDecoration` lists its messages in another order, with those for a collision, a misplaced `typedValue` or `where`, and a preset's bad default reworded.
 
 ## 0.42.3
 
