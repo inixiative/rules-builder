@@ -65,7 +65,7 @@ The builder reads each scope through `LensView.visit(at)`, which resolves visits
 - `viewRoot(view)`: returns the anchor `ViewAt` (`{ view, at: view.model }`).
 - `viewAt(scope, path)`: descends a dotted relation path below `scope`.
 - `visitOf(scope)`: returns the `ViewVisit` (`{ mapName, model, fields }`) at `scope`, or `undefined` if the lens hides that path.
-- `describeScopeFields(scope, opts?)`: returns `BuilderField[]` for one scope, intersected across `opts.targets`, filtered by `opts.positive`, and decorated with `opts.labels` (`DecorationLabels`), `opts.operatorLabels`, and `opts.controlLabels`.
+- `describeScopeFields(scope, opts?)`: returns `BuilderField[]` for one scope, intersected across `opts.targets`, filtered by `opts.positive`, and decorated with `opts.labels` (`DecorationLabels`), `opts.operatorLabels`, and `opts.controlLabels`. Each of a field's `options` carries the label `opts.labels` gives its value. A list of related rows offers every array operator, and a list of plain values `empty` and `notEmpty`.
 - `valueShapeForOperator(operator, family)`: delegates to `@inixiative/json-rules` `getValueShape(operator, family)` where `family` is `'field' | 'date' | 'array'`.
 
 ### Sourced fields (data-backed options)
@@ -116,7 +116,7 @@ Sourced options attach to the visit at their own path: the picker offers them at
 | `source` | `RuleBuilderSource` | Field maps, optional bridges, anchor `mapName` / `model`, and optional `narrowing`. |
 | `sourceValues` | `SourceValues[]` | Optional fetched option sets for sourced fields. |
 | `targets` | `RuleTarget[]` | Compilation targets (`'check'`, `'toPrisma'`, `'toSql'`). Defaults to `['check']`. Intersects offered operators, aggregate modes, path refs, and target validity checks. |
-| `positive` | `false \| 'strict' \| 'guardedExclusions'` | json-rules' `positive` option. `'strict'` offers only positive operators (none that hold on missing values) and marks negated rules, array rules, and implications invalid. `'guardedExclusions'` also offers `notEquals` and `notIn` on the row's own columns; one is valid with a literal value and an `exists` on the same column, both in the rule's outer `all`. |
+| `positive` | `false \| 'strict' \| 'guardedExclusions'` | json-rules' `positive` option. `'strict'` offers only positive operators (none that hold on missing values) and no list, and marks negated rules, array rules, and implications invalid. `'guardedExclusions'` also offers `notEquals` and `notIn` on the row's own columns; one is valid with a literal value and an `exists` on the same column, both in the rule's outer `all`. |
 | `defaultValue` | `Condition` | Uncontrolled initial value read once at mount. Use `key` or `setCondition` to reseed. |
 | `empty` | `Condition` | Scaffold used when `defaultValue` is `undefined` or `setCondition(undefined)` is called. Defaults to `{ all: [] }`. |
 | `onChange` | `(clean: Condition) => void` | Fires after edits with editor metadata stripped and `coerceType` stamped. |
@@ -171,7 +171,7 @@ buildRoot(
 - `id`, `path`, `depth`, `valid`, `remove()`
 - `leafKind`: `'field' | 'boolean'`, plus `setLeafKind('field' | 'boolean')`
 - `literal?`: present when `leafKind === 'boolean'` (`{ value: boolean, set(v), options: PickOption[] }`)
-- `field?` (`FieldControl`): present when `leafKind === 'field'` (`{ value?, options, set(name), valid, acceptsSubPath?, subPath?, setSubPath? }`). When the selected column is `Json`, `acceptsSubPath` is `true` and `setSubPath` composes `base.subPath`.
+- `field?` (`FieldControl`): present when `leafKind === 'field'` (`{ value?, options, set(name), valid, acceptsSubPath?, subPath?, setSubPath? }`). When the selected column is `Json`, `acceptsSubPath` is `true` and `setSubPath` composes `base.subPath` (`meta.color`, `meta["a.b"]`). A loaded rule on a column the picker does not offer (`account.name`, `account["name"]`) is valid where the lens shows the column, and has its operators and value input.
 - `operator?` (`OperatorControl`): `{ value?, options, set(op) }`. Switching operators across incompatible operand classes (scalar vs range vs list vs dateValue vs dateWindow) clears the stale operand; switching within the same class preserves it.
 - `value?` (`ValueControl`): value input descriptor, modes, and options (see [Value rendering and controls](#value-rendering-and-controls)).
 - `hoist?`, `atomic?`, `variables?`, `scopes?` (`ScopeOption[]`, enclosing array-element scopes).

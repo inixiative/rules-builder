@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.42.5
+
+`src/schema/surface.ts` (682 lines) is now a folder of small files. Exports are unchanged. Splitting it showed these bugs, all fixed:
+
+Showed a valid saved rule as one on an unknown field, with no operators and a text input:
+
+- **A rule on a related row's column that no facet offers** (`account.age`), or on a key below its `Json` column (`account.meta.color`).
+- **A rule that names its path in brackets** (`account["age"]`, `meta["a.b"]`). Editing the key keeps the brackets.
+- **An array rule on a list named either way.** Its operators and its condition were missing.
+
+Offered the wrong things, or nothing:
+
+- **A list of plain values had no operators.** It now has `empty` and `notEmpty`.
+- **`positive` offered lists,** though it refuses every rule on one.
+- **One value under two partitions had one label for both.** Each option now has its own partition's, and `BuilderField.options` carry the label the decoration gives.
+- **A facet path that ends on a dot (`account.orders.`)** was offered, and `validateDecoration` did not report it.
+
+Lost a relation:
+
+- **`withAllRelations` dropped a relation named `constructor`** that a later layer spells.
+
+For callers: `lensScopeSurface` with `labels` gives an empty scope, not a `LensRefusal`, when `at` names a column. It did so without `labels` already.
+
 ## 0.42.4
 
 `src/schema/decoration.ts` (1,727 lines) is now a folder of small files. Exports are unchanged. Splitting it showed these bugs, all fixed:
