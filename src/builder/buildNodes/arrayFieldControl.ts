@@ -1,6 +1,6 @@
 import { pick } from 'es-toolkit';
+import { isAggregateNode } from '../../core/nodes';
 import { valueSourceOf } from '../../core/valueSource';
-import { isAggregateNode } from '../nodes';
 import { type AggregateList, aggregateReadingOf } from './aggregateReading';
 import { commitRuleForField } from './commitRuleForField';
 import type { Rec } from './context';

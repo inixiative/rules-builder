@@ -1,5 +1,4 @@
-import { composeNarrowed } from './composeNarrowed';
-import { createView } from './createView';
+import { resolve } from './resolve';
 import type { RuleBuilderSource } from './source';
 import type { LensView } from './view';
 import { withAllRelations } from './withAllRelations';
@@ -10,13 +9,4 @@ import { withAllRelations } from './withAllRelations';
  * reach. What a permission or transition gates is the record itself, not a narrowed lens.
  */
 export const rawView = (source: Omit<RuleBuilderSource, 'narrowing'>): LensView =>
-  createView(
-    composeNarrowed(
-      withAllRelations({
-        maps: source.maps,
-        bridges: source.bridges,
-        mapName: source.mapName,
-        model: source.model,
-      }),
-    ),
-  );
+  resolve(withAllRelations({ ...source, narrowing: undefined }));

@@ -1,4 +1,4 @@
-import { isAggregateNode } from '../nodes';
+import { isAggregateNode } from '../../core/nodes';
 import { aggregateControl } from './aggregateControl';
 import type { AggregateList } from './aggregateReading';
 import { arrayConditionControls } from './arrayConditionControls';

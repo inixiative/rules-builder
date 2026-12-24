@@ -10,7 +10,7 @@ import type { SurfaceOptions } from './surfaceOptions';
  *  json-rules' `describeRule` passes it, and the surface's `positive` gate. */
 export const ruleContextOf = (
   lens: Lens | LensNarrowing,
-  { positive, rowKey }: SurfaceOptions,
+  { positive, rowKey }: SurfaceOptions = {},
 ): Omit<ValidateRuleOptions, 'target'> => {
   const root = getLensRoot(lens);
   return { map: root, mapName: root.mapName, model: root.model, positive, rowKey };

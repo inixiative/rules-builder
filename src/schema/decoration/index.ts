@@ -6,6 +6,7 @@ export type { FacetBlock } from './facetBlock';
 export { facetBlockOf } from './facetBlock';
 export { facetElementLeaf } from './facetElementLeaf';
 export { facetId, scopedFacetId } from './facetId';
+export { listAt } from './facetPath';
 export { leadingIdentityCount, leadingWhereCount } from './leadingClauses';
 export { matchFacet } from './matchFacet';
 export { consumedTopFields, withFacetsFirst } from './pickerFields';

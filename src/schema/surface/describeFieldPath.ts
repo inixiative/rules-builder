@@ -1,8 +1,12 @@
-import { pathSegments, relationTargetOf, walkLensPath } from '@inixiative/json-rules';
+import { relationTargetOf, walkLensPath } from '@inixiative/json-rules';
+import { isUndefined, omitBy, pick } from 'es-toolkit';
 import { type DecorationLabels, hopDecor } from '../decor';
 import type { FieldPathDescription, FieldPathHop, FieldPathSpan } from './fieldPath';
-import { isValidFieldPath } from './pathSyntax';
-import { anchorPathOf, type ViewAt, viewAt, viewRoot, visitOf } from './view';
+import { anchorHopsOf, anchorPathOf, type ViewAt, viewAt, viewRoot, visitOf } from './view';
+
+// Rejects empty paths, leading/trailing dots, consecutive dots, unquoted brackets, and
+// newlines inside quotes while accepting dotted names, bridge segments, and Json bracket keys.
+const VALID_FIELD_PATH = /^[^.[\]]+(?:\.[^.[\]]+|\[(?:\d+|"[^"\r\n]*"|'[^'\r\n]*')\])*$/;
 
 /**
  * Resolve `path` (dotted, from `scope`) through the lens via json-rules' `walkLensPath`,
@@ -20,62 +24,41 @@ export const describeFieldPath = (
   path: string,
   labels?: DecorationLabels,
 ): FieldPathDescription | undefined => {
-  if (!isValidFieldPath(path)) return undefined;
-  if (!visitOf(scope)) return undefined;
-  const scopeAnchorPath = anchorPathOf(scope);
-  const anchorHopOffset = scopeAnchorPath ? pathSegments(scopeAnchorPath).length : 0;
-  const pathFromAnchor = scopeAnchorPath ? `${scopeAnchorPath}.${path}` : path;
-  const walked = walkLensPath(scope.view.lens, pathFromAnchor);
+  if (typeof path !== 'string' || !VALID_FIELD_PATH.test(path) || !visitOf(scope)) return undefined;
+  const walked = walkLensPath(scope.view.lens, anchorPathOf(viewAt(scope, path)));
   if (walked.outcome !== 'resolved') return undefined;
-  if (walked.hops.length <= anchorHopOffset) return undefined;
 
-  const root = viewRoot(scope.view);
-  const hops: FieldPathHop[] = [];
-  const spanStartIndices: number[] = [];
-
-  for (
-    let anchorHopIndex = anchorHopOffset;
-    anchorHopIndex < walked.hops.length;
-    anchorHopIndex++
-  ) {
-    const walkedHop = walked.hops[anchorHopIndex];
-    const hopScopePath = walkedHop.relPath.join('.');
-    const anchorPath = hopScopePath ? `${hopScopePath}.${walkedHop.field}` : walkedHop.field;
-    const hopScope = viewAt(root, hopScopePath);
-    const entry = visitOf(hopScope)?.fields[walkedHop.field] ?? walkedHop.entry;
-    const relation = relationTargetOf(entry, walkedHop.mapName) ?? undefined;
-    const decor = labels ? hopDecor(labels, walked.hops, anchorHopIndex, relation) : undefined;
-    hops.push({
+  const hopsAbove = anchorHopsOf(scope).length;
+  const described = walked.hops.slice(hopsAbove).map((walkedHop, i) => {
+    const { mapName, model, field, relPath } = walkedHop;
+    const hopScope = viewAt(viewRoot(scope.view), relPath.join('.'));
+    const entry = visitOf(hopScope)?.fields[field] ?? walkedHop.entry;
+    const relation = relationTargetOf(entry, mapName) ?? undefined;
+    const hopsFromAnchor = walked.hops.slice(0, hopsAbove + i + 1);
+    const { label, icon, spanStartIndex } = hopDecor(labels, hopsFromAnchor, relation);
+    const hop: FieldPathHop = {
       scope: hopScope,
-      mapName: walkedHop.mapName,
-      model: walkedHop.model,
-      field: walkedHop.field,
-      anchorPath,
+      mapName,
+      model,
+      field,
+      anchorPath: [...relPath, field].join('.'),
       entry,
-      ...(relation ? { relation } : {}),
-      ...(decor?.label !== undefined ? { label: decor.label } : {}),
-      ...(decor?.icon !== undefined ? { icon: decor.icon } : {}),
-    });
-    spanStartIndices.push(decor ? decor.spanStartIndex : anchorHopIndex);
-  }
+      ...omitBy({ relation, label, icon }, isUndefined),
+    };
+    return { hop, spanStart: Math.max(spanStartIndex - hopsAbove, 0) };
+  });
+  const hops = described.map(({ hop }) => hop);
 
-  const reversedSpans: FieldPathSpan[] = [];
-  for (let i = hops.length - 1; i >= 0; ) {
-    const hop = hops[i];
-    const spanStartInScope = Math.max(spanStartIndices[i] - anchorHopOffset, 0);
-    reversedSpans.push({
-      hops: hops.slice(spanStartInScope, i + 1),
-      ...(hop.label !== undefined ? { label: hop.label } : {}),
-      ...(hop.icon !== undefined ? { icon: hop.icon } : {}),
-    });
-    i = spanStartInScope - 1;
+  const spans: FieldPathSpan[] = [];
+  for (let end = hops.length; end > 0; end = described[end - 1].spanStart) {
+    const spanHops = hops.slice(described[end - 1].spanStart, end);
+    spans.unshift({ hops: spanHops, ...pick(hops[end - 1], ['label', 'icon']) });
   }
-  const spans = reversedSpans.reverse();
 
   return {
     hops,
     spans,
     jsonSubPath: walked.jsonSubPath,
-    labels: [...spans.map((s) => s.label ?? s.hops[0].field), ...walked.jsonSubPath],
+    labels: [...spans.map((span) => span.label ?? span.hops[0].field), ...walked.jsonSubPath],
   };
 };

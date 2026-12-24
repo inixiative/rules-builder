@@ -1,4 +1,4 @@
-import { isAggregateNode, isArrayNode, isGroupNode, isIfNode } from '../nodes';
+import { isAggregateNode, isArrayNode, isGroupNode, isIfNode } from '../../core/nodes';
 import { buildArray } from './buildArray';
 import { buildGroup } from './buildGroup';
 import { buildIf } from './buildIf';

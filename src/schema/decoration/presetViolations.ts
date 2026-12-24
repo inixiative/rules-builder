@@ -1,6 +1,6 @@
 import { type AggregateRule, type Condition, readScopeRef } from '@inixiative/json-rules';
 import { combinations, compact, isEqual, isSubsetWith } from 'es-toolkit';
-import { isRawPick } from '../../builder/nodes';
+import { isRawPick } from '../../core/nodes';
 import { getNode, type RulePath } from '../../core/tree';
 import { isOffered } from '../isOffered';
 import { builderFieldAt, type ViewAt, viewAt } from '../surface';

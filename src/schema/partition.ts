@@ -3,7 +3,6 @@ import { type Condition, parseScopeRef } from '@inixiative/json-rules';
 /** The keys a clause holds its column to, or `undefined` where it names none (another operator, a
  *  path, a binding, or a value not typed yet). */
 const pinnedKeys = (clause: Condition): Set<string> | undefined => {
-  if (typeof clause !== 'object' || clause === null) return undefined;
   const { operator, value } = clause as { operator?: string; value?: unknown };
   if (value === undefined || value === null || value === '') return undefined;
   if (operator === 'equals') return new Set([String(value)]);
@@ -38,7 +37,6 @@ export const optionsInPartition = <Option extends { groups?: string[] }>(
     );
     return axis < 0 ? [] : [{ axis, keys }];
   });
-  if (!pins.length) return options;
   return options.filter(({ groups }) =>
     pins.every(({ axis, keys }) => groups?.[axis] !== undefined && keys.has(groups[axis])),
   );

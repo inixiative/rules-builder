@@ -1,5 +1,5 @@
 import type { Condition } from '@inixiative/json-rules';
-import { isAggregateNode, isArrayNode } from '../../builder/nodes';
+import { isAggregateNode, isArrayNode } from '../../core/nodes';
 import { groupChildren } from '../../core/tree';
 import type { ViewAt } from '../surface';
 import { resolveFacet } from './facetPath';

@@ -1,5 +1,5 @@
 import type { Condition } from '@inixiative/json-rules';
-import { isGroupNode } from '../nodes';
+import { isGroupNode } from '../../core/nodes';
 import type { BuilderNode } from './nodeTypes';
 
 /** A blank group standing in for a condition the rule left out is no authored empty group, so it

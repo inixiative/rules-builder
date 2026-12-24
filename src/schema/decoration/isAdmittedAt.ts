@@ -13,6 +13,6 @@ export const isAdmittedAt = (scope: ViewAt, rule: Condition): boolean => {
   );
   return (
     validateRuleInLens(enclosed, lens).ok &&
-    validateRule(enclosed, { target: 'check', ...ruleContextOf(lens, {}) }).ok
+    validateRule(enclosed, { target: 'check', ...ruleContextOf(lens) }).ok
   );
 };

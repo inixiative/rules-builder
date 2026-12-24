@@ -1,78 +1,62 @@
 import {
   ALL_KINDS,
   type ArrayOperator,
-  type DateOperator,
   type FieldKind,
   getArrayOperators,
   getOperatorsForKind,
-  type Operator,
   type Positive,
   type RuleTarget,
 } from '@inixiative/json-rules';
+import { intersection, uniq } from 'es-toolkit';
 import type { BuilderField } from './builderField';
+import type { SurfaceOptions } from './surfaceOptions';
+import { anchorPathOf, type ViewAt } from './view';
 
-const supportedByAllTargets = (
-  op: Operator | DateOperator | ArrayOperator,
-  targets: RuleTarget[] | undefined,
-  perTarget: (t: RuleTarget) => readonly (Operator | DateOperator | ArrayOperator)[],
-): boolean => {
-  if (!targets || targets.length === 0) return true;
-  return targets.every((t) => perTarget(t).includes(op));
-};
+type OperatorSet = BuilderField['operators'];
 
-export const fieldAndDateOperators = (
+/** What json-rules offers, less what one of `targets` does not run. */
+const onEveryTarget = <Op>(
+  targets: readonly RuleTarget[] = [],
+  offeredOn: (target?: RuleTarget) => Op[],
+): Op[] =>
+  targets.reduce((offered, target) => intersection(offered, offeredOn(target)), offeredOn());
+
+const setForKind = (
   kind: FieldKind,
-  targets: RuleTarget[] | undefined,
-  positive: Positive = false,
-): { field: Operator[]; date: DateOperator[] } => {
-  const base = getOperatorsForKind(kind, undefined, { positive });
-  const field = base.field.filter((op) =>
-    supportedByAllTargets(op, targets, (t) => getOperatorsForKind(kind, t).field),
-  );
-  const date = base.date.filter((op) =>
-    supportedByAllTargets(op, targets, (t) => getOperatorsForKind(kind, t).date),
-  );
-  return { field, date };
+  targets: SurfaceOptions['targets'],
+  positive: Positive | undefined,
+): OperatorSet => {
+  const offeredOn = (target?: RuleTarget) => getOperatorsForKind(kind, target, { positive });
+  return {
+    field: onEveryTarget(targets, (target) => offeredOn(target).field),
+    date: onEveryTarget(targets, (target) => offeredOn(target).date),
+    array: [],
+  };
 };
 
-// Under `positive` an array rule is refused whole (json-rules: it can hold on a missing list).
-export const arrayOperators = (
-  targets: RuleTarget[] | undefined,
-  positive: Positive = false,
-): ArrayOperator[] =>
-  positive
-    ? []
-    : getArrayOperators().filter((op) =>
-        supportedByAllTargets(op, targets, (t) => getArrayOperators(t)),
-      );
-
-/** The operator sets a non-relation field of `kind` offers, intersected across
- *  `targets`. Exposed so a hoist can recompute them when it overrides a leaf's
- *  kind (e.g. an untyped EAV `value` column declared as `Int`). */
+/** The operators of a value of `kind` read at `scope`, whatever the column it is in is declared as:
+ *  a facet names the kind of an untyped column. */
 export const operatorsForKind = (
   kind: FieldKind,
-  targets?: RuleTarget[],
-  positive: Positive = false,
-): BuilderField['operators'] => ({
-  ...fieldAndDateOperators(kind, targets, positive),
-  array: [] as ArrayOperator[],
-});
+  scope: ViewAt,
+  { targets, positive }: SurfaceOptions,
+): OperatorSet =>
+  // why: json-rules takes a guarded exclusion on the row's own columns only
+  setForKind(kind, targets, anchorPathOf(scope) ? positive && 'strict' : positive);
 
-/** The operator set for a value whose kind is undeclared — every operator the catalog
- *  offers to any kind, intersected across `targets`. Offered below a `Json` column's
- *  boundary: json-rules resolves nothing under the column, so no kind-specific
- *  narrowing applies there and the kernel compares the traversed value untyped (a
- *  mismatch is an ordinary non-match, not an authoring error). */
-export const genericOperators = (
-  targets?: RuleTarget[],
-  positive: Positive = false,
-): BuilderField['operators'] => {
-  const field = new Set<Operator>();
-  const date = new Set<DateOperator>();
-  for (const kind of ALL_KINDS) {
-    const ops = fieldAndDateOperators(kind, targets, positive);
-    for (const op of ops.field) field.add(op);
-    for (const op of ops.date) date.add(op);
-  }
-  return { field: [...field], date: [...date], array: [] as ArrayOperator[] };
+/** The operators of a value whose kind is undeclared: every one any kind takes. Offered below a
+ *  `Json` column, where json-rules resolves nothing: the kernel compares the traversed value
+ *  untyped, so a mismatch is an ordinary non-match, not an authoring error. */
+export const genericOperators = ({ targets, positive }: SurfaceOptions): OperatorSet => {
+  const sets = ALL_KINDS.map((kind) => setForKind(kind, targets, positive && 'strict'));
+  return {
+    field: uniq(sets.flatMap(({ field }) => field)),
+    date: uniq(sets.flatMap(({ date }) => date)),
+    array: [],
+  };
 };
+
+/** The operators of a list. None under `positive`, which refuses an array rule whole: it can hold
+ *  on a missing list. */
+export const arrayOperators = ({ targets, positive }: SurfaceOptions): ArrayOperator[] =>
+  positive ? [] : onEveryTarget(targets, getArrayOperators);

@@ -1,3 +1,4 @@
+export { isAggregateNode, isArrayNode, isGroupNode, isIfNode } from '../core/nodes';
 export { asGroupRoot } from '../core/tree';
 export type { DateReference, DateWindowControl } from './buildDateWindowControl';
 export type {
@@ -23,7 +24,6 @@ export type {
   ValueInput,
   ValueInputControl,
 } from './buildValueInputControl';
-export { isAggregateNode, isArrayNode, isGroupNode, isIfNode } from './nodes';
 export type { UseFilteredCollection, UseFilteredCollectionOptions } from './useFilteredCollection';
 export { useFilteredCollection } from './useFilteredCollection';
 export type { UseRuleBuilder, UseRuleBuilderOptions } from './useRuleBuilder';

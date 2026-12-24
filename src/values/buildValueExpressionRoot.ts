@@ -20,9 +20,9 @@ import {
   type PickOption,
 } from '../builder/buildNodes';
 import { isPathAtOrUnder } from '../core/tree';
-import { lensScopeSurface } from '../schema/lensScopeSurface';
 import {
   type BuilderField,
+  describeRowFields,
   describeScopeFields,
   isValueColumn,
   type LensView,
@@ -258,7 +258,7 @@ const build = (expr: ValueExpression, path: ValuePath, depth: number, ctx: Ctx):
   if (shape === 'source') {
     const rec = expr as Rec;
     const mode: 'path' | 'bind' = typeof rec.bind === 'string' ? 'bind' : 'path';
-    const values = lensScopeSurface(ctx.view.lens, { labels: ctx.surfaceOpts.labels }).values;
+    const row = describeRowFields(viewRoot(ctx.view), ctx.surfaceOpts);
     return {
       ...base([]),
       issues: [...base([]).issues, ...gateIssuesFor(ctx, [rec.path as string | undefined])],
@@ -272,7 +272,9 @@ const build = (expr: ValueExpression, path: ValuePath, depth: number, ctx: Ctx):
         mode === 'path'
           ? {
               value: rec.path as string | undefined,
-              options: values.map((v) => opt(v.path, v.label)),
+              options: row
+                .filter(({ field }) => !field.relation)
+                .map(({ path, field }) => opt(path, field.label)),
               set: (p) => write({ path: p } as ValueExpression),
             }
           : undefined,

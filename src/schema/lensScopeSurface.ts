@@ -1,22 +1,7 @@
-import {
-  type FieldKind,
-  type FieldMapEntry,
-  type Lens,
-  type LensNarrowing,
-  relationTargetOf,
-} from '@inixiative/json-rules';
+import type { FieldKind, Lens, LensNarrowing } from '@inixiative/json-rules';
 import { useMemo } from 'react';
-import { type DecorationLabels, hopDecor, type PathHop } from './decor';
-import {
-  anchorHopsOf,
-  anchorPathOf,
-  createView,
-  fieldKindOf,
-  type ViewAt,
-  viewAt,
-  viewRoot,
-  visitOf,
-} from './surface';
+import type { DecorationLabels } from './decor';
+import { anchorPathOf, createView, describeRowFields, viewAt, viewRoot } from './surface';
 
 /** One pickable value-location in a lens. `path` is dotted from the start model
  *  (e.g. `tier`, `account.industry`). The shared atom behind a rule's `field`
@@ -33,24 +18,6 @@ export type LensValueOption = {
    *  sub-path into it (`check`/`toPrisma`/`toSql`). When set, a renderer may let the
    *  user append a freeform sub-path to `path` (e.g. `metadata` → `metadata.theme`). */
   acceptsSubPath?: boolean;
-};
-
-const leafOption = (
-  name: string,
-  entry: FieldMapEntry,
-  path: string,
-  label?: string,
-): LensValueOption => {
-  const kind = fieldKindOf(entry);
-  return {
-    path,
-    field: name,
-    kind,
-    label: label ?? name,
-    isList: entry.isList === true,
-    values: entry.values,
-    acceptsSubPath: kind === 'Json',
-  };
 };
 
 /** A to-many relation reached on the way to a scope's flat values — a loop portal.
@@ -101,49 +68,14 @@ export const lensScopeSurface = (
   const start = viewAt(viewRoot(createView(lensOrNarrowing)), opts.at ?? '');
   const values: LensValueOption[] = [];
   const loops: LensLoopOption[] = [];
-
-  const anchorHops: PathHop[] | undefined = opts.labels ? [...anchorHopsOf(start)] : undefined;
-
-  const walk = (scope: ViewAt, relativePrefix: string): void => {
-    const visit = visitOf(scope);
-    if (!visit) return;
-    const scopeAnchorPath = anchorPathOf(scope);
-
-    for (const [name, entry] of Object.entries(visit.fields)) {
-      const path = relativePrefix ? `${relativePrefix}.${name}` : name;
-      const relation = relationTargetOf(entry, visit.mapName) ?? undefined;
-      if (anchorHops) {
-        anchorHops.push({ mapName: visit.mapName, model: visit.model, field: name });
-      }
-      if (relation) {
-        if (entry.isList === true) {
-          const anchorPath = scopeAnchorPath ? `${scopeAnchorPath}.${name}` : name;
-          const label =
-            anchorHops && opts.labels
-              ? hopDecor(opts.labels, anchorHops, anchorHops.length - 1, relation).label
-              : undefined;
-          loops.push({
-            path,
-            at: anchorPath,
-            field: name,
-            label: label ?? name,
-            relation,
-          });
-        } else {
-          walk(viewAt(scope, name), path);
-        }
-      } else {
-        const label =
-          anchorHops && opts.labels
-            ? hopDecor(opts.labels, anchorHops, anchorHops.length - 1).label
-            : undefined;
-        values.push(leafOption(name, entry, path, label));
-      }
-      if (anchorHops) anchorHops.pop();
+  for (const { path, field } of describeRowFields(start, { labels: opts.labels })) {
+    const { name, label, relation, kind, isList, enumValues, acceptsSubPath } = field;
+    if (relation) {
+      loops.push({ path, at: anchorPathOf(viewAt(start, path)), field: name, label, relation });
+      continue;
     }
-  };
-
-  walk(start, '');
+    values.push({ path, field: name, kind, label, isList, values: enumValues, acceptsSubPath });
+  }
   return { values, loops };
 };
 

@@ -19,12 +19,12 @@ export const elementColumn = (
 ): BuilderField | undefined => {
   const column = elementLeaf ? builderFieldAt(targetAt, elementLeaf, opts) : undefined;
   if (!column || !kind) return column;
-  const ofKind = operatorsForKind(kind, opts.targets, opts.positive && 'strict');
+  const ofKind = operatorsForKind(kind, targetAt, opts);
   if (column.kind === 'Json') return { ...column, kind, operators: ofKind };
   const operators = {
+    ...ofKind,
     field: intersection(ofKind.field, column.operators.field),
     date: intersection(ofKind.date, column.operators.date),
-    array: intersection(ofKind.array, column.operators.array),
   };
   return { ...column, kind, operators };
 };

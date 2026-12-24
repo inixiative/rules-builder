@@ -6,8 +6,8 @@ import {
   isCompiledAggregateMode,
   picksOne,
 } from '@inixiative/json-rules';
+import { isRawPick } from '../../core/nodes';
 import { type BuilderField, builderFieldAt, type SurfaceOptions } from '../../schema/surface';
-import { isRawPick } from '../nodes';
 import { aggregateModeOrDefault } from './aggregateMode';
 import type { Rec } from './context';
 import type { PickOption } from './controls';

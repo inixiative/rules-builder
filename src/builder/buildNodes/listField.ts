@@ -1,4 +1,5 @@
-import { type BuilderField, listRelationScopeAt, type ViewAt, viewAt } from '../../schema/surface';
+import { listAt } from '../../schema/decoration';
+import { type BuilderField, type ViewAt, viewAt } from '../../schema/surface';
 import type { Rec } from './context';
 import type { NodeSite } from './nodeSite';
 import { locateField } from './scope';
@@ -25,6 +26,6 @@ export const listFieldOf = ({ node, scope }: NodeSite): ListField => {
   }
   // A dotted list no picker offers (`account.contracts`, authored outside a branch) still has its
   // elements, so its subtree is built, not hidden.
-  const dotted = listRelationScopeAt(located.namedScope.at, located.name);
-  return { name, field, relation: dotted?.target, elementsAt: dotted?.at };
+  const dotted = listAt(located.namedScope.at, located.name);
+  return { name, field, relation: dotted?.target, elementsAt: dotted?.targetAt };
 };

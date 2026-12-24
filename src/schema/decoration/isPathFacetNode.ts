@@ -1,6 +1,6 @@
 import { type Condition, mapCondition, readScopeRef } from '@inixiative/json-rules';
 import { compact } from 'es-toolkit';
-import { isAggregateNode, isArrayNode } from '../../builder/nodes';
+import { isAggregateNode, isArrayNode } from '../../core/nodes';
 import { groupChildren, isPathAtOrUnder } from '../../core/tree';
 import type { ViewAt } from '../surface';
 import { claimClauses } from './canonical';

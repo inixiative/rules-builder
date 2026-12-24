@@ -1,10 +1,6 @@
-import type { Bridge, LensFieldMap, LensNarrowing, SourceValues } from '@inixiative/json-rules';
+import type { Lens, LensNarrowing, SourceValues } from '@inixiative/json-rules';
 
-export type RuleBuilderSource = {
-  maps: Record<string, LensFieldMap>;
-  bridges?: Bridge[];
-  mapName: string;
-  model: string;
+export type RuleBuilderSource = Lens & {
   // Parent-less: the builder attaches the composed lens as the parent, so callers
   // pass only serializable narrowing data (no in-memory object graph). A list is a
   // chain, outermost first, each layer narrowing the one before. `sources` on the
@@ -19,10 +15,6 @@ export type RuleBuilderSource = {
 export type NarrowingLayer = Omit<LensNarrowing, 'parent'>;
 
 export const layersOf = (narrowing: RuleBuilderSource['narrowing']): readonly NarrowingLayer[] =>
-  narrowing === undefined
-    ? []
-    : Array.isArray(narrowing)
-      ? narrowing
-      : [narrowing as NarrowingLayer];
+  narrowing === undefined ? [] : [narrowing].flat();
 
 export type ResolveOptions = { sourceValues?: readonly SourceValues[] };

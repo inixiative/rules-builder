@@ -1,7 +1,6 @@
 import type { Condition } from '@inixiative/json-rules';
 import { sortBy } from 'es-toolkit';
-import { ruleForField } from '../../builder/nodes';
-import type { BuilderField, SurfaceOptions } from '../surface';
+import { type BuilderField, ruleForField, type SurfaceOptions } from '../surface';
 import { branchFields } from './branchFields';
 import { whereConditions } from './clauses';
 import { elementColumn } from './facetElementLeaf';

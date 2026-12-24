@@ -1,5 +1,5 @@
 import type { Condition } from '@inixiative/json-rules';
-import { defaultField } from '../nodes';
+import { defaultField } from '../../schema/surface';
 import { newRuleAt } from './newRuleAt';
 import type { NodeSite } from './nodeSite';
 
