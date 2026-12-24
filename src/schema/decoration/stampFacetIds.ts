@@ -7,15 +7,15 @@ import { matchFacet } from './matchFacet';
 import { normalizeFacetShape } from './normalizeFacetShape';
 import { isPreset } from './preset';
 import { scopedDecoration } from './scopedDecoration';
-import type { Decoration } from './types';
+import type { Decoration, Facet } from './types';
 
 type Rec = Record<string, unknown>;
 
-const stampNode = (scope: ViewAt, decoration: Decoration, node: Condition): Condition => {
-  const facet = matchFacet(scope, decoration, node);
-  if (!facet) return node;
-  const shaped = isPreset(facet) ? node : normalizeFacetShape(scope, facet, node);
-  return { ...(shaped as Rec), __facetId: scopedFacetId(scope, facet) } as Rec as Condition;
+const isMarked = (node: Condition): boolean => (node as Rec).__facetId !== undefined;
+
+const markedAs = (scope: ViewAt, facet: Facet, node: Condition): Condition => {
+  const marked: Rec = { ...(node as Rec), __facetId: scopedFacetId(scope, facet) };
+  return isMarked(node) ? node : (marked as Condition);
 };
 
 /**
@@ -34,11 +34,14 @@ export const stampFacetIds = (
 ): Condition => {
   const operator = groupOperator(condition);
   if (!operator && !isArrayNode(condition)) return condition;
+  const facet = matchFacet(scope, decoration, condition);
+  // A preset is its rule as written, so nothing in it is put in another facet's shape.
+  if (facet && isPreset(facet)) return markedAs(scope, facet, condition);
   const stampChild = (child: Condition) => stampFacetIds(child, scope, decoration);
   const children = operator ? { [operator]: groupChildren(condition)?.map(stampChild) } : {};
   const node = { ...(condition as Rec), ...children } as Rec as Condition;
-  const isMarked = (node as Rec).__facetId !== undefined;
-  const stamped = (isMarked ? node : stampNode(scope, decoration, node)) as Rec;
+  const shaped = facet && !isMarked(node) ? normalizeFacetShape(scope, facet, node) : node;
+  const stamped = (facet ? markedAs(scope, facet, shaped) : node) as Rec;
 
   const list = listRelationScopeAt(scope, stamped.field as string | undefined);
   const own = list && scopedDecoration(decoration, list.target.mapName, list.target.modelName);
