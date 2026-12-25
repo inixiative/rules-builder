@@ -168,6 +168,37 @@ describe('column refs are gated by the builder targets (A2)', () => {
     expect(offered).not.toContain('orders');
   });
 
+  test('a facet over a related list is not offered under toSql', () => {
+    const offeredUnder = (targets: RuleTarget[]) => {
+      const { result } = renderHook(() =>
+        useRuleBuilder({
+          source,
+          targets,
+          decoration: { facets: [{ path: 'orders.total', label: 'Order total' }] },
+          defaultValue: { all: [{ field: 'name', operator: 'equals', value: 'x' }] },
+        }),
+      );
+      const leaf = (result.current.root as GroupNode).children[0] as LeafNode;
+      return leaf.field.options.map((option) => option.label);
+    };
+    expect(offeredUnder(['toPrisma'])).toContain('Order total');
+    expect(offeredUnder(['toSql'])).not.toContain('Order total');
+  });
+
+  test('a saved rule on a related list keeps its field and operator, and is invalid', () => {
+    const { result } = renderHook(() =>
+      useRuleBuilder({
+        source,
+        targets: ['toSql'],
+        defaultValue: { all: [{ field: 'orders', arrayOperator: 'notEmpty' }] },
+      }),
+    );
+    const orders = (result.current.root as GroupNode).children[0] as ArrayNode;
+    expect(orders.field.options.map((option) => option.value)).toContain('orders');
+    expect(orders.arrayOperator.options.map((option) => option.value)).toEqual(['notEmpty']);
+    expect(orders.valid).toBe(false);
+  });
+
   test('the path picker offers only same-type refs', () => {
     const leaf = build({ field: 'name', operator: 'equals', path: '' }).children[0] as LeafNode;
     const scopes = leaf.value?.path?.scopes ?? [];

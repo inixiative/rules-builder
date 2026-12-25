@@ -2,7 +2,8 @@
 
 ## 0.42.6
 
-- **A builder whose `targets` include `toSql` no longer offers a rule on a related list** (`orders not empty`). SQL reads a list column but never a relation's rows, so `toSql` always threw on one. json-rules 4.16.2 says so in `validateRule`, and runs more operators on list columns, which the builder would have offered on relations too.
+- **A builder whose `targets` include `toSql` no longer offers a rule on a related list** (`orders not empty`). SQL reads a list column but never a relation's rows, so `toSql` always threw on one. json-rules 4.16.2 says so in `validateRule`, and runs more operators on list columns, which the builder would have offered on relations too. A saved one still shows, invalid, and a preset over one is still offered.
+- **A saved array rule shows its operator where its list offers none,** also under `positive`. The select was blank.
 
 ## 0.42.5
 
