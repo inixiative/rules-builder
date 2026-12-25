@@ -103,6 +103,33 @@ function DocumentSourcedEditor({ sourceValues }: { sourceValues: SourceValues[] 
 
 Sourced options attach to the visit at their own path: the picker offers them at that path and `LeafNode.value.valid` (folded into `LeafNode.valid`) holds the value to that fetched set, while another visit to the same model keeps its own declared options. For collections already in memory, use `materializeSources(lens, rows, { now })` from `@inixiative/json-rules` or [`useFilteredCollection`](#filtering-a-collection-in-hand-usefilteredcollection).
 
+#### A related record, picked by name
+
+A to-one relation has no operators, so a picker does not list one. Where its key (the related column it is joined on) has a source, the picker lists the key, under the relation's name:
+
+```ts
+import type { RuleBuilderSource } from '@inixiative/rules-builder';
+
+// `Member.badges` is a list of `MemberBadge` rows, each pointing at one `Badge`.
+const memberSource: RuleBuilderSource = {
+  ...memberLens,
+  narrowing: {
+    root: {
+      relations: {
+        badges: {
+          relations: { badge: { picks: ['id', 'name'], sources: { id: { label: 'name' } } } },
+        },
+      },
+    },
+  },
+};
+
+// In the condition on `badges` the picker offers "badge", its value picked from the badges' names:
+// { field: 'badges', arrayOperator: 'any', condition: { field: 'badge.id', operator: 'equals', value: 'b1' } }
+```
+
+It is offered at the root and in the rules on a list, after the scope's own fields, once the source's values are fetched. A new rule starts on it where the scope has no column of its own. A branch facet lists the key among its columns instead, by the key's own name. It is not a column to order by, to aggregate or to compare with, which would read the key and not the name. `labels.models` renames it (`'MemberBadge.badge': { label: 'Badge' }`). A facet for the key (`badge.id`) or for the relation (`badge`) is offered in its place.
+
 ## Condition builder (`useRuleBuilder` and `buildRoot`)
 
 ### Hook options and return value

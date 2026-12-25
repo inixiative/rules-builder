@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.42.7
+
+- **A to-one relation whose key has a source is offered without a facet,** as that key, under the relation's name: with `badge: { sources: { id: { label: 'name' } } }`, a rule's picker has "badge", writes `badge.id equals b1`, and its value is picked from the badges' names. No picker offered a to-one relation, so a list whose rows only point at one (`memberships.badge`) opened on an empty picker until a facet named it. It comes after the scope's own fields, once the source's values are fetched; a new rule starts on it where the scope has no column of its own. A facet for the key or for the relation is offered in its place. A relation with no source is offered as before, by a facet.
+
 ## 0.42.6
 
 - **A builder whose `targets` include `toSql` no longer offers a rule on a related list** (`orders not empty`). SQL reads a list column but never a relation's rows, so `toSql` always threw on one. json-rules 4.16.2 says so in `validateRule`, and runs more operators on list columns, which the builder would have offered on relations too. A saved one still shows, invalid, and a preset over one is still offered.

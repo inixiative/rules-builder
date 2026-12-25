@@ -9,6 +9,7 @@ import {
   ruleContextOf,
   type SurfaceOptions,
   viewRoot,
+  withSourcedRelations,
 } from '../../schema/surface';
 import { buildNode } from './buildNode';
 import type { Ctx } from './context';
@@ -47,6 +48,7 @@ export const buildRoot = (
       ? validateRule(stripMeta(normalized), ruleContextOf(view.lens, surfaceOpts)).errors
       : undefined,
   };
+  const at = viewRoot(view);
   return warnOnlyWhenAuthored(
     root,
     buildNode({
@@ -54,7 +56,12 @@ export const buildRoot = (
       path: [],
       depth: 0,
       ctx,
-      scope: { at: viewRoot(view), fields, decoration: opts.decoration, ancestors: [] },
+      scope: {
+        at,
+        fields: withSourcedRelations(at, fields, surfaceOpts),
+        decoration: opts.decoration,
+        ancestors: [],
+      },
     }),
   );
 };

@@ -9,7 +9,7 @@ import {
   withFacetsFirst,
   withoutFacets,
 } from '../../schema/decoration';
-import { type BuilderField, describeScopeFields } from '../../schema/surface';
+import { type BuilderField, describeScopeFields, withSourcedRelations } from '../../schema/surface';
 import type { Rec } from './context';
 import type { ListField } from './listField';
 import type { NodeSite } from './nodeSite';
@@ -43,7 +43,10 @@ export const elementScopesOf = (
     facet && typedValueFieldFor(scope.at, facet, (node as Rec).condition as Condition | undefined);
   const scopeOf = (offered: BuilderField[], recognizedDecoration: Scope['decoration']): Scope => ({
     at,
-    fields: partition(withFacetsFirst(offered, readable), (f) => f.name === valueField).flat(),
+    fields: partition(
+      withSourcedRelations(at, withFacetsFirst(offered, readable), ctx.surfaceOpts),
+      (f) => f.name === valueField,
+    ).flat(),
     decoration: recognizedDecoration,
     isInPreset: scope.isInPreset,
     ancestors: [...scope.ancestors, scope],
