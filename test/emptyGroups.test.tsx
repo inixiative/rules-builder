@@ -397,7 +397,7 @@ describe('empty groups — array, aggregate, if/then/else, value, categorization
         },
       ],
     });
-    expect(hAgg.result.current.validate('toSql').ok).toBe(true);
+    expect(hAgg.result.current.validate('check').ok).toBe(true);
   });
 
   test('array and aggregate rules preserve empty condition and filter across edits and stay valid', () => {
