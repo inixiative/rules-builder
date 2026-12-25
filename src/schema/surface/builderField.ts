@@ -14,6 +14,9 @@ export type BuilderField = {
   kind: FieldKind;
   isList: boolean;
   relation?: { mapName: string; modelName: string };
+  /** A to-one relation offered as its key (`team.id` as "Team"): picked by name, so no order or
+   *  aggregate reads it. */
+  isRelationKey?: boolean;
   isBridge: boolean;
   operators: { field: Operator[]; date: DateOperator[]; array: ArrayOperator[] };
   /** A hoisted collection entry seeds this whole `Condition` on select (an array
@@ -42,4 +45,4 @@ export type BuilderField = {
 
 /** A column that holds one value: what a path names, a sort orders by and an aggregate reads. */
 export const isValueColumn = (field: BuilderField): boolean =>
-  !field.relation && !field.isList && !field.seed;
+  !field.relation && !field.isRelationKey && !field.isList && !field.seed;

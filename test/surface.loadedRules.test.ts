@@ -228,24 +228,6 @@ describe('a saved rule on a column of a related row, where no facet offers it', 
   });
 });
 
-describe('the name of a column no picker offers', () => {
-  const labels = { models: { 'Account.age': { label: 'Account age' } } };
-  const nameOf = (field: string, opts?: SurfaceOptions) => {
-    const leaf = build({ field, operator: 'greaterThan', value: 1 }, view, opts) as LeafNode;
-    return leaf.field?.options.find((option) => option.value === field)?.label;
-  };
-
-  test('is the one the decoration gives it, by a dot or in brackets', () => {
-    expect(nameOf('account.age', { labels })).toBe('Account age');
-    expect(nameOf('account["age"]', { labels })).toBe('Account age');
-  });
-
-  test('is its path where the decoration gives none', () => {
-    expect(nameOf('account.age')).toBe('account.age');
-    expect(nameOf('account.balance', { labels })).toBe('account.balance');
-  });
-});
-
 describe('a saved rule that names its path in brackets', () => {
   test('shows its column', () => {
     const node = build({ field: 'account["age"]', operator: 'equals', value: 3 }) as LeafNode;

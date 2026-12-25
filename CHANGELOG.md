@@ -2,8 +2,7 @@
 
 ## 0.42.7
 
-- **A to-one relation whose key has a source is offered by itself,** as that key, under the relation's name: with `badge: { sources: { id: { label: 'name' } } }`, a rule's picker has "badge", writes `badge.id equals b1`, and its value is picked from the badges' names. No picker offered a to-one relation, so a list whose rows only point at one (`memberships.badge`) opened on an empty picker until a facet named it. It needs the source's fetched values, and a facet for the key or for the relation stands instead. A relation with no source is offered as before, by a facet.
-- **A saved rule on a column its picker does not list** shows the label the decoration gives the column. It showed the path.
+- **A to-one relation whose key has a source is offered without a facet,** as that key, under the relation's name: with `badge: { sources: { id: { label: 'name' } } }`, a rule's picker has "badge", writes `badge.id equals b1`, and its value is picked from the badges' names. No picker offered a to-one relation, so a list whose rows only point at one (`memberships.badge`) opened on an empty picker until a facet named it. It comes after the scope's own fields, once the source's values are fetched. A facet for the key or for the relation is offered in its place. A relation with no source is offered as before, by a facet.
 
 ## 0.42.6
 

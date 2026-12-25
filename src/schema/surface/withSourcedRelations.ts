@@ -1,32 +1,37 @@
+import { compact } from 'es-toolkit';
 import type { BuilderField } from './builderField';
 import { builderFieldAt } from './builderFieldAt';
+import { describeFieldPath } from './describeFieldPath';
 import type { SurfaceOptions } from './surfaceOptions';
-import { type ViewAt, visitOf } from './view';
+import { type ViewAt, viewAt, visitOf } from './view';
 
-/** The column a to-one relation is joined on, where a source gives the rows to pick from. */
+/** The key a to-one relation is joined on, where a source gives the rows to pick from. */
 const sourcedKeyOf = (
   scope: ViewAt,
-  { name, label, icon, relation, isList, seed }: BuilderField,
+  { name, relation, isList }: BuilderField,
   opts: SurfaceOptions,
 ): BuilderField | undefined => {
-  if (!relation || isList || seed) return undefined;
-  const [key, ...compound] = visitOf(scope)?.fields[name]?.toFields ?? [];
-  if (!key || compound.length) return undefined;
-  const column = builderFieldAt(scope, `${name}.${key}`, opts);
-  return column?.options && { ...column, label, icon };
+  if (!relation || isList) return undefined;
+  const related = visitOf(viewAt(scope, name))?.fields;
+  const key = visitOf(scope)?.fields[name]?.toFields?.find((column) => related?.[column]?.options);
+  if (!key) return undefined;
+  const path = `${name}.${key}`;
+  const field = builderFieldAt(scope, path, opts);
+  const described = describeFieldPath(scope, path, opts.labels);
+  if (!field || !described) return undefined;
+  const { labels, spans } = described;
+  return { ...field, label: labels[0], icon: spans[0].icon, isRelationKey: true };
 };
 
-/** What a rule may start on at a scope: its fields, and each to-one relation picked by name
- *  (`team.id` as "Team"), where its key has a source. A facet for the key, or for the relation,
- *  stands instead. */
+/** What a rule may start on at a scope: its fields, then each to-one relation picked by name
+ *  (`team.id` as "Team"), where its key has a source. A facet for the key, or for the relation, is
+ *  offered in its place. */
 export const withSourcedRelations = (
   scope: ViewAt,
   fields: BuilderField[],
   opts: SurfaceOptions = {},
 ): BuilderField[] => {
   const offered = new Set(fields.map(({ name }) => name));
-  return fields.flatMap((field) => {
-    const key = sourcedKeyOf(scope, field, opts);
-    return key && !offered.has(key.name) ? [field, key] : [field];
-  });
+  const keys = compact(fields.map((field) => sourcedKeyOf(scope, field, opts)));
+  return [...fields, ...keys.filter(({ name }) => !offered.has(name))];
 };

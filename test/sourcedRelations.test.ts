@@ -17,8 +17,8 @@ import {
 
 const id = { kind: 'scalar', type: 'String', isId: true } as const;
 const text = { kind: 'scalar', type: 'String' } as const;
-const toOne = (type: string, key: string) =>
-  ({ kind: 'object', type, fromFields: [key], toFields: ['id'] }) as const;
+const toOne = (type: string, fromFields: string[], toFields = ['id']) =>
+  ({ kind: 'object', type, fromFields, toFields }) as const;
 
 const map: LensFieldMap = {
   models: {
@@ -26,12 +26,20 @@ const map: LensFieldMap = {
       fields: {
         id,
         role: text,
-        team: toOne('Team', 'teamId'),
-        user: toOne('User', 'userId'),
+        team: toOne('Team', ['teamId']),
+        user: toOne('User', ['userId']),
         badges: { kind: 'object', type: 'MemberBadge', isList: true },
+        spaces: { kind: 'object', type: 'MemberSpace', isList: true },
       },
     },
-    MemberBadge: { fields: { badge: toOne('Badge', 'badgeId') } },
+    MemberBadge: { fields: { badge: toOne('Badge', ['badgeId']) } },
+    MemberSpace: {
+      fields: {
+        role: text,
+        space: toOne('Space', ['organizationId', 'spaceId'], ['organizationId', 'id']),
+      },
+    },
+    Space: { fields: { id, organizationId: text, name: text } },
     Badge: { fields: { id, name: text } },
     Team: { fields: { id, name: text } },
     User: { fields: { id, name: text } },
@@ -49,6 +57,7 @@ const source: RuleBuilderSource = {
         team: named,
         user: { picks: ['id', 'name'] },
         badges: { relations: { badge: named } },
+        spaces: { picks: ['role'], relations: { space: named } },
       },
     },
   },
@@ -66,6 +75,7 @@ const sourceValues = [
     ['t2', 'Sales'],
   ]),
   optionsAt('Member.badges.badge', 'Badge', [['b1', 'Founder']]),
+  optionsAt('Member.spaces.space', 'Space', [['s1', 'Studio']]),
 ];
 
 const session = (start: Condition, decoration?: Decoration, values = sourceValues) => {
@@ -95,8 +105,9 @@ describe('a to-one relation whose key has a source', () => {
   test('is offered as that key, under the name of the relation', () => {
     expect(offered(firstLeaf(session(row).root()))).toEqual([
       ['role', 'role'],
-      ['team.id', 'team'],
       ['badges', 'badges'],
+      ['spaces', 'spaces'],
+      ['team.id', 'team'],
     ]);
   });
 
@@ -111,32 +122,74 @@ describe('a to-one relation whose key has a source', () => {
     expect(rule()).toEqual({ all: [{ field: 'team.id', operator: 'equals', value: 't2' }] });
   });
 
-  test('is offered in the condition on a list, where a new rule starts on it', () => {
-    const { root } = session({ field: 'badges', arrayOperator: 'any', condition: { all: [] } });
+  const newRowIn = (list: string) => {
+    const { root } = session({ field: list, arrayOperator: 'any', condition: { all: [] } });
     const condition = () => (root() as ArrayNode).condition as GroupNode;
     condition().addRule();
-    const leaf = firstLeaf(condition());
-    expect(offered(leaf)).toEqual([['badge.id', 'badge']]);
-    expect(leaf.field?.value).toBe('badge.id');
+    return firstLeaf(condition());
+  };
+
+  test('is offered in the condition on a list, where a new rule starts on it if nothing else is', () => {
+    const badge = newRowIn('badges');
+    expect(offered(badge)).toEqual([['badge.id', 'badge']]);
+    expect(badge.field?.value).toBe('badge.id');
+    expect(newRowIn('spaces').field?.value).toBe('role');
   });
 
-  test('takes the label the decoration gives the relation, or its model', () => {
-    const labels = { models: { 'Member.team': { label: 'Works in' } } };
-    expect(offered(firstLeaf(session(row, { facets: [], labels }).root()))).toContainEqual([
+  test('is the one key with a source, of a relation joined on several', () => {
+    expect(offered(newRowIn('spaces'))).toEqual([
+      ['role', 'role'],
+      ['space.id', 'space'],
+    ]);
+  });
+
+  test('is not a column to order by, to aggregate or to compare with', () => {
+    const { root } = session({
+      field: 'spaces',
+      aggregate: { mode: 'pick', field: 'role' },
+      take: 1,
+      operator: 'equals',
+      value: 'lead',
+    });
+    const list = root() as ArrayNode;
+    const names = (options: { value: string }[] = []) => options.map(({ value }) => value);
+    expect(names(list.window?.orderByOptions)).toEqual(['role']);
+    expect(names(list.aggregate?.field?.options)).toEqual(['role']);
+
+    const leaf = firstLeaf(
+      session({ all: [{ field: 'role', operator: 'equals', path: '$.role' }] }).root(),
+    );
+    expect(leaf.value.path?.scopes.map(({ options }) => names(options))).toEqual([['$.role']]);
+  });
+
+  test('takes the label the decoration gives the relation, its model, or the key itself', () => {
+    const labelOf = (labels: Decoration['labels']) =>
+      offered(firstLeaf(session(row, { facets: [], labels }).root()))?.at(-1);
+    expect(labelOf({ models: { 'Member.team': { label: 'Works in' } } })).toEqual([
       'team.id',
       'Works in',
+    ]);
+    expect(labelOf({ models: { Team: { label: 'Crew' } } })).toEqual(['team.id', 'Crew']);
+    expect(labelOf({ paths: { 'team.id': { label: 'Home team' } } })).toEqual([
+      'team.id',
+      'Home team',
     ]);
   });
 
   test('is not offered again beside a facet for its key, or for the relation', () => {
     const names = (facets: Decoration['facets']) =>
       offered(firstLeaf(session(row, { facets }).root()))?.map(([name]) => name);
-    expect(names([{ path: 'team.id', label: 'Team' }])).toEqual(['team.id', 'role', 'badges']);
-    expect(names([{ path: 'team', label: 'Team' }])).toEqual(['team', 'role', 'badges']);
+    expect(names([{ path: 'team.id', label: 'Team' }])).toEqual([
+      'team.id',
+      'role',
+      'badges',
+      'spaces',
+    ]);
+    expect(names([{ path: 'team', label: 'Team' }])).toEqual(['team', 'role', 'badges', 'spaces']);
   });
 
   test('is not offered without a source, or before its values are fetched', () => {
     const names = offered(firstLeaf(session(row, undefined, []).root()))?.map(([name]) => name);
-    expect(names).toEqual(['role', 'badges']);
+    expect(names).toEqual(['role', 'badges', 'spaces']);
   });
 });
