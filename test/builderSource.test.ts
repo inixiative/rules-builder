@@ -10,7 +10,7 @@ import { builderSource, composeNarrowed, resolve } from '../src/schema/surface';
 
 const map: FieldMap = {
   models: {
-    Fan: {
+    Shopper: {
       fields: {
         email: { kind: 'scalar', type: 'String' },
         status: { kind: 'enum', type: 'ShopperStatus' },
@@ -41,7 +41,7 @@ const map: FieldMap = {
 };
 
 const lens: LensNarrowing = {
-  parent: createLens({ maps: { db: map }, mapName: 'db', model: 'Fan' }),
+  parent: createLens({ maps: { db: map }, mapName: 'db', model: 'Shopper' }),
   root: {
     picks: ['email', 'status'],
     enumPicks: { status: ['active', 'pending'] },
@@ -102,7 +102,7 @@ describe('builderSource', () => {
     const source = builderSource(lens, {
       sourceValues: [
         {
-          path: 'Fan.booking',
+          path: 'Shopper.booking',
           mapName: 'db',
           model: 'Booking',
           field: 'name',
@@ -112,6 +112,8 @@ describe('builderSource', () => {
     });
     expect(source.maps.db?.models.Booking?.fields.name?.options).toEqual([{ value: 'Launch' }]);
     const view = resolve(source);
-    expect(Object.keys(view.visit('Fan.answers.question.booking')?.fields ?? {})).toEqual(['name']);
+    expect(Object.keys(view.visit('Shopper.answers.question.booking')?.fields ?? {})).toEqual([
+      'name',
+    ]);
   });
 });

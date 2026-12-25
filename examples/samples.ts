@@ -31,7 +31,7 @@ export const sampleMaps: Record<string, FieldMap> = {
           createdAt: { kind: 'scalar', type: 'DateTime' },
           accountId: { kind: 'scalar', type: 'Int' },
           orders: { kind: 'object', type: 'Order', isList: true },
-          // The real advocacy data lives here: an EAV key/value list. Raw, this
+          // The custom data lives here: an EAV key/value list. Raw, this
           // reads as "enrichments → key/value" — the backend-name regression. A
           // Decoration collapses `enrichments where key='nps'` into one field "NPS".
           enrichments: { kind: 'object', type: 'Enrichment', isList: true },

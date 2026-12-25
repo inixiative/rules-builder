@@ -188,8 +188,8 @@ describe('the pin never exempts a node from being its facet (adversarial finding
   test('an out-of-order identity normalizes to canonical at ingest — toggles never touch it', () => {
     // Subset matching accepts the where anywhere in the block; ingest rewrites the
     // node into the canonical shape (identity leading, rows in their own group),
-    // so the toggle the user sees belongs to the rows group alone — the
-    // corruption is structurally unreachable.
+    // so the toggle the user sees belongs to the rows group alone and
+    // can never OR the identity into the rows.
     const outOfOrder: Condition = {
       all: [
         {

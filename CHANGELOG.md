@@ -318,8 +318,8 @@ Breaking, with no compatibility path (no users).
   could only restate a hop the model-default tree reached (`org.parent` past it threw
   `not_visible`); each later layer's `root.relations` is now turned on, hop by hop, in the first
   layer's `root.relations`, over what it already says — turn-ons only, the later layer's picks,
-  omits and clamps stay its own. Replaces Omni's `everyRelation` and its `relationTree` use
-  (one hop at the anchor plus the config's spelled tree): Omni's lens becomes
+  omits and clamps stay its own. Replaces app-side relation trees
+  (one hop at the anchor plus the config's spelled tree): such a lens becomes
   `withAllRelations` over its redaction and config layers.
 - **`validate(target)` passes the schema.** `useRuleBuilder().validate` called `validateRule`
   without `map`/`mapName`/`model`, so it refused every column compare toPrisma compiles and
