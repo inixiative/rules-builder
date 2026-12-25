@@ -349,8 +349,8 @@ describe('variables — through the hook', () => {
   });
 });
 
-// Zealot's second card as it is authored today: a BARE (non-group) sub-condition.
-const inactiveMissions: Facet = {
+// A card authored with a BARE (non-group) sub-condition.
+const inactiveBookings: Facet = {
   label: 'Inactive',
   condition: {
     field: 'rewards',
@@ -378,10 +378,10 @@ describe('variables — the builder shape is the identity', () => {
     );
 
   test('a bare sub-condition template seeds, recognizes a saved bare rule, and survives a tune', () => {
-    const decoration: Decoration = { facets: [inactiveMissions] };
+    const decoration: Decoration = { facets: [inactiveBookings] };
     expect(validateDecoration(lens, decoration)).toEqual([]);
     // slot paths address the shape the builder round-trips
-    expect(variableSlots(inactiveMissions.condition as FacetCondition)[0].path).toEqual([
+    expect(variableSlots(inactiveBookings.condition as FacetCondition)[0].path).toEqual([
       'condition',
       0,
     ]);
@@ -391,25 +391,25 @@ describe('variables — the builder shape is the identity', () => {
       arrayOperator: 'none',
       condition: { field: 'createdAt', dateOperator: 'within', value: { ago: { days: 90 } } },
     } as Condition;
-    expect(matchFacet(viewRoot(lens), decoration, savedBare)).toBe(inactiveMissions);
+    expect(matchFacet(viewRoot(lens), decoration, savedBare)).toBe(inactiveBookings);
 
     const node = build(savedBare, decoration) as ArrayNode;
     expect(node.atomic).toBe(true);
     expect(node.variables?.[0].value.current).toEqual({ ago: { days: 90 } });
     node.variables?.[0].value.set({ ago: { days: 7 } });
-    expect(matchFacet(viewRoot(lens), decoration, committed as Condition)).toBe(inactiveMissions);
+    expect(matchFacet(viewRoot(lens), decoration, committed as Condition)).toBe(inactiveBookings);
     const again = build(committed as Condition, decoration) as ArrayNode;
     expect(again.atomic).toBe(true);
     expect(again.variables?.[0].value.current).toEqual({ ago: { days: 7 } });
   });
 
   test('a bare and a grouped spelling of the same template are one facet id', () => {
-    const bare = inactiveMissions.condition as { condition: FacetCondition };
+    const bare = inactiveBookings.condition as { condition: FacetCondition };
     const grouped: Facet = {
-      ...inactiveMissions,
+      ...inactiveBookings,
       condition: { ...bare, condition: { all: [bare.condition] } } as FacetCondition,
     };
-    expect(facetId(grouped)).toBe(facetId(inactiveMissions));
+    expect(facetId(grouped)).toBe(facetId(inactiveBookings));
   });
 
   test('a `variable` key inside a Json value is data, not a slot', () => {

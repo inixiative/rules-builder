@@ -12,7 +12,7 @@ const map: FieldMap = {
         role: { kind: 'enum', type: 'UserRole' },
         tags: { kind: 'scalar', type: 'String', isList: true },
         account: { kind: 'object', type: 'Account' },
-        fanMissions: { kind: 'object', type: 'FanMission', isList: true },
+        bookings: { kind: 'object', type: 'Booking', isList: true },
       },
     },
     Account: {
@@ -39,7 +39,7 @@ const map: FieldMap = {
     },
     Region: { fields: { name: { kind: 'scalar', type: 'String' } } },
     Opportunity: { fields: { amount: { kind: 'scalar', type: 'Int' } } },
-    FanMission: {
+    Booking: {
       fields: {
         status: { kind: 'scalar', type: 'String' },
         recipient: { kind: 'object', type: 'Recipient' },
@@ -50,7 +50,7 @@ const map: FieldMap = {
 };
 
 const source = { maps: { app: map }, mapName: 'app', model: 'Recipient' };
-// What an app spells: the account chain and the fan-mission loop, with the same chain
+// What an app spells: the account chain and the booking loop, with the same chain
 // below the loop's recipient.
 const accountChain = {
   relations: {
@@ -64,7 +64,7 @@ const lens = composeNarrowed({
     root: {
       relations: {
         account: accountChain,
-        fanMissions: { relations: { recipient: { relations: { account: accountChain } } } },
+        bookings: { relations: { recipient: { relations: { account: accountChain } } } },
       },
     },
   },
@@ -100,15 +100,15 @@ describe('lensScopeSurface', () => {
 
   test('a to-many relation becomes a loop portal and its subtree is not flattened', () => {
     const { values, loops } = surface();
-    expect(loops.fanMissions).toEqual({
-      path: 'fanMissions',
-      at: 'fanMissions',
-      field: 'fanMissions',
-      label: 'fanMissions',
-      relation: { mapName: 'app', modelName: 'FanMission' },
+    expect(loops.bookings).toEqual({
+      path: 'bookings',
+      at: 'bookings',
+      field: 'bookings',
+      label: 'bookings',
+      relation: { mapName: 'app', modelName: 'Booking' },
     });
-    expect(values['fanMissions.status']).toBeUndefined();
-    expect(Object.keys(values).some((p) => p.startsWith('fanMissions.'))).toBe(false);
+    expect(values['bookings.status']).toBeUndefined();
+    expect(Object.keys(values).some((p) => p.startsWith('bookings.'))).toBe(false);
   });
 
   test('a to-many under a to-one prefix is a portal at its dotted path', () => {
@@ -117,7 +117,7 @@ describe('lensScopeSurface', () => {
       field: 'opportunities',
       relation: { mapName: 'app', modelName: 'Opportunity' },
     });
-    expect(Object.keys(loops).sort()).toEqual(['account.opportunities', 'fanMissions']);
+    expect(Object.keys(loops).sort()).toEqual(['account.opportunities', 'bookings']);
   });
 
   test('the model defaults grow a tree — each model once, at its nearest reach', () => {
@@ -133,7 +133,7 @@ describe('lensScopeSurface', () => {
       'role',
       'tags',
     ]);
-    expect(open.loops.map((o) => o.path).sort()).toEqual(['account.opportunities', 'fanMissions']);
+    expect(open.loops.map((o) => o.path).sort()).toEqual(['account.opportunities', 'bookings']);
     // A second reach is spelled.
     const spelled = lensScopeSurface(
       composeNarrowed({
@@ -155,7 +155,7 @@ describe('lensScopeSurface', () => {
   });
 
   test('re-anchoring at a loop yields the visit the lens shows there, portals included', () => {
-    const { at } = surface().loops.fanMissions;
+    const { at } = surface().loops.bookings;
     const { values, loops } = surface({ at });
     // paths are relative to the loop binding, not the outer anchor
     expect(Object.keys(values).sort()).toEqual([
@@ -168,11 +168,11 @@ describe('lensScopeSurface', () => {
       'recipient.tags',
       'status',
     ]);
-    // Recipient.fanMissions was crossed to get here: a model-default edge is crossed once per
+    // Recipient.bookings was crossed to get here: a model-default edge is crossed once per
     // path, so the loop does not reopen itself.
     expect(Object.keys(loops).sort()).toEqual(['recipient.account.opportunities']);
     expect(loops['recipient.account.opportunities'].at).toBe(
-      'fanMissions.recipient.account.opportunities',
+      'bookings.recipient.account.opportunities',
     );
   });
 
@@ -203,7 +203,7 @@ describe('lensScopeSurface', () => {
     const { values, loops } = surface({
       labels: {
         models: {
-          FanMission: { label: 'Missions' },
+          Booking: { label: 'Bookings' },
           'Recipient.email': { label: 'Email address' },
           'Account.owner.name': { label: 'Owner name' },
         },
@@ -215,6 +215,6 @@ describe('lensScopeSurface', () => {
     expect(values.email.label).toBe('Email address');
     expect(values['account.owner.name'].label).toBe('Owner name');
     expect(loops['account.opportunities'].label).toBe('Opportunities');
-    expect(loops.fanMissions.label).toBe('Missions');
+    expect(loops.bookings.label).toBe('Bookings');
   });
 });

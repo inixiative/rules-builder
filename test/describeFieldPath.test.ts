@@ -43,12 +43,12 @@ const appMap: FieldMap = {
     },
     Submission: {
       fields: {
-        brandMission: { kind: 'object', type: 'BrandMission' },
+        storeBooking: { kind: 'object', type: 'StoreBooking' },
       },
     },
-    BrandMission: {
+    StoreBooking: {
       fields: {
-        missionName: { kind: 'scalar', type: 'String' },
+        bookingName: { kind: 'scalar', type: 'String' },
       },
     },
     Account: {
@@ -111,7 +111,7 @@ const view = createView(
           manager: { relations: { manager: {} } },
           account: { relations: { 'salesforce:Contact': {} } },
           orders: { relations: { account: {} } },
-          data: { relations: { submission: { relations: { brandMission: {} } } } },
+          data: { relations: { submission: { relations: { storeBooking: {} } } } },
           'salesforce:Contact': {},
         },
       },
@@ -124,8 +124,8 @@ const labels: DecorationLabels = {
   models: {
     Order: { label: 'Orders', icon: '📦' },
     Account: { label: 'Company', icon: '🏢' },
-    BrandMission: { label: 'Mission' },
-    'BrandMission.missionName': { label: 'Mission name' },
+    StoreBooking: { label: 'Booking' },
+    'StoreBooking.bookingName': { label: 'Booking name' },
     'salesforce:Contact': { label: 'CRM Contact', icon: '☁️' },
     'User.name': { label: 'User name' },
     'User.meta': { label: 'Metadata' },
@@ -225,35 +225,35 @@ describe('describeFieldPath — leaf-first span compaction', () => {
 
   test('wrapper prefix collapse and overlapping spans prefer the match touching the leaf', () => {
     // Prefix collapse: paths['data.submission'] absorbs `data` + `submission`
-    const email = describeFieldPath(root, 'data.submission.brandMission.missionName', labels);
-    expect(email?.labels).toEqual(['Submission', 'Mission', 'Mission name']);
+    const email = describeFieldPath(root, 'data.submission.storeBooking.bookingName', labels);
+    expect(email?.labels).toEqual(['Submission', 'Booking', 'Booking name']);
     expect(email?.spans.map((s) => s.hops.map((h) => h.field))).toEqual([
       ['data', 'submission'],
-      ['brandMission'],
-      ['missionName'],
+      ['storeBooking'],
+      ['bookingName'],
     ]);
 
-    // Overlapping spans: paths['data.submission.brandMission'] (0..2) vs
-    // models['Submission.brandMission.missionName'] (2..3) — leaf-first picks 2..3, then 0..1!
+    // Overlapping spans: paths['data.submission.storeBooking'] (0..2) vs
+    // models['Submission.storeBooking.bookingName'] (2..3) — leaf-first picks 2..3, then 0..1!
     const overlapping: DecorationLabels = {
       models: {
         ...labels.models,
-        'Submission.brandMission.missionName': { label: 'Mission title' },
+        'Submission.storeBooking.bookingName': { label: 'Booking title' },
       },
       paths: {
         ...labels.paths,
-        'data.submission.brandMission': { label: 'Submitted mission' },
+        'data.submission.storeBooking': { label: 'Submitted booking' },
       },
     };
     const compacted = describeFieldPath(
       root,
-      'data.submission.brandMission.missionName',
+      'data.submission.storeBooking.bookingName',
       overlapping,
     );
-    expect(compacted?.labels).toEqual(['Submission', 'Mission title']);
+    expect(compacted?.labels).toEqual(['Submission', 'Booking title']);
     expect(compacted?.spans.map((s) => s.hops.map((h) => h.field))).toEqual([
       ['data', 'submission'],
-      ['brandMission', 'missionName'],
+      ['storeBooking', 'bookingName'],
     ]);
   });
 

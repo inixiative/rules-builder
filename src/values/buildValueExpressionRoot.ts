@@ -53,7 +53,7 @@ export type ValueBuilderOptions = {
   fields: BuilderField[];
   maxDepth?: number;
   commit: (next: ValueExpression) => void;
-  /** Offer `{ bind }` sources (Zealot refuses binds: `false`). Default true. */
+  /** Offer `{ bind }` sources (`false` for an app that refuses binds). Default true. */
   bindings?: boolean;
   /** The shapes offered (default {@link VALUE_SHAPES}). */
   shapes?: readonly ValueExpressionShape[];

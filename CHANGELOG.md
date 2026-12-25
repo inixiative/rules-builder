@@ -229,7 +229,7 @@ Plans: `docs/plans/0.34-computation-and-evaluation.md`, `docs/plans/0.34-permiss
 
 - **Value expressions, categorizations, entitlement grants:** `buildValueExpressionRoot` /
   `useValueExpressionBuilder`, `buildCategorizationRoot` / `useCategorizationBuilder`,
-  `cleanValue` / `cleanCategorization`, `buildEntitlementGrantRoot`. Why: Zealot's derived
+  `cleanValue` / `cleanCategorization`, `buildEntitlementGrantRoot`. Why: derived
   enrichments are cases of a condition and a computed value (Aron 2026-11-18: "the categorized
   builder, the value picker, and the evaluation picker"), and Kingdom's Signet issuing needs the
   same pieces plus an entitlement editor.
@@ -309,20 +309,18 @@ Breaking, with no compatibility path (no users).
   (`projectLens(…, { by: 'model' })`) and one layer whose `root` spells, at each path the lens
   shows, exactly its columns (`picks`), enum values (`enumPicks`) and relations. Composed, it
   gates each path as the lens does (a column one visit of a model shows is not offered at
-  another), and it ships no clamp and no bridge. Replaces Zealot's `builderSource`
-  (`@zealot/db`: segment, signup-rule, mission-folder, platform-alert and email-template
-  condition schemas, and the AI conditions vocabulary), the `surfaceNode` walk inside
-  template's `emailSurface` (and its Kingdom and Tribe ports), and Zealot's `relationTree` in
-  `brandScopedEmailRuleLens` (each email slot's node is the slot's builder-source root: per-path
-  picks where `relationTree` turned on the slot's relations over a by-model union).
+  another), and it ships no clamp and no bridge. Replaces app-side builder
+  sources (one per condition schema, and the AI conditions vocabulary), the `surfaceNode` walk inside
+  template's `emailSurface` (and its Kingdom and Tribe ports), and app-side relation trees over
+  email slots (each email slot's node is the slot's builder-source root: per-path
+  picks where the tree turned on the slot's relations over a by-model union).
 - **`withAllRelations` spells every path a later layer spells in the first layer.** A later layer
   could only restate a hop the model-default tree reached (`org.parent` past it threw
   `not_visible`); each later layer's `root.relations` is now turned on, hop by hop, in the first
   layer's `root.relations`, over what it already says — turn-ons only, the later layer's picks,
   omits and clamps stay its own. Replaces Omni's `everyRelation` and its `relationTree` use
   (one hop at the anchor plus the config's spelled tree): Omni's lens becomes
-  `withAllRelations` over its redaction and config layers, the posture Zealot's platform-alert
-  `recordLens` already uses.
+  `withAllRelations` over its redaction and config layers.
 - **`validate(target)` passes the schema.** `useRuleBuilder().validate` called `validateRule`
   without `map`/`mapName`/`model`, so it refused every column compare toPrisma compiles and
   contradicted `describe()`. It now passes the narrowed lens's root, as json-rules
@@ -675,7 +673,7 @@ Breaking, with no compatibility path (no users).
 
 ## 0.22.0 — the facet ALL/ANY toggle keeps the fixed where AND-ed; `__`-prefixed meta keys
 
-- **Facet toggle no longer ORs the identity clause into user rows** (ZLT-3899).
+- **Facet toggle no longer ORs the identity clause into user rows**.
   On a locked group, toggling ANY writes `{ all: [...locked, { any: [...rows] }] }`
   and the new locked view flattens the nested tail back into a flat row list, so
   a renderer still sees one group whose operator reads `any`. Identity stays a

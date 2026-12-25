@@ -38,8 +38,8 @@ export type UseCategorizationBuilder = {
 };
 
 /** Headless editor for a json-rules categorization (`categorize`): ordered cases, `match`,
- *  `default`, over a lens source. A preview is the caller's: it runs its own evaluator (Zealot
- *  widens dates and sets engine globals), so it never disagrees with production. */
+ *  `default`, over a lens source. A preview is the caller's: it runs its own evaluator (which
+ *  may widen dates and set engine globals), so it never disagrees with production. */
 export const useCategorizationBuilder = (
   opts: UseCategorizationBuilderOptions,
 ): UseCategorizationBuilder => {
