@@ -9,10 +9,13 @@ import {
 import { stripMeta } from '../src/core/decorate';
 import { type Decoration, describeFacets, withFacetsFirst } from '../src/schema/decoration';
 import {
+  builderSource,
+  composeNarrowed,
   describeScopeFields,
   type RuleBuilderSource,
   resolve,
   viewRoot,
+  withSourcedRelations,
 } from '../src/schema/surface';
 
 const id = { kind: 'scalar', type: 'String', isId: true } as const;
@@ -209,6 +212,15 @@ describe('a to-one relation whose key has a source', () => {
   test('is not offered without a source, or before its values are fetched', () => {
     const names = offered(firstLeaf(session(row, undefined, []).root()))?.map(([name]) => name);
     expect(names).toEqual(['role', 'badges', 'spaces']);
+  });
+
+  test('is offered by a source its values are folded onto', () => {
+    const folded = resolve(builderSource(composeNarrowed(source), { sourceValues }));
+    const names = withSourcedRelations(viewRoot(folded), describeScopeFields(viewRoot(folded))).map(
+      ({ name }) => name,
+    );
+    expect(names).toContain('team.id');
+    expect(names).not.toContain('region.code');
   });
 
   test('is not offered for the values an enum key has of its own', () => {

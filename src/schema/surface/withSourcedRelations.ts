@@ -15,7 +15,7 @@ const sourcedKeyOf = (
   if (!relation || isList) return undefined;
   const related = visitOf(viewAt(scope, name))?.fields;
   const key = visitOf(scope)?.fields[name]?.toFields?.find(
-    (column) => related?.[column]?.options && !related[column].values,
+    (column) => related?.[column]?.options && related[column].kind !== 'enum',
   );
   if (!key) return undefined;
   const path = `${name}.${key}`;
