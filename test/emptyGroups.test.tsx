@@ -342,7 +342,7 @@ describe('empty groups — array, aggregate, if/then/else, value, categorization
     expect((hNullCatIf.result.current.root.cases[0].if as GroupNode).warnWhenEmpty).toBe(false);
   });
 
-  test('emptying an optional filter or aggregate condition drops that key so toSql stays valid', () => {
+  test('emptying an optional filter or aggregate condition drops that key so the rule stays valid', () => {
     const hFilter = renderHook(() =>
       useRuleBuilder({
         source: memberSource,
@@ -361,7 +361,7 @@ describe('empty groups — array, aggregate, if/then/else, value, categorization
     expect(hFilter.result.current.value).toEqual({
       all: [{ field: 'orders', arrayOperator: 'notEmpty' }],
     });
-    expect(hFilter.result.current.validate('toSql').ok).toBe(true);
+    expect(hFilter.result.current.validate('toPrisma').ok).toBe(true);
 
     const hAgg = renderHook(() =>
       useRuleBuilder({

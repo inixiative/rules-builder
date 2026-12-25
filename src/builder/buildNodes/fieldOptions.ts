@@ -7,9 +7,11 @@ import { type Scope, scopeLabel } from './scope';
 
 /** Scalars, enums, json, and list relations are directly rule-able; a to-one
  *  relation is not (you traverse it via a dotted path or its own array node). A list
- *  starts an array rule, so it is where one has an operator to offer. */
+ *  starts an array rule, so it is where one has an operator to offer; a facet's rule is in its
+ *  seed, and is on a related list. */
 export const isRuleable = (f: BuilderField, { surfaceOpts }: Ctx): boolean =>
-  f.selectable !== false && (f.isList ? arrayOperators(surfaceOpts).length > 0 : !f.relation);
+  f.selectable !== false &&
+  (f.isList ? (f.seed ? arrayOperators(surfaceOpts) : f.operators.array).length > 0 : !f.relation);
 
 export const fieldOptions = (fields: BuilderField[], prefix = ''): PickOption[] =>
   fields.map((f) => ({ value: `${prefix}${f.name}`, label: f.label, icon: f.icon }));

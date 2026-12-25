@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.42.6
+
+- **A builder whose `targets` include `toSql` no longer offers a rule on a related list** (`orders not empty`). SQL reads a list column but never a relation's rows, so `toSql` always threw on one. json-rules 4.16.2 says so in `validateRule`, and runs more operators on list columns, which the builder would have offered on relations too.
+
 ## 0.42.5
 
 `src/schema/surface.ts` (682 lines) is now a folder of small files. Exports are unchanged. Splitting it showed these bugs, all fixed:
