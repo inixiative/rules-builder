@@ -25,6 +25,7 @@ const map: FieldMap = {
         name: { kind: 'scalar', type: 'String' },
         nick: { kind: 'scalar', type: 'String' },
         age: { kind: 'scalar', type: 'Int' },
+        tags: { kind: 'scalar', type: 'String', isList: true },
         creditLimit: { kind: 'scalar', type: 'Float' },
         role: { kind: 'enum', type: 'Role' },
         orders: { kind: 'object', type: 'Order', isList: true },
@@ -142,10 +143,7 @@ describe('column refs are gated by the builder targets (A2)', () => {
       build({ field: 'orders', arrayOperator: 'notEmpty', ...rule } as Condition, targets)
         .children[0] as ArrayNode;
     expect(present({}).window).toBeDefined();
-    expect([present({}, ['toSql']).valid, present({}, ['toSql']).window]).toEqual([
-      true,
-      undefined,
-    ]);
+    expect(present({}, ['toSql']).window).toBeUndefined();
     expect(present({ take: 1 }, ['toSql']).window?.take).toBe(1);
 
     // The refused window is the inner rule's, so only the inner rule shows one to drop.
@@ -153,6 +151,52 @@ describe('column refs are gated by the builder targets (A2)', () => {
     const outer = build(inOrders(inner), ['toSql']).children[0] as ArrayNode;
     const nested = outer.condition?.children[0] as ArrayNode;
     expect([outer.window, nested.window?.take]).toEqual([undefined, 1]);
+  });
+
+  test('SQL reads a list column but never a related list, so only the column is offered', () => {
+    const { result } = renderHook(() =>
+      useRuleBuilder({
+        source,
+        targets: ['toSql'],
+        defaultValue: { all: [{ field: 'tags', arrayOperator: 'notEmpty' }] },
+      }),
+    );
+    const tags = (result.current.root as GroupNode).children[0] as ArrayNode;
+    expect(tags.arrayOperator.options.map((option) => option.value)).toEqual(['empty', 'notEmpty']);
+    const offered = tags.field.options.map((option) => option.value);
+    expect(offered).toContain('tags');
+    expect(offered).not.toContain('orders');
+  });
+
+  test('a facet over a related list is not offered under toSql', () => {
+    const offeredUnder = (targets: RuleTarget[]) => {
+      const { result } = renderHook(() =>
+        useRuleBuilder({
+          source,
+          targets,
+          decoration: { facets: [{ path: 'orders.total', label: 'Order total' }] },
+          defaultValue: { all: [{ field: 'name', operator: 'equals', value: 'x' }] },
+        }),
+      );
+      const leaf = (result.current.root as GroupNode).children[0] as LeafNode;
+      return leaf.field.options.map((option) => option.label);
+    };
+    expect(offeredUnder(['toPrisma'])).toContain('Order total');
+    expect(offeredUnder(['toSql'])).not.toContain('Order total');
+  });
+
+  test('a saved rule on a related list keeps its field and operator, and is invalid', () => {
+    const { result } = renderHook(() =>
+      useRuleBuilder({
+        source,
+        targets: ['toSql'],
+        defaultValue: { all: [{ field: 'orders', arrayOperator: 'notEmpty' }] },
+      }),
+    );
+    const orders = (result.current.root as GroupNode).children[0] as ArrayNode;
+    expect(orders.field.options.map((option) => option.value)).toContain('orders');
+    expect(orders.arrayOperator.options.map((option) => option.value)).toEqual(['notEmpty']);
+    expect(orders.valid).toBe(false);
   });
 
   test('the path picker offers only same-type refs', () => {

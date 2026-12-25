@@ -65,7 +65,7 @@ The builder reads each scope through `LensView.visit(at)`, which resolves visits
 - `viewRoot(view)`: returns the anchor `ViewAt` (`{ view, at: view.model }`).
 - `viewAt(scope, path)`: descends a dotted relation path below `scope`.
 - `visitOf(scope)`: returns the `ViewVisit` (`{ mapName, model, fields }`) at `scope`, or `undefined` if the lens hides that path.
-- `describeScopeFields(scope, opts?)`: returns `BuilderField[]` for one scope, intersected across `opts.targets`, filtered by `opts.positive`, and decorated with `opts.labels` (`DecorationLabels`). Each of a field's `options` carries the label `opts.labels` gives its value. A list of related rows offers every array operator, and a list of plain values `empty` and `notEmpty`.
+- `describeScopeFields(scope, opts?)`: returns `BuilderField[]` for one scope, intersected across `opts.targets`, filtered by `opts.positive`, and decorated with `opts.labels` (`DecorationLabels`). Each of a field's `options` carries the label `opts.labels` gives its value. A list of related rows offers every array operator (none where `opts.targets` include `'toSql'`, which never reads a relation's rows), and a list of plain values `empty` and `notEmpty`.
 - `valueShapeForOperator(operator, family)`: delegates to `@inixiative/json-rules` `getValueShape(operator, family)` where `family` is `'field' | 'date' | 'array'`.
 
 ### Sourced fields (data-backed options)

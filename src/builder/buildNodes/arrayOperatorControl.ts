@@ -1,5 +1,5 @@
 import type { ValueShape } from '@inixiative/json-rules';
-import { omit } from 'es-toolkit';
+import { compact, omit, uniq } from 'es-toolkit';
 import { knownValueShape } from '../../schema/surface';
 import type { Rec } from './context';
 import type { ListField } from './listField';
@@ -18,9 +18,11 @@ export const arrayOperatorControl = (
   isHoisted: boolean,
 ): ArrayNode['arrayOperator'] => {
   const rec = site.node as Rec;
+  const value = rec.arrayOperator as string | undefined;
   return {
-    value: rec.arrayOperator as string | undefined,
-    options: operatorOptions(field?.operators.array ?? [], site.ctx),
+    value,
+    // A saved rule keeps its operator where the list offers none.
+    options: operatorOptions(uniq(compact([...(field?.operators.array ?? []), value])), site.ctx),
     hidden: isHoisted ? true : undefined,
     // The condition goes with an operator that reads no elements, the count with one that counts none.
     set: (operator) => {
