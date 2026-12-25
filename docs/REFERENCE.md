@@ -128,7 +128,7 @@ const memberSource: RuleBuilderSource = {
 // { field: 'badges', arrayOperator: 'any', condition: { field: 'badge.id', operator: 'equals', value: 'b1' } }
 ```
 
-It is offered at the root and in the rules on a list, after the scope's own fields, once the source's values are fetched. A branch facet lists the key among its columns instead, by the key's own name. It is not a column to order by, to aggregate or to compare with, which would read the key and not the name. `labels.models` renames it (`'MemberBadge.badge': { label: 'Badge' }`). A facet for the key (`badge.id`) or for the relation (`badge`) is offered in its place.
+It is offered at the root and in the rules on a list, after the scope's own fields, once the source's values are fetched. A new rule starts on it where the scope has no column of its own. A branch facet lists the key among its columns instead, by the key's own name. It is not a column to order by, to aggregate or to compare with, which would read the key and not the name. `labels.models` renames it (`'MemberBadge.badge': { label: 'Badge' }`). A facet for the key (`badge.id`) or for the relation (`badge`) is offered in its place.
 
 ## Condition builder (`useRuleBuilder` and `buildRoot`)
 

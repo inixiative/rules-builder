@@ -28,6 +28,7 @@ const map: LensFieldMap = {
         role: text,
         team: toOne('Team', ['teamId']),
         user: toOne('User', ['userId']),
+        region: toOne('Region', ['regionCode'], ['code']),
         badges: { kind: 'object', type: 'MemberBadge', isList: true },
         spaces: { kind: 'object', type: 'MemberSpace', isList: true },
       },
@@ -37,10 +38,19 @@ const map: LensFieldMap = {
       fields: {
         role: text,
         space: toOne('Space', ['organizationId', 'spaceId'], ['organizationId', 'id']),
+        partner: toOne('Partner', ['partnerKind', 'partnerId'], ['kind', 'id']),
       },
     },
     Space: { fields: { id, organizationId: text, name: text } },
     Badge: { fields: { id, name: text } },
+    Partner: {
+      fields: {
+        id,
+        name: text,
+        kind: { kind: 'enum', type: 'Kind', values: ['agency', 'vendor'] },
+      },
+    },
+    Region: { fields: { code: { kind: 'enum', type: 'RegionCode', values: ['US', 'EU'] } } },
     Team: { fields: { id, name: text } },
     User: { fields: { id, name: text } },
   },
@@ -56,8 +66,12 @@ const source: RuleBuilderSource = {
       relations: {
         team: named,
         user: { picks: ['id', 'name'] },
+        region: { picks: ['code'] },
         badges: { relations: { badge: named } },
-        spaces: { picks: ['role'], relations: { space: named } },
+        spaces: {
+          picks: ['role'],
+          relations: { space: named, partner: { ...named, picks: ['id', 'kind', 'name'] } },
+        },
       },
     },
   },
@@ -76,7 +90,10 @@ const sourceValues = [
   ]),
   optionsAt('Member.badges.badge', 'Badge', [['b1', 'Founder']]),
   optionsAt('Member.spaces.space', 'Space', [['s1', 'Studio']]),
+  optionsAt('Member.spaces.partner', 'Partner', [['p1', 'Acme']]),
 ];
+
+const fieldsOf = (at: string) => resolve(source, { sourceValues }).visit(at)?.fields ?? {};
 
 const session = (start: Condition, decoration?: Decoration, values = sourceValues) => {
   const view = resolve(source, { sourceValues: values });
@@ -129,7 +146,7 @@ describe('a to-one relation whose key has a source', () => {
     return firstLeaf(condition());
   };
 
-  test('is offered in the condition on a list, where a new rule starts on it if nothing else is', () => {
+  test('is offered in the condition on a list, where a new rule starts on it if no column comes first', () => {
     const badge = newRowIn('badges');
     expect(offered(badge)).toEqual([['badge.id', 'badge']]);
     expect(badge.field?.value).toBe('badge.id');
@@ -140,6 +157,7 @@ describe('a to-one relation whose key has a source', () => {
     expect(offered(newRowIn('spaces'))).toEqual([
       ['role', 'role'],
       ['space.id', 'space'],
+      ['partner.id', 'partner'],
     ]);
   });
 
@@ -191,5 +209,13 @@ describe('a to-one relation whose key has a source', () => {
   test('is not offered without a source, or before its values are fetched', () => {
     const names = offered(firstLeaf(session(row, undefined, []).root()))?.map(([name]) => name);
     expect(names).toEqual(['role', 'badges', 'spaces']);
+  });
+
+  test('is not offered for the values an enum key has of its own', () => {
+    const values = fieldsOf('Member.region').code.options?.map(({ value }) => value);
+    expect(values).toEqual(['US', 'EU']);
+    expect(offered(firstLeaf(session(row).root()))?.map(([name]) => name)).not.toContain(
+      'region.code',
+    );
   });
 });
