@@ -31,7 +31,7 @@ export const sampleMaps: Record<string, FieldMap> = {
           createdAt: { kind: 'scalar', type: 'DateTime' },
           accountId: { kind: 'scalar', type: 'Int' },
           orders: { kind: 'object', type: 'Order', isList: true },
-          // The real advocacy data lives here: an EAV key/value list. Raw, this
+          // The custom data lives here: an EAV key/value list. Raw, this
           // reads as "enrichments → key/value" — the backend-name regression. A
           // Decoration collapses `enrichments where key='nps'` into one field "NPS".
           enrichments: { kind: 'object', type: 'Enrichment', isList: true },
@@ -224,21 +224,20 @@ export const sampleLenses: Record<string, SavedLens> = {
 };
 
 /**
- * The pre-#1470 experience, rebuilt as a *presentation-only* Decoration over the
+ * Customer-facing field names, built as a *presentation-only* Decoration over the
  * `app-users` lens. Nothing here changes what the engine runs — every entry emits
  * its real dotted path; this only renames what the picker offers and hoists other
- * sources up to the root. It reproduces the three regressions #1470 introduced:
+ * sources up to the root. It covers three needs:
  *
  *  1. **Other sources at the root** — Salesforce (`crm:Account.*`, reached across the
  *     bridge) is selectable directly, not buried behind a relation walk.
- *  2. **Customer-facing names** — raw column names become the labels admins knew.
+ *  2. **Customer-facing names** — raw column names become the labels admins know.
  *  3. **EAV as one field** — `enrichments where key='nps'` reads as a single "NPS
  *     Score" field (with a `kind` override so it gets numeric operators), instead of
  *     a raw key/value array builder.
  *
- * NOTE: the labels/icons below are illustrative. At port time into the app, swap
- * them for the exact pre-#1470 display strings + source icons (Salesforce,
- * UserEvidence, Advocacy, Gong) so the copy matches what customers saw before.
+ * NOTE: the labels/icons below are illustrative. An app swaps them for its own display
+ * strings and source icons.
  */
 export const segmentDecoration: Decoration = {
   facets: [
@@ -275,7 +274,7 @@ export const segmentDecoration: Decoration = {
   },
   labels: {
     models: {
-      'app:User': { label: 'Advocate', icon: '⭐' },
+      'app:User': { label: 'Member', icon: '⭐' },
       'crm:Account': { label: 'Salesforce Account', icon: '💼' },
       'User.tier': { label: 'Plan', icon: '⭐' },
       'User.email': { label: 'Email', icon: '⭐' },

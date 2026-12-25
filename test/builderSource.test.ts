@@ -10,12 +10,12 @@ import { builderSource, composeNarrowed, resolve } from '../src/schema/surface';
 
 const map: FieldMap = {
   models: {
-    Fan: {
+    Shopper: {
       fields: {
         email: { kind: 'scalar', type: 'String' },
-        status: { kind: 'enum', type: 'FanStatus' },
+        status: { kind: 'enum', type: 'ShopperStatus' },
         answers: { kind: 'object', type: 'Answer', isList: true },
-        mission: { kind: 'object', type: 'Mission' },
+        booking: { kind: 'object', type: 'Booking' },
       },
     },
     Answer: {
@@ -27,29 +27,29 @@ const map: FieldMap = {
     Question: {
       fields: {
         label: { kind: 'scalar', type: 'String' },
-        mission: { kind: 'object', type: 'Mission' },
+        booking: { kind: 'object', type: 'Booking' },
       },
     },
-    Mission: {
+    Booking: {
       fields: {
         uuid: { kind: 'scalar', type: 'String' },
         name: { kind: 'scalar', type: 'String' },
       },
     },
   },
-  enums: { FanStatus: ['active', 'banned', 'pending'] },
+  enums: { ShopperStatus: ['active', 'banned', 'pending'] },
 };
 
 const lens: LensNarrowing = {
-  parent: createLens({ maps: { db: map }, mapName: 'db', model: 'Fan' }),
+  parent: createLens({ maps: { db: map }, mapName: 'db', model: 'Shopper' }),
   root: {
     picks: ['email', 'status'],
     enumPicks: { status: ['active', 'pending'] },
     relations: {
-      mission: { picks: ['uuid', 'name'] },
+      booking: { picks: ['uuid', 'name'] },
       answers: {
         picks: ['text'],
-        relations: { question: { picks: ['label'], relations: { mission: { picks: ['name'] } } } },
+        relations: { question: { picks: ['label'], relations: { booking: { picks: ['name'] } } } },
       },
     },
   },
@@ -65,11 +65,11 @@ const nested = (field: string): Condition => ({
 describe('builderSource', () => {
   test('gates each path as the lens does — a column one path shows is not offered on another', () => {
     const gate = composeNarrowed(builderSource(lens));
-    expect(validateRuleInLens(leaf('mission.uuid'), lens).ok).toBe(true);
-    expect(validateRuleInLens(leaf('mission.uuid'), gate).ok).toBe(true);
-    expect(validateRuleInLens(nested('question.mission.name'), gate).ok).toBe(true);
-    expect(validateRuleInLens(nested('question.mission.uuid'), lens).ok).toBe(false);
-    expect(validateRuleInLens(nested('question.mission.uuid'), gate).ok).toBe(false);
+    expect(validateRuleInLens(leaf('booking.uuid'), lens).ok).toBe(true);
+    expect(validateRuleInLens(leaf('booking.uuid'), gate).ok).toBe(true);
+    expect(validateRuleInLens(nested('question.booking.name'), gate).ok).toBe(true);
+    expect(validateRuleInLens(nested('question.booking.uuid'), lens).ok).toBe(false);
+    expect(validateRuleInLens(nested('question.booking.uuid'), gate).ok).toBe(false);
   });
 
   test('spells the shown columns, enum values and relations per path', () => {
@@ -80,10 +80,10 @@ describe('builderSource', () => {
         answers: {
           picks: ['text'],
           relations: {
-            question: { picks: ['label'], relations: { mission: { picks: ['name'] } } },
+            question: { picks: ['label'], relations: { booking: { picks: ['name'] } } },
           },
         },
-        mission: { picks: ['uuid', 'name'] },
+        booking: { picks: ['uuid', 'name'] },
       },
     });
     const status: Condition = { field: 'status', operator: 'equals', value: 'banned' };
@@ -102,16 +102,18 @@ describe('builderSource', () => {
     const source = builderSource(lens, {
       sourceValues: [
         {
-          path: 'Fan.mission',
+          path: 'Shopper.booking',
           mapName: 'db',
-          model: 'Mission',
+          model: 'Booking',
           field: 'name',
           options: [{ value: 'Launch' }],
         },
       ],
     });
-    expect(source.maps.db?.models.Mission?.fields.name?.options).toEqual([{ value: 'Launch' }]);
+    expect(source.maps.db?.models.Booking?.fields.name?.options).toEqual([{ value: 'Launch' }]);
     const view = resolve(source);
-    expect(Object.keys(view.visit('Fan.answers.question.mission')?.fields ?? {})).toEqual(['name']);
+    expect(Object.keys(view.visit('Shopper.answers.question.booking')?.fields ?? {})).toEqual([
+      'name',
+    ]);
   });
 });

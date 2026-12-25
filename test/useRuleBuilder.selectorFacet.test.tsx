@@ -13,7 +13,7 @@ afterEach(cleanup);
 // in the same group as the user's rows. Before this, the group's ALL/ANY toggle
 // re-keyed the whole group — `{ any: [question, answerA, answerB] }` — silently
 // turning "answered THE question with one of these" into "answered it at all,
-// OR gave any of these answers" (the Cisco Survey Responses corruption). The
+// OR gave any of these answers". The
 // canonical shape now hoists the selector clause next to the fixed `where`:
 // `{ all: [...where, ...selector clauses, { all|any: rows }] }`.
 
