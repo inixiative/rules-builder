@@ -21,3 +21,4 @@ export { knownValueShape, operandClass, valueShapeForOperator } from './valueSha
 export type { LensView, ViewAt, ViewVisit } from './view';
 export { anchorPathOf, viewAt, viewRoot, visitOf } from './view';
 export { withAllRelations } from './withAllRelations';
+export { withSourcedRelations } from './withSourcedRelations';

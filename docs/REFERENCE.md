@@ -103,6 +103,33 @@ function DocumentSourcedEditor({ sourceValues }: { sourceValues: SourceValues[] 
 
 Sourced options attach to the visit at their own path: the picker offers them at that path and `LeafNode.value.valid` (folded into `LeafNode.valid`) holds the value to that fetched set, while another visit to the same model keeps its own declared options. For collections already in memory, use `materializeSources(lens, rows, { now })` from `@inixiative/json-rules` or [`useFilteredCollection`](#filtering-a-collection-in-hand-usefilteredcollection).
 
+#### A related record, picked by name
+
+A to-one relation has no operators, so a picker does not list one. Where the column it is joined on has a source, the picker lists that column, under the relation's name:
+
+```ts
+import type { RuleBuilderSource } from '@inixiative/rules-builder';
+
+// `Member.badges` is a list of `MemberBadge` rows, each pointing at one `Badge`.
+const memberSource: RuleBuilderSource = {
+  ...memberLens,
+  narrowing: {
+    root: {
+      relations: {
+        badges: {
+          relations: { badge: { picks: ['id', 'name'], sources: { id: { label: 'name' } } } },
+        },
+      },
+    },
+  },
+};
+
+// In the condition on `badges` the picker offers "badge", its value one of the badges' names:
+// { field: 'badges', arrayOperator: 'any', condition: { field: 'badge.id', operator: 'equals', value: 'b1' } }
+```
+
+It is offered in any scope a rule stands in, once the source's values are fetched. `labels.models` renames it (`'MemberBadge.badge': { label: 'Badge' }`). A facet for the column (`badge.id`) or for the relation (`badge`) is offered in its place. A relation joined on several columns is not offered.
+
 ## Condition builder (`useRuleBuilder` and `buildRoot`)
 
 ### Hook options and return value
@@ -171,7 +198,7 @@ buildRoot(
 - `id`, `path`, `depth`, `valid`, `remove()`
 - `leafKind`: `'field' | 'boolean'`, plus `setLeafKind('field' | 'boolean')`
 - `literal?`: present when `leafKind === 'boolean'` (`{ value: boolean, set(v), options: PickOption[] }`)
-- `field?` (`FieldControl`): present when `leafKind === 'field'` (`{ value?, options, set(name), valid, acceptsSubPath?, subPath?, setSubPath? }`). When the selected column is `Json`, `acceptsSubPath` is `true` and `setSubPath` composes `base.subPath` (`meta.color`, `meta["a.b"]`). A loaded rule on a column the picker does not offer (`account.name`, `account["name"]`) has that column's operators and value input, and the column is one of `options`, so a select shows it.
+- `field?` (`FieldControl`): present when `leafKind === 'field'` (`{ value?, options, set(name), valid, acceptsSubPath?, subPath?, setSubPath? }`). When the selected column is `Json`, `acceptsSubPath` is `true` and `setSubPath` composes `base.subPath` (`meta.color`, `meta["a.b"]`). A loaded rule on a column the picker does not offer (`account.name`, `account["name"]`) has that column's operators and value input, and the column is one of `options`, under the label the decoration gives it or its path, so a select shows it.
 - `operator?` (`OperatorControl`): `{ value?, options, set(op) }`. Switching operators across incompatible operand classes (scalar vs range vs list vs dateValue vs dateWindow) clears the stale operand; switching within the same class preserves it.
 - `value?` (`ValueControl`): value input descriptor, modes, and options (see [Value rendering and controls](#value-rendering-and-controls)).
 - `hoist?`, `atomic?`, `variables?`, `scopes?` (`ScopeOption[]`, enclosing array-element scopes).
