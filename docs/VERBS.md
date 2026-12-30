@@ -62,7 +62,7 @@ Paths address nodes on the builder's shape (`normalizeGroups`). Every edit retur
 | scope | `viewRoot`, `viewAt`, `visitOf` | The anchor's scope; the scope at a relation path; the visit a scope sits on. |
 | describe | `describeScopeFields` | The selectable fields at one scope, exactly what the lens shows there. |
 | describe | `describeFieldPath` | The hops along a dotted path from a scope through json-rules' `walkLensPath`, labeled from `DecorationLabels` (`paths` → longest model-rooted suffix in `models` → target model in `models`), with right-to-left compacted `spans`, any `jsonSubPath` tail, and breadcrumb `labels`; `undefined` where the lens doesn't show the path. |
-| describe | `lensScopeSurface`, `useLensScopeSurface` | What a lens shows at one scope, split into flat `values` and `loops`. |
+| describe | `lensScopeSurface`, `useLensScopeSurface` | What a lens shows at one scope, split into flat `values` and `arrays`. |
 | describe | `valueShapeForOperator` | The value input an operator takes. |
 | describe | `OPERATOR_LABELS`, `AGGREGATE_MODE_LABELS` | The default English label of every operator and aggregate mode a builder offers. |
 | describe | `CONTROL_LABELS` | The default English label of every other choice a control offers: a group's match, a value's mode, a date's form, a relative date's reference and units, a window's sort direction, a literal leaf, a boolean value. |

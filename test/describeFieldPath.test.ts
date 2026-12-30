@@ -424,11 +424,11 @@ describe('describeFieldPath — leaf-first span compaction', () => {
     expect(describeScopeFields({ view, at: 'User.' }, { labels })).toEqual([]);
     expect(lensScopeSurface(view.lens, { at: 'orders.', labels })).toEqual({
       values: [],
-      loops: [],
+      arrays: [],
     });
     expect(lensScopeSurface(view.lens, { at: 'orders["account"]', labels })).toEqual({
       values: [],
-      loops: [],
+      arrays: [],
     });
   });
 
@@ -642,7 +642,7 @@ describe('unified decor across describeScopeFields, describeFacets, lensScopeSur
     const surface = lensScopeSurface(view.lens, { labels });
     expect(surface.values.find((v) => v.path === 'name')?.label).toBe('Customer name');
     expect(surface.values.find((v) => v.path === 'account.industry')?.label).toBe('Industry');
-    expect(surface.loops.find((l) => l.path === 'orders')?.label).toBe('Purchases');
+    expect(surface.arrays.find((a) => a.path === 'orders')?.label).toBe('Purchases');
 
     const insideOrders = lensScopeSurface(view.lens, { at: 'orders', labels });
     expect(insideOrders.values.find((v) => v.path === 'account.name')?.label).toBe(

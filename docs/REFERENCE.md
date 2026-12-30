@@ -503,12 +503,12 @@ Field decor (`label`, `icon`, and per-value `values`) resolves independently thr
 
 Only a matched `label` compacts ancestor hops; icon-only or `values`-only entries inherit the label's span. Undecorated hops and spans keep `label: undefined` so callers can humanize only undecorated segments, while `labels` provides the compacted breadcrumb (`span.label ?? span.hops[0].field`, followed by `jsonSubPath`).
 
-### Flat values and loop portals (`lensScopeSurface`)
+### Flat values and arrays (`lensScopeSurface`)
 
 `lensScopeSurface(lensOrNarrowing, { at?, labels? })` (and memoized hook `useLensScopeSurface`) splits a lens scope into:
 
-- `values: LensValueOption[]`: every scalar and enum column reachable through to-one relations turned on by the lens (scalar list columns stay in `values` with `isList: true`; `Json` columns set `acceptsSubPath: true`).
-- `loops: LensLoopOption[]`: every to-many relation encountered along the way, emitted as a loop portal (`{ path, at, field, label, relation }`) instead of being flattened. Call `lensScopeSurface(lens, { at: loop.at, labels })` to inspect the scope inside the loop.
+- `values: LensValueOption[]`: every scalar and enum column reachable through to-one relations turned on by the lens (scalar list columns stay in `values` with `isList: true`; enum options live on `enumValues`; `Json` columns set `acceptsSubPath: true`).
+- `arrays: LensArrayOption[]`: every to-many relation encountered along the way, emitted as an array option (`{ path, at, field, label, relation }`) instead of being flattened. Call `lensScopeSurface(lens, { at: array.at, labels })` to inspect the scope inside the array.
 
 ## Value expressions and categorizations
 
@@ -652,7 +652,7 @@ Decoration utilities exported from both `.` and `./schema`:
 - **Tree paths:** `RulePath`, `RulePathSegment`
 - **Serialization:** `SavedRule`
 - **Value expressions & categorizations:** `AggregateValueNode`, `CategorizationBuilderOptions`, `CategorizationNode`, `CategoryNode`, `IfValueNode`, `ListValueNode`, `LiteralValueNode`, `SourceValueNode`, `UseCategorizationBuilder`, `UseCategorizationBuilderOptions`, `UseValueExpressionBuilder`, `UseValueExpressionBuilderOptions`, `ValueBuilderOptions`, `ValueNode`, `ValuePath`, `ValuePathSegment`, `ValueShapeControl`
-- **Schema & decorations (also exported from `@inixiative/rules-builder/schema`):** `BuilderField`, `ControlLabels`, `Decor`, `Decoration`, `DecorationLabels`, `Facet`, `FacetCondition`, `FacetSelector`, `FacetTypedValue`, `FieldDecor`, `FieldPathDescription`, `FieldPathHop`, `FieldPathSpan`, `LensBuilderSource`, `LensLoopOption`, `LensScope`, `LensScopeSurfaceOptions`, `LensValueOption`, `LensView`, `NarrowingLayer`, `ResolveOptions`, `RuleBuilderSource`, `SourceValues`, `SurfaceOptions`, `Variable`, `VariableSlot`, `ViewAt`, `ViewVisit`
+- **Schema & decorations (also exported from `@inixiative/rules-builder/schema`):** `BuilderField`, `ControlLabels`, `Decor`, `Decoration`, `DecorationLabels`, `Facet`, `FacetCondition`, `FacetSelector`, `FacetTypedValue`, `FieldDecor`, `FieldPathDescription`, `FieldPathHop`, `FieldPathSpan`, `LensArrayOption`, `LensBuilderSource`, `LensScope`, `LensScopeSurfaceOptions`, `LensValueOption`, `LensView`, `NarrowingLayer`, `ResolveOptions`, `RuleBuilderSource`, `SourceValues`, `SurfaceOptions`, `Variable`, `VariableSlot`, `ViewAt`, `ViewVisit`
 
 ### Schema entry (`@inixiative/rules-builder/schema`)
 

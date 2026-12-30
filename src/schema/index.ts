@@ -37,7 +37,7 @@ export {
   writeSelectorClause,
 } from './decoration';
 export type {
-  LensLoopOption,
+  LensArrayOption,
   LensScope,
   LensScopeSurfaceOptions,
   LensValueOption,

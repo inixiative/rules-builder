@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.43.0
+
+- **Standardize `lensScopeSurface` on `values` and `arrays`:** rename `LensLoopOption` → `LensArrayOption`, `LensScope.loops` → `LensScope.arrays`, and `LensValueOption.values` → `LensValueOption.enumValues` (matching `BuilderField.enumValues` and removing the `scope.values[i].values` collision). Scalar list columns stay in `values` (`isList: true`); `arrays` holds to-many relations.
+
 ## 0.42.7
 
 - **A to-one relation whose key has a source is offered without a facet,** as that key, under the relation's name: with `badge: { sources: { id: { label: 'name' } } }`, a rule's picker has "badge", writes `badge.id equals b1`, and its value is picked from the badges' names. No picker offered a to-one relation, so a list whose rows only point at one (`memberships.badge`) opened on an empty picker until a facet named it. It comes after the scope's own fields, once the source's values are fetched; a new rule starts on it where the scope has no column of its own. A facet for the key or for the relation is offered in its place. A relation with no source is offered as before, by a facet.
