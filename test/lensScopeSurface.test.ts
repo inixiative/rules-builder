@@ -71,10 +71,10 @@ const lens = composeNarrowed({
 });
 
 const surface = (opts = {}) => {
-  const { values, loops } = lensScopeSurface(lens, opts);
+  const { values, arrays } = lensScopeSurface(lens, opts);
   return {
     values: keyBy(values, (value) => value.path),
-    loops: keyBy(loops, (loop) => loop.path),
+    arrays: keyBy(arrays, (array) => array.path),
   };
 };
 
@@ -95,12 +95,12 @@ describe('lensScopeSurface', () => {
       field: 'name',
       kind: 'String',
     });
-    expect(values.role).toMatchObject({ kind: 'Enum', values: ['admin', 'member'] });
+    expect(values.role).toMatchObject({ kind: 'Enum', enumValues: ['admin', 'member'] });
   });
 
-  test('a to-many relation becomes a loop portal and its subtree is not flattened', () => {
-    const { values, loops } = surface();
-    expect(loops.bookings).toEqual({
+  test('a to-many relation becomes an array option and its subtree is not flattened', () => {
+    const { values, arrays } = surface();
+    expect(arrays.bookings).toEqual({
       path: 'bookings',
       at: 'bookings',
       field: 'bookings',
@@ -111,13 +111,13 @@ describe('lensScopeSurface', () => {
     expect(Object.keys(values).some((p) => p.startsWith('bookings.'))).toBe(false);
   });
 
-  test('a to-many under a to-one prefix is a portal at its dotted path', () => {
-    const { loops } = surface();
-    expect(loops['account.opportunities']).toMatchObject({
+  test('a to-many under a to-one prefix is an array option at its dotted path', () => {
+    const { arrays } = surface();
+    expect(arrays['account.opportunities']).toMatchObject({
       field: 'opportunities',
       relation: { mapName: 'app', modelName: 'Opportunity' },
     });
-    expect(Object.keys(loops).sort()).toEqual(['account.opportunities', 'bookings']);
+    expect(Object.keys(arrays).sort()).toEqual(['account.opportunities', 'bookings']);
   });
 
   test('the model defaults grow a tree — each model once, at its nearest reach', () => {
@@ -133,7 +133,7 @@ describe('lensScopeSurface', () => {
       'role',
       'tags',
     ]);
-    expect(open.loops.map((o) => o.path).sort()).toEqual(['account.opportunities', 'bookings']);
+    expect(open.arrays.map((o) => o.path).sort()).toEqual(['account.opportunities', 'bookings']);
     // A second reach is spelled.
     const spelled = lensScopeSurface(
       composeNarrowed({
@@ -154,10 +154,10 @@ describe('lensScopeSurface', () => {
     expect(Object.keys(values).some((p) => p.includes('.manager'))).toBe(false);
   });
 
-  test('re-anchoring at a loop yields the visit the lens shows there, portals included', () => {
-    const { at } = surface().loops.bookings;
-    const { values, loops } = surface({ at });
-    // paths are relative to the loop binding, not the outer anchor
+  test('re-anchoring at an array yields the visit the lens shows there, nested arrays included', () => {
+    const { at } = surface().arrays.bookings;
+    const { values, arrays } = surface({ at });
+    // paths are relative to the array element, not the outer anchor
     expect(Object.keys(values).sort()).toEqual([
       'recipient.account.industry',
       'recipient.account.owner.name',
@@ -169,17 +169,17 @@ describe('lensScopeSurface', () => {
       'status',
     ]);
     // Recipient.bookings was crossed to get here: a model-default edge is crossed once per
-    // path, so the loop does not reopen itself.
-    expect(Object.keys(loops).sort()).toEqual(['recipient.account.opportunities']);
-    expect(loops['recipient.account.opportunities'].at).toBe(
+    // path, so the array does not reopen itself.
+    expect(Object.keys(arrays).sort()).toEqual(['recipient.account.opportunities']);
+    expect(arrays['recipient.account.opportunities'].at).toBe(
       'bookings.recipient.account.opportunities',
     );
   });
 
-  test('a relation the lens does not turn on is neither a value nor a loop', () => {
-    const { values, loops } = lensScopeSurface(composeNarrowed(source));
+  test('a relation the lens does not turn on is neither a value nor an array', () => {
+    const { values, arrays } = lensScopeSurface(composeNarrowed(source));
     expect(values.map((o) => o.path).sort()).toEqual(['email', 'role', 'tags']);
-    expect(loops).toEqual([]);
+    expect(arrays).toEqual([]);
     const onlyAccount = lensScopeSurface(
       composeNarrowed({ ...source, narrowing: { root: { relations: { account: {} } } } }),
     );
@@ -189,18 +189,18 @@ describe('lensScopeSurface', () => {
       'role',
       'tags',
     ]);
-    expect(onlyAccount.loops).toEqual([]);
+    expect(onlyAccount.arrays).toEqual([]);
   });
 
   test('a scalar list column stays a value, flagged isList', () => {
-    const { values, loops } = surface();
+    const { values, arrays } = surface();
     expect(values.tags).toMatchObject({ field: 'tags', kind: 'String', isList: true });
-    expect(loops.tags).toBeUndefined();
+    expect(arrays.tags).toBeUndefined();
     expect(values.email.isList).toBe(false);
   });
 
-  test('labels override by path or model-rooted suffix for values and loops alike', () => {
-    const { values, loops } = surface({
+  test('labels override by path or model-rooted suffix for values and arrays alike', () => {
+    const { values, arrays } = surface({
       labels: {
         models: {
           Booking: { label: 'Bookings' },
@@ -214,7 +214,7 @@ describe('lensScopeSurface', () => {
     });
     expect(values.email.label).toBe('Email address');
     expect(values['account.owner.name'].label).toBe('Owner name');
-    expect(loops['account.opportunities'].label).toBe('Opportunities');
-    expect(loops.bookings.label).toBe('Bookings');
+    expect(arrays['account.opportunities'].label).toBe('Opportunities');
+    expect(arrays.bookings.label).toBe('Bookings');
   });
 });
