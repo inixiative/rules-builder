@@ -223,7 +223,7 @@ const shapeOptionsFor = (
     .map(
       (s): PickOption<ValueEditorShape> => ({ value: s, label: ctx.controlLabels.valueShape[s] }),
     );
-  return withNamedOption(offered, shape, offered, ctx.controlLabels.valueShape[shape]);
+  return withNamedOption(offered, shape, undefined, ctx.controlLabels.valueShape[shape]);
 };
 
 const build = (
@@ -242,8 +242,12 @@ const build = (
     options: shapeOptionsFor(shape, depth, inList, ctx),
     set: (next) => write(defaultForShape(next)),
   };
-  const makeBase = (childPaths: string[], extraIssues: ValidationIssue[] = []): ValueNodeBase => {
-    const issues = [...issuesAt(ctx, at, childPaths), ...extraIssues];
+  const makeBase = (
+    childPaths: string[],
+    extraIssues: ValidationIssue[] = [],
+    filter: (issue: ValidationIssue) => boolean = () => true,
+  ): ValueNodeBase => {
+    const issues = [...issuesAt(ctx, at, childPaths), ...extraIssues].filter(filter);
     return {
       id: path.length ? path.join('.') : 'root',
       path,
@@ -257,16 +261,18 @@ const build = (
 
   if (shape === 'literal') {
     const base = makeBase([]);
+    const literalFields = buildLiteralFields({
+      expr,
+      unreadable,
+      expectedKind: ctx.expectedKind,
+      controlLabels: ctx.controlLabels,
+      write,
+    });
     return {
       ...base,
+      valid: base.valid && (literalFields.input?.valid ?? true),
       kind: 'literal',
-      ...buildLiteralFields({
-        expr,
-        unreadable,
-        expectedKind: ctx.expectedKind,
-        controlLabels: ctx.controlLabels,
-        write: (next) => write(next),
-      }),
+      ...literalFields,
     };
   }
 
@@ -293,18 +299,9 @@ const build = (
 
   if (shape === 'bind') {
     const rec = expr as Rec;
-    const rawIssues = issuesAt(ctx, at, []);
-    const issues = ctx.bindings
-      ? rawIssues.filter((issue) => issue.code !== 'untyped_binding')
-      : rawIssues;
+    const base = makeBase([], [], (issue) => !(ctx.bindings && issue.code === 'untyped_binding'));
     return {
-      id: path.length ? path.join('.') : 'root',
-      path,
-      depth,
-      shape: shapeControl,
-      type: nodeType,
-      issues,
-      valid: issues.length === 0,
+      ...base,
       kind: 'bind',
       bindName: {
         value: rec.bind as string | undefined,
@@ -322,7 +319,7 @@ const build = (
       maxDepth: ctx.maxDepth,
       surfaceOpts: ctx.surfaceOpts,
       controlLabels: ctx.controlLabels,
-      write: (next) => write(next),
+      write,
     });
     const base = makeBase([], gateIssuesFor(ctx, readPaths));
     return { ...base, kind: 'aggregate', list, mode, field };
@@ -421,6 +418,6 @@ export const buildValueExpressionRoot = (
     ...built,
     issues,
     ...(accepted !== undefined ? { accepted } : {}),
-    valid: issues.length === 0 && accepted !== false,
+    valid: built.valid && unclaimed.length === 0 && accepted !== false,
   };
 };

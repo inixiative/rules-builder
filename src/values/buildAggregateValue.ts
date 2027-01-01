@@ -146,7 +146,7 @@ export const buildAggregateFields = ({
     modes.map(modeOption),
     agg.mode,
     undefined,
-    agg.mode ? (AGGREGATE_MODE_LABELS[agg.mode] ?? agg.mode) : undefined,
+    agg.mode ? modeOption(agg.mode).label : undefined,
   );
 
   return {

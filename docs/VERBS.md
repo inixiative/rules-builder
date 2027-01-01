@@ -25,7 +25,7 @@ the next value and hand it to `commit`; a `use*Builder` hook owns the value and 
 | own the value | `useActionRuleBuilder` | Headless editor for one permissions action rule. |
 | own the value | `usePermissionBuilder` | Headless editor for a whole permissions schema: resources, their actions, each action's rule. |
 | own the value | `useTransitionBuilder` | Headless editor for a transitions schema, its actions and edges. |
-| clean | `cleanValue`, `cleanCategorization` | A value expression or categorization as the editor emits it: metadata off, conditions coerced from the lens, aggregates stamped. |
+| clean | `cleanValue`, `cleanCategorization` | A value expression or categorization as the editor emits it: metadata off, empty coerced literal drafts dropped, conditions coerced from the lens, aggregates stamped. |
 | new | `emptyAction` | A new transition action: one empty edge. |
 | new | `defaultActionRule` | A new permissions slot: an empty ABAC predicate. |
 | classify | `isGroupNode`, `isArrayNode`, `isAggregateNode`, `isIfNode` | Which kind of condition a node is. |

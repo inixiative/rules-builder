@@ -155,6 +155,15 @@ describe('a literal', () => {
     expect(committed).toEqual({ value: '2027-02-01', coerceType: 'DateTime' });
     expect(coerced.type?.kind).toBe('DateTime');
 
+    // Clearing an unstamped coerced literal keeps the date picker open via a transient coerced
+    // blank (which cleanValue strips) instead of flipping to a plain text input.
+    coerced.input?.set(coerced.input.parseText(''));
+    expect(committed).toEqual({ value: '', coerceType: 'DateTime' });
+    expect((value(committed as ValueExpression) as LiteralValueNode).input?.input).toBe(
+      'dateValue',
+    );
+    expect(cleanValue(committed as ValueExpression, view.lens)).toBe('');
+
     // Mismatched loaded coerceType under expectedKind uses expectedKind for both display and write.
     const overridden = value({ value: '2027-01-01', coerceType: 'Int' } as ValueExpression, {
       expectedKind: 'DateTime',
@@ -163,10 +172,22 @@ describe('a literal', () => {
     overridden.input?.set('2027-03-01');
     expect(committed).toEqual({ value: '2027-03-01', coerceType: 'DateTime' });
 
-    // Non-date value under DateTime expectedKind stays read-only opaque rather than clobbering.
-    const opaqueBool = value(true, { expectedKind: 'DateTime' }) as LiteralValueNode;
-    expect(opaqueBool.input).toBeUndefined();
-    expect(opaqueBool.raw).toBe(true);
+    // Non-conforming literal under expectedKind stays recoverable via the stamped input and
+    // marks the node invalid while preserving raw; null on a coerced target is valid and editable.
+    const badBool = value(true, { expectedKind: 'DateTime' }) as LiteralValueNode;
+    expect(badBool.raw).toBe(true);
+    expect(badBool.valid).toBe(false);
+    expect(badBool.input?.input).toBe('dateValue');
+    expect(badBool.input?.valid).toBe(false);
+    badBool.input?.set('2027-04-01');
+    expect(committed).toEqual({ value: '2027-04-01', coerceType: 'DateTime' });
+
+    const nullOnInt = value(null, { expectedKind: 'Int' }) as LiteralValueNode;
+    expect(nullOnInt.raw).toBeNull();
+    expect(nullOnInt.valid).toBe(true);
+    expect(nullOnInt.input?.input).toBe('number');
+    nullOnInt.input?.set(15);
+    expect(committed).toEqual({ value: '15', coerceType: 'Int' });
   });
 
   test('edits a relative DateExpr natively via dateWindow and keeps shape as literal', () => {

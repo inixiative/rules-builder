@@ -542,7 +542,7 @@ Authors `Categorization` trees for `@inixiative/json-rules` `categorize`:
 - `cases: CategoryNode[]`: ordered `{ if: BuilderNode, then: ValueNode, issues, valid, moveUp?, moveDown?, remove }`, plus `addCase()`.
 - `match`: `'first'` or `'all'` (labelled via `CONTROL_LABELS.categorizationMatch`).
 - `default?`: optional fallback `ValueNode` with `addDefault?` / `removeDefault?`.
-- `type`, `accepted?`, `issues`, `valid`, and `description` from `describeCategorization(cat, lens)`.
+- `type`, `accepted?`, `issues`, `valid` (per-node: walk `cases` and `default` for whole-tree validity), and `description` from `describeCategorization(cat, lens)`.
 - Returns `{ value, root, setCategorization }` (`value` cleaned via `cleanCategorization(tree, lens)`). Run previews through your app's own evaluator so preview and production behavior match.
 
 ## Permissions, entitlements, and transitions (`@inixiative/rules-builder/permissions`)

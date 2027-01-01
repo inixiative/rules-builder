@@ -6,7 +6,7 @@ import {
   type ValueShape,
 } from '@inixiative/json-rules';
 import type { AggregateControl, PickOption } from '../builder/buildNodes';
-import { buildValueInputControl } from '../builder/buildValueInputControl';
+import { buildValueInputControl, ISO_DATE } from '../builder/buildValueInputControl';
 import { labelledOptions } from '../builder/labelledOptions';
 import type { ControlLabels } from '../schema/controlLabels';
 
@@ -19,7 +19,6 @@ export type LiteralKindControl = {
 };
 
 const COERCED_KINDS: readonly FieldKind[] = ['DateTime', ...NUMERIC_KINDS];
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}/;
 
 const isCoercedKind = (kind: FieldKind | undefined): kind is FieldKind =>
   kind !== undefined && COERCED_KINDS.includes(kind);
@@ -69,13 +68,14 @@ const makeLiteralInput = (args: {
   current: unknown;
   shape: ValueShape;
   kind: FieldKind;
+  valid?: boolean;
   set: (value: unknown) => void;
   controlLabels: ControlLabels;
 }): AggregateControl['value'] => ({
   current: args.current,
   shape: args.shape,
   kind: args.kind,
-  valid: true,
+  valid: args.valid ?? true,
   set: args.set,
   ...buildValueInputControl({
     current: args.current,
@@ -125,11 +125,13 @@ export const buildLiteralFields = ({
   if (coerceType) {
     const editable = isEditableForCoerceType(literal.value, coerceType);
     const kind = literalKindOf(literal.value, coerceType);
-    if (!editable) return { literalKind: literalKindControl(kind), coerceType, raw: literal.value };
 
     const writeStamped = (next: unknown) => {
       if (next === undefined || next === '') {
-        write('');
+        // Under targetStamp, bare '' keeps the stamped input open; without targetStamp, keep a
+        // transient coerced blank so clearing mid-edit doesn't flip the picker to plain text
+        // (`cleanValue` strips empty coerced literals before save).
+        write((targetStamp ? '' : { value: '', coerceType }) as ValueExpression);
         return;
       }
       if (isDateExpr(next)) {
@@ -139,14 +141,18 @@ export const buildLiteralFields = ({
       write({ value: String(next), coerceType } as ValueExpression);
     };
 
+    if (!editable && !targetStamp)
+      return { literalKind: literalKindControl(kind), coerceType, raw: literal.value };
+
     return {
       literalKind: literalKindControl(kind),
       coerceType,
       raw: literal.value,
       input: makeLiteralInput({
-        current: literal.value === '' ? undefined : literal.value,
+        current: editable && literal.value !== '' ? literal.value : undefined,
         shape: coerceType === 'DateTime' ? 'dateValue' : 'scalar',
         kind: coerceType,
+        valid: editable || literal.value === null,
         set: writeStamped,
         controlLabels,
       }),
