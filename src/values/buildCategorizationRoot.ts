@@ -1,5 +1,4 @@
 import {
-  CATEGORIZATION_MATCHES,
   type Categorization,
   type CategorizationDescription,
   type CategorizationMatch,
@@ -10,8 +9,11 @@ import {
   type ValueExpression,
   type ValueType,
 } from '@inixiative/json-rules';
+import { toMerged } from 'es-toolkit';
 import { type BuilderNode, buildRoot, type PickOption } from '../builder/buildNodes';
+import { labelledOptions } from '../builder/labelledOptions';
 import { isPathAtOrUnder } from '../core/tree';
+import { CONTROL_LABELS } from '../schema/controlLabels';
 import {
   buildValueExpressionRoot,
   type ValueBuilderOptions,
@@ -28,6 +30,8 @@ export type CategoryNode = {
   /** json-rules' issues at this case that are not its condition's or value's own (a value whose
    *  type disagrees with the cases before it). */
   issues: ValidationIssue[];
+  /** True when this case has no issues of its own (e.g. type disagreement with prior cases). */
+  valid: boolean;
   moveUp?: () => void;
   moveDown?: () => void;
   remove: () => void;
@@ -38,7 +42,7 @@ export type CategorizationNode = {
   addCase: () => void;
   match: {
     value: CategorizationMatch;
-    options: PickOption[];
+    options: PickOption<CategorizationMatch>[];
     set: (match: CategorizationMatch) => void;
   };
   /** The value when no case holds; absent means null (`[]` under `match: 'all'`). */
@@ -50,6 +54,8 @@ export type CategorizationNode = {
   accepted?: boolean;
   /** json-rules' issues that sit on no case (a malformed categorization, the clock floor). */
   issues: ValidationIssue[];
+  /** True when the categorization has no root issues and is not rejected by `acceptsType`. */
+  valid: boolean;
   description: CategorizationDescription;
 };
 
@@ -57,22 +63,15 @@ export type CategorizationBuilderOptions = Omit<ValueBuilderOptions, 'commit'> &
   commit: (next: Categorization) => void;
 };
 
-const MATCH_LABELS: Record<CategorizationMatch, string> = {
-  first: 'first case that holds',
-  all: 'every case that holds',
-};
-
-const MATCH_OPTIONS: PickOption[] = CATEGORIZATION_MATCHES.map((value) => ({
-  value,
-  label: MATCH_LABELS[value],
-}));
-
 const move = <T>(items: T[], from: number, to: number): T[] => {
   const next = items.slice();
   const [item] = next.splice(from, 1);
   next.splice(to, 0, item);
   return next;
 };
+
+const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === 'object' && !Array.isArray(value);
 
 /**
  * The headless descriptor tree of a json-rules categorization (`categorize`): ordered cases, each
@@ -84,9 +83,22 @@ export const buildCategorizationRoot = (
   categorization: Categorization | undefined,
   opts: CategorizationBuilderOptions,
 ): CategorizationNode => {
-  const cat: Categorization = categorization ?? { cases: [] };
+  const raw = isPlainRecord(categorization) ? categorization : undefined;
+  const rawCases = Array.isArray(raw?.cases) ? raw.cases : [];
+  const cat: Categorization = {
+    ...(raw as Partial<Categorization>),
+    cases: rawCases.map((entry) =>
+      isPlainRecord(entry)
+        ? (entry as Categorization['cases'][number])
+        : { if: { all: [] }, then: '' },
+    ),
+  };
   const commit = opts.commit;
-  const description = describeCategorization(cat, opts.view.lens);
+  const controlLabels = toMerged(CONTROL_LABELS, opts.surfaceOpts?.controlLabels ?? {});
+  const description = describeCategorization(
+    (categorization ?? { cases: [] }) as Categorization,
+    opts.view.lens,
+  );
   // A case value or the default is an ordinary value editor; the caller's type check is the
   // categorization's, not each value's.
   const valueOpts = (write: (next: ValueExpression) => void): ValueBuilderOptions => ({
@@ -112,6 +124,10 @@ export const buildCategorizationRoot = (
     const at = `$.cases[${index}]`;
     const setCase = (next: Partial<Categorization['cases'][number]>) =>
       withCases(cat.cases.map((c, i) => (i === index ? { ...c, ...next } : c)));
+    const caseIssues = [
+      ...description.errors.filter((issue) => issue.path === at),
+      ...addedAt(`${at}.then`, category.then),
+    ];
     return {
       id: String(index),
       index,
@@ -127,10 +143,8 @@ export const buildCategorizationRoot = (
         category.then,
         valueOpts((next) => setCase({ then: next })),
       ),
-      issues: [
-        ...description.errors.filter((issue) => issue.path === at),
-        ...addedAt(`${at}.then`, category.then),
-      ],
+      issues: caseIssues,
+      valid: caseIssues.length === 0,
       moveUp: index > 0 ? () => withCases(move(cat.cases, index, index - 1)) : undefined,
       moveDown:
         index < cat.cases.length - 1
@@ -140,12 +154,21 @@ export const buildCategorizationRoot = (
     };
   });
 
+  const accepted =
+    opts.acceptsType && description.type ? opts.acceptsType(description.type) : undefined;
+  const rootIssues = [
+    ...description.errors.filter(
+      (issue) => !issue.path.startsWith('$.cases[') && !isPathAtOrUnder(issue.path, '$.default'),
+    ),
+    ...(cat.default !== undefined ? addedAt('$.default', cat.default) : []),
+  ];
+
   return {
     cases,
     addCase: () => withCases([...cat.cases, { if: { all: [] }, then: '' }]),
     match: {
-      value: cat.match ?? 'first',
-      options: MATCH_OPTIONS,
+      value: cat.match === 'all' ? 'all' : 'first',
+      options: labelledOptions(controlLabels, 'categorizationMatch'),
       set: (match) => commit({ ...cat, match }),
     },
     default:
@@ -164,13 +187,9 @@ export const buildCategorizationRoot = (
           }
         : undefined,
     type: description.type,
-    accepted: opts.acceptsType && description.type ? opts.acceptsType(description.type) : undefined,
-    issues: [
-      ...description.errors.filter(
-        (issue) => !issue.path.startsWith('$.cases[') && !isPathAtOrUnder(issue.path, '$.default'),
-      ),
-      ...(cat.default !== undefined ? addedAt('$.default', cat.default) : []),
-    ],
+    accepted,
+    issues: rootIssues,
+    valid: rootIssues.length === 0 && accepted !== false,
     description,
   };
 };

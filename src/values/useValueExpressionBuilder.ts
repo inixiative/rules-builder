@@ -4,7 +4,6 @@ import {
   type SourceValues,
   type ValueDescription,
   type ValueExpression,
-  type ValueExpressionShape,
   type ValueType,
 } from '@inixiative/json-rules';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -15,7 +14,11 @@ import {
   type SurfaceOptions,
   viewRoot,
 } from '../schema/surface';
-import { buildValueExpressionRoot, type ValueNode } from './buildValueExpressionRoot';
+import {
+  buildValueExpressionRoot,
+  type ValueEditorShape,
+  type ValueNode,
+} from './buildValueExpressionRoot';
 import { cleanValue } from './cleanValue';
 
 export type UseValueExpressionBuilderOptions = {
@@ -25,7 +28,7 @@ export type UseValueExpressionBuilderOptions = {
   defaultValue?: ValueExpression;
   onChange?: (value: ValueExpression) => void;
   bindings?: boolean;
-  shapes?: readonly ValueExpressionShape[];
+  shapes?: readonly ValueEditorShape[];
   expectedKind?: FieldKind;
   acceptsType?: (type: ValueType) => boolean;
   surfaceOpts?: SurfaceOptions;

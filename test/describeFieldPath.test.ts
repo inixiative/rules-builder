@@ -19,7 +19,7 @@ import {
 } from '../src/schema/surface';
 import {
   buildValueExpressionRoot,
-  type SourceValueNode,
+  type FieldValueNode,
 } from '../src/values/buildValueExpressionRoot';
 
 const appMap: FieldMap = {
@@ -657,7 +657,7 @@ describe('unified decor across describeScopeFields, describeFacets, lensScopeSur
         commit: () => {},
         surfaceOpts: { labels },
       },
-    ) as SourceValueNode;
+    ) as FieldValueNode;
     expect(valueNode.sourcePath.options.find((o) => o.value === 'account.industry')?.label).toBe(
       'Industry',
     );

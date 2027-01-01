@@ -5,12 +5,17 @@ export type {
 } from './buildCategorizationRoot';
 export { buildCategorizationRoot } from './buildCategorizationRoot';
 export type {
+  AggregateListControl,
   AggregateValueNode,
+  BindValueNode,
+  FieldValueNode,
   IfValueNode,
   ListValueNode,
+  LiteralKind,
+  LiteralKindControl,
   LiteralValueNode,
-  SourceValueNode,
   ValueBuilderOptions,
+  ValueEditorShape,
   ValueNode,
   ValueShapeControl,
 } from './buildValueExpressionRoot';

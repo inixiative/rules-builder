@@ -39,6 +39,16 @@ const cleanAt = (expr: ValueExpression, lens: Lens | LensNarrowing): ValueExpres
       return coerced as ValueExpression;
     }
     default:
+      // Drop transient empty coerced literals (`{ value: '', coerceType }`) so blank drafts do not
+      // serialize as typed empty values.
+      if (
+        expr !== null &&
+        typeof expr === 'object' &&
+        !Array.isArray(expr) &&
+        'coerceType' in rec &&
+        rec.value === ''
+      )
+        return '';
       return expr;
   }
 };
