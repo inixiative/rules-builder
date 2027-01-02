@@ -521,7 +521,7 @@ Each `@inixiative/json-rules` evaluation primitive has a pure root builder and R
 | `defaultValue` | `ValueExpression` / `Categorization` | Uncontrolled initial value read once at mount (defaults to `''` or `{ cases: [] }`). |
 | `onChange` | `(value) => void` | Fires after edits with the cleaned output (`cleanValue` / `cleanCategorization`). |
 | `bindings` | `boolean` | Offer `{ bind }` value sources. Defaults to `true`. |
-| `shapes` | `readonly ValueExpressionShape[]` | Subset of `VALUE_SHAPES` (`'literal'`, `'source'`, `'aggregate'`, `'if'`, `'list'`) to offer. |
+| `shapes` | `readonly ValueEditorShape[]` | Subset of `VALUE_SHAPES` (`'literal'`, `'field'`, `'bind'`, `'aggregate'`, `'if'`, `'list'`) to offer. |
 | `expectedKind` | `FieldKind` | Target column kind; stamps `{ value, coerceType }` on string literals when `DateTime` or numeric. |
 | `acceptsType` | `(type: ValueType) => boolean` | Validates the root's inferred `ValueType`, exposing `accepted: boolean`. |
 | `surfaceOpts` | `SurfaceOptions` | Passed to `describeScopeFields` and embedded condition builders. |
@@ -531,7 +531,7 @@ Each `@inixiative/json-rules` evaluation primitive has a pure root builder and R
 
 Authors `ValueExpression` trees for `@inixiative/json-rules` `evaluateValue`:
 
-- Shapes (`VALUE_SHAPES`): `'literal'`, `'source'` (`{ path }` or `{ bind }` when `bindings !== false`), `'aggregate'` (embeds an `ArrayNode` without comparison), `'if'` (condition built by `buildRoot`, `then`/`else` value nodes), and `'list'`.
+- Shapes (`VALUE_SHAPES`): `'literal'` (with `literalKind` and `input?: AggregateControl['value']` covering text, number, boolean, coerced literals, and fixed/relative `DateExpr` dates), `'field'` (`{ path }`), `'bind'` (`{ bind }`, offered when `bindings !== false`), `'aggregate'` (narrowed `AggregateListControl` + labelled `mode` + `field` with `'all rows'` first), `'if'` (condition built by `buildRoot`, `then`/`else` value nodes), and `'list'`.
 - Returns `{ value, root, description, setValue }` from `useValueExpressionBuilder` (`description` is `describeValue(value, lens)`; `value` is produced by `cleanValue(tree, lens)`).
 - Pure tree helpers: `valueAt(expr, path)`, `setValueAt(expr, path, next)`, `issuePathOf(path, base?)`, `cleanValue(expr, lens)`.
 
@@ -539,10 +539,10 @@ Authors `ValueExpression` trees for `@inixiative/json-rules` `evaluateValue`:
 
 Authors `Categorization` trees for `@inixiative/json-rules` `categorize`:
 
-- `cases: CategoryNode[]`: ordered `{ if: BuilderNode, then: ValueNode, issues, moveUp?, moveDown?, remove }`, plus `addCase()`.
-- `match`: `'first'` ("first case that holds") or `'all'` ("every case that holds").
+- `cases: CategoryNode[]`: ordered `{ if: BuilderNode, then: ValueNode, issues, valid, moveUp?, moveDown?, remove }`, plus `addCase()`.
+- `match`: `'first'` or `'all'` (labelled via `CONTROL_LABELS.categorizationMatch`).
 - `default?`: optional fallback `ValueNode` with `addDefault?` / `removeDefault?`.
-- `type`, `accepted?`, `issues`, and `description` from `describeCategorization(cat, lens)`.
+- `type`, `accepted?`, `issues`, `valid` (per-node: walk `cases` and `default` for whole-tree validity), and `description` from `describeCategorization(cat, lens)`.
 - Returns `{ value, root, setCategorization }` (`value` cleaned via `cleanCategorization(tree, lens)`). Run previews through your app's own evaluator so preview and production behavior match.
 
 ## Permissions, entitlements, and transitions (`@inixiative/rules-builder/permissions`)
@@ -651,7 +651,7 @@ Decoration utilities exported from both `.` and `./schema`:
 - **Condition builder:** `AggregateControl`, `ArrayNode`, `BuilderNode`, `DateReference`, `DateWindowControl`, `FacetModeControl`, `FieldControl`, `GroupNode`, `IfNode`, `LeafNode`, `OperatorControl`, `PickOption`, `RangeEndControl`, `ScopeOption`, `TextInput`, `UseFilteredCollection`, `UseFilteredCollectionOptions`, `UseRuleBuilder`, `UseRuleBuilderOptions`, `ValueControl`, `ValueInput`, `ValueInputControl`, `VariableControl`, `WindowControl`
 - **Tree paths:** `RulePath`, `RulePathSegment`
 - **Serialization:** `SavedRule`
-- **Value expressions & categorizations:** `AggregateValueNode`, `CategorizationBuilderOptions`, `CategorizationNode`, `CategoryNode`, `IfValueNode`, `ListValueNode`, `LiteralValueNode`, `SourceValueNode`, `UseCategorizationBuilder`, `UseCategorizationBuilderOptions`, `UseValueExpressionBuilder`, `UseValueExpressionBuilderOptions`, `ValueBuilderOptions`, `ValueNode`, `ValuePath`, `ValuePathSegment`, `ValueShapeControl`
+- **Value expressions & categorizations:** `AggregateListControl`, `AggregateValueNode`, `BindValueNode`, `CategorizationBuilderOptions`, `CategorizationNode`, `CategoryNode`, `FieldValueNode`, `IfValueNode`, `ListValueNode`, `LiteralKind`, `LiteralKindControl`, `LiteralValueNode`, `UseCategorizationBuilder`, `UseCategorizationBuilderOptions`, `UseValueExpressionBuilder`, `UseValueExpressionBuilderOptions`, `ValueBuilderOptions`, `ValueEditorShape`, `ValueNode`, `ValuePath`, `ValuePathSegment`, `ValueShapeControl`
 - **Schema & decorations (also exported from `@inixiative/rules-builder/schema`):** `BuilderField`, `ControlLabels`, `Decor`, `Decoration`, `DecorationLabels`, `Facet`, `FacetCondition`, `FacetSelector`, `FacetTypedValue`, `FieldDecor`, `FieldPathDescription`, `FieldPathHop`, `FieldPathSpan`, `LensArrayOption`, `LensBuilderSource`, `LensScope`, `LensScopeSurfaceOptions`, `LensValueOption`, `LensView`, `NarrowingLayer`, `ResolveOptions`, `RuleBuilderSource`, `SourceValues`, `SurfaceOptions`, `Variable`, `VariableSlot`, `ViewAt`, `ViewVisit`
 
 ### Schema entry (`@inixiative/rules-builder/schema`)

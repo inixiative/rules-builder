@@ -18,7 +18,7 @@ import {
 import {
   type AggregateValueNode,
   buildValueExpressionRoot,
-  type SourceValueNode,
+  type FieldValueNode,
 } from '../src/values';
 
 const scalar = (type: ScalarType, isList = false) => ({ kind: 'scalar', type, isList }) as const;
@@ -174,17 +174,17 @@ describe('a saved rule on a column of a related row, where no facet offers it', 
     const joined = resolve({ ...source, maps, narrowing: { root: { relations } } });
     const value = { field: 'orders', aggregate: { mode: 'sum', field: 'account.balance' } };
     const node = buildValue(value as ValueExpression, joined) as AggregateValueNode;
-    expect(values(node.field?.options)).toEqual(['account.balance']);
+    expect(values(node.field?.options)).toEqual(['', 'account.balance']);
   });
 
   test('is an option of the value that reads it, as is the mode it is read by', () => {
-    const source = buildValue({ path: 'account["age"]' }) as SourceValueNode;
-    expect(values(source.sourcePath?.options)).toContain('account["age"]');
+    const source = buildValue({ path: 'account["age"]' }) as FieldValueNode;
+    expect(values(source.sourcePath.options)).toContain('account["age"]');
     const sum = buildValue({
       field: 'orders',
       aggregate: { mode: 'sum', field: 'account.balance' },
     }) as AggregateValueNode;
-    expect(values(sum.field?.options)).toEqual(['id', 'total', 'account.balance']);
+    expect(values(sum.field?.options)).toEqual(['', 'id', 'total', 'account.balance']);
     expect(values(sum.mode.options)).toContain('avg');
     const belowJson = buildValue({
       field: 'account.orders',
@@ -290,7 +290,7 @@ describe('a list named in brackets', () => {
       field: 'account["orders"]',
       aggregate: { mode: 'sum', field: 'total' },
     }) as AggregateValueNode;
-    expect(values(node.field?.options)).toEqual(['id', 'total']);
+    expect(values(node.field?.options)).toEqual(['', 'id', 'total']);
   });
 
   test("holds a preset's default to the fetched values of its elements", () => {

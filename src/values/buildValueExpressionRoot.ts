@@ -1,46 +1,49 @@
 import {
-  aggregateModesForKind,
   type Condition,
   describeValue,
   type FieldKind,
   inferValueType,
   listItems,
-  NUMERIC_KINDS,
   type ValidationIssue,
-  type ValueAggregateMode,
   type ValueExpression,
-  type ValueExpressionShape,
   type ValueType,
   valueExpressionShape,
 } from '@inixiative/json-rules';
-import {
-  type ArrayNode,
-  type BuilderNode,
-  buildRoot,
-  type PickOption,
-} from '../builder/buildNodes';
+import { toMerged } from 'es-toolkit';
+import { type BuilderNode, buildRoot, type PickOption } from '../builder/buildNodes';
 import { withNamedOption } from '../builder/withNamedOption';
 import { isPathAtOrUnder } from '../core/tree';
+import { CONTROL_LABELS, type ControlLabels } from '../schema/controlLabels';
 import {
   type BuilderField,
-  builderFieldAt,
   describeRowFields,
-  describeScopeFields,
-  isValueColumn,
   type LensView,
-  listElementsAt,
   type SurfaceOptions,
   viewRoot,
 } from '../schema/surface';
+import {
+  type AggregateListControl,
+  type AggregateValueFields,
+  buildAggregateFields,
+} from './buildAggregateValue';
+import {
+  buildLiteralFields,
+  type LiteralKind,
+  type LiteralKindControl,
+  type LiteralValueFields,
+} from './buildLiteralValue';
 import { issuePathOf, setValueAt, type ValuePath } from './valueTree';
 
 type Rec = Record<string, unknown>;
 
-/** The shapes a value editor may offer, json-rules' own: a literal, a source (`{ path }`, or
- *  `{ bind }` where bindings are on), an aggregate, if / then / else, a list. */
-export const VALUE_SHAPES: readonly ValueExpressionShape[] = [
+/** The shapes a value editor offers: a literal (including dates), a field path, a runtime
+ *  binding, an aggregate, if / then / else, or a list. */
+export type ValueEditorShape = 'literal' | 'field' | 'bind' | 'aggregate' | 'if' | 'list';
+
+export const VALUE_SHAPES: readonly ValueEditorShape[] = [
   'literal',
-  'source',
+  'field',
+  'bind',
   'aggregate',
   'if',
   'list',
@@ -56,8 +59,8 @@ export type ValueBuilderOptions = {
   /** Offer `{ bind }` sources (`false` for an app that refuses binds). Default true. */
   bindings?: boolean;
   /** The shapes offered (default {@link VALUE_SHAPES}). */
-  shapes?: readonly ValueExpressionShape[];
-  /** The kind the caller's target holds (a map column's). A string literal is stamped
+  shapes?: readonly ValueEditorShape[];
+  /** The kind the caller's target holds (a map column's). A literal is stamped
    *  `{ value, coerceType }` when this is DateTime or numeric (json-rules FEAT-008), so it reads
    *  as that kind; json-rules never guesses it. */
   expectedKind?: FieldKind;
@@ -68,9 +71,9 @@ export type ValueBuilderOptions = {
 
 /** The shape control every value node carries. */
 export type ValueShapeControl = {
-  value: ValueExpressionShape;
-  options: PickOption[];
-  set: (shape: ValueExpressionShape) => void;
+  value: ValueEditorShape;
+  options: PickOption<ValueEditorShape>[];
+  set: (shape: ValueEditorShape) => void;
 };
 
 type ValueNodeBase = {
@@ -84,39 +87,31 @@ type ValueNodeBase = {
   issues: ValidationIssue[];
   /** The caller's `acceptsType`, at the root only. */
   accepted?: boolean;
+  /** True when this node has no issues of its own and is not rejected by `acceptsType`. */
+  valid: boolean;
   remove?: () => void;
 };
 
-export type LiteralValueNode = ValueNodeBase & {
-  kind: 'literal';
-  value: unknown;
-  set: (value: unknown) => void;
-  /** The kind the literal is read as (`coerceType`), when the caller's target stamps one. */
-  coerceType?: FieldKind;
-};
+export type LiteralValueNode = ValueNodeBase & { kind: 'literal' } & LiteralValueFields;
 
-export type SourceValueNode = ValueNodeBase & {
-  kind: 'source';
-  mode: { value: 'path' | 'bind'; options: PickOption[]; set: (mode: 'path' | 'bind') => void };
+export type FieldValueNode = ValueNodeBase & {
+  kind: 'field';
   /** The path read, from the row's values the lens shows: through to-one relations, never past
    *  a list. */
-  sourcePath?: { value?: string; options: PickOption[]; set: (path: string) => void };
-  /** The binding read (only where bindings are on). */
-  bindName?: { value?: string; set: (name: string) => void };
+  sourcePath: { value?: string; options: PickOption[]; set: (path: string) => void };
+};
+
+export type BindValueNode = ValueNodeBase & {
+  kind: 'bind';
+  /** The binding read at execution time. */
+  bindName: { value?: string; set: (name: string) => void };
 };
 
 export type AggregateValueNode = ValueNodeBase & {
   kind: 'aggregate';
-  /** The list (relation or scalar list column), its element condition, window filter and
-   *  ordering: the condition builder's aggregate node, without its comparison. */
-  list: ArrayNode;
-  mode: {
-    value: ValueAggregateMode;
-    options: PickOption[];
-    set: (mode: ValueAggregateMode) => void;
-  };
-  /** The element's column the mode reads (absent for `count` of rows and for a scalar list). */
-  field?: { value?: string; options: PickOption[]; set: (field: string | undefined) => void };
+  list: AggregateListControl;
+  mode: AggregateValueFields['mode'];
+  field?: AggregateValueFields['field'];
 };
 
 export type IfValueNode = ValueNodeBase & {
@@ -137,15 +132,19 @@ export type ListValueNode = ValueNodeBase & {
 
 export type ValueNode =
   | LiteralValueNode
-  | SourceValueNode
+  | FieldValueNode
+  | BindValueNode
   | AggregateValueNode
   | IfValueNode
   | ListValueNode;
+
+export type { AggregateListControl, LiteralKind, LiteralKindControl };
 
 type Ctx = Required<Omit<ValueBuilderOptions, 'expectedKind' | 'acceptsType'>> & {
   root: ValueExpression;
   expectedKind?: FieldKind;
   acceptsType?: (type: ValueType) => boolean;
+  controlLabels: ControlLabels;
   /** json-rules' issues at a value position (`$`, `$.then`, `$[1]`). */
   issues: ValidationIssue[];
   /** Its lens-gate issues, which name the row path read (`owner.nope`), claimed by the node that
@@ -154,18 +153,14 @@ type Ctx = Required<Omit<ValueBuilderOptions, 'expectedKind' | 'acceptsType'>> &
   claimed: Set<ValidationIssue>;
 };
 
-const opt = (value: string, label = value): PickOption => ({ value, label });
-
-const COERCED_KINDS: readonly FieldKind[] = ['DateTime', ...NUMERIC_KINDS];
-
-const defaultForShape = (shape: ValueExpressionShape): ValueExpression => {
+const defaultForShape = (shape: ValueEditorShape): ValueExpression => {
   switch (shape) {
     case 'literal':
       return '';
-    case 'date':
-      return { this: 'day' } as ValueExpression;
-    case 'source':
+    case 'field':
       return { path: '' } as ValueExpression;
+    case 'bind':
+      return { bind: '' } as ValueExpression;
     case 'aggregate':
       return { field: '', aggregate: { mode: 'count' } } as ValueExpression;
     case 'if':
@@ -175,11 +170,16 @@ const defaultForShape = (shape: ValueExpressionShape): ValueExpression => {
   }
 };
 
-// The literal as written: `{ value, coerceType }`'s value, or the bare value.
-const literalOf = (expr: unknown): { value: unknown; coerceType?: FieldKind } => {
-  if (expr !== null && typeof expr === 'object' && !Array.isArray(expr) && 'value' in expr)
-    return expr as { value: unknown; coerceType?: FieldKind };
-  return { value: expr };
+const editorShapeOf = (expr: ValueExpression): { shape: ValueEditorShape; unreadable: boolean } => {
+  const raw = valueExpressionShape(expr);
+  if (raw === null) return { shape: 'literal', unreadable: true };
+  if (raw === 'literal' || raw === 'date') return { shape: 'literal', unreadable: false };
+  if (raw === 'source') {
+    const rec = expr as Rec;
+    if ('value' in rec) return { shape: 'literal', unreadable: false };
+    return { shape: typeof rec.bind === 'string' ? 'bind' : 'field', unreadable: false };
+  }
+  return { shape: raw, unreadable: false };
 };
 
 const typeOf = (expr: unknown, view: LensView): ValueType | null => {
@@ -207,173 +207,131 @@ const issuesAt = (ctx: Ctx, at: string, childPaths: string[]): ValidationIssue[]
       !childPaths.some((child) => isPathAtOrUnder(issue.path, child)),
   );
 
-// A value aggregate is an aggregate rule without its comparison: the condition builder edits it
-// with a placeholder comparison, and every write drops it again.
-const COMPARISON = { operator: 'greaterThan', value: 0 };
-const withoutComparison = (rule: Condition): ValueExpression => {
-  const { operator: _o, value: _v, __id: _i, ...rest } = rule as Rec;
-  return rest as ValueExpression;
+const shapeOptionsFor = (
+  shape: ValueEditorShape,
+  depth: number,
+  inList: boolean,
+  ctx: Ctx,
+): PickOption<ValueEditorShape>[] => {
+  const offered = ctx.shapes
+    .filter((s) => {
+      if (s === 'bind' && !ctx.bindings) return false;
+      if (s === 'list' && inList) return false;
+      if (depth >= ctx.maxDepth && s !== 'literal' && s !== 'field' && s !== 'bind') return false;
+      return true;
+    })
+    .map(
+      (s): PickOption<ValueEditorShape> => ({ value: s, label: ctx.controlLabels.valueShape[s] }),
+    );
+  return withNamedOption(offered, shape, undefined, ctx.controlLabels.valueShape[shape]);
 };
 
-const build = (expr: ValueExpression, path: ValuePath, depth: number, ctx: Ctx): ValueNode => {
-  const shape = valueExpressionShape(expr) ?? 'literal';
+const build = (
+  expr: ValueExpression,
+  path: ValuePath,
+  depth: number,
+  inList: boolean,
+  ctx: Ctx,
+): ValueNode => {
+  const { shape, unreadable } = editorShapeOf(expr);
   const at = issuePathOf(path);
   const write = (next: ValueExpression | undefined) => ctx.commit(setValueAt(ctx.root, path, next));
-  const base = (childPaths: string[]): ValueNodeBase => ({
-    id: path.length ? path.join('.') : 'root',
-    path,
-    depth,
-    shape: {
-      value: shape,
-      options: ctx.shapes
-        .filter((s) => depth < ctx.maxDepth || s === 'literal' || s === 'source')
-        .map((s) => opt(s)),
-      set: (next) => write(defaultForShape(next)),
-    },
-    type: typeOf(expr, ctx.view),
-    issues: issuesAt(ctx, at, childPaths),
-  });
-
-  if (shape === 'literal' || shape === 'date' || (shape === 'source' && 'value' in (expr as Rec))) {
-    const literal = literalOf(expr);
-    const stamp =
-      ctx.expectedKind && COERCED_KINDS.includes(ctx.expectedKind) ? ctx.expectedKind : undefined;
+  const nodeType = typeOf(expr, ctx.view);
+  const shapeControl: ValueShapeControl = {
+    value: shape,
+    options: shapeOptionsFor(shape, depth, inList, ctx),
+    set: (next) => write(defaultForShape(next)),
+  };
+  const makeBase = (
+    childPaths: string[],
+    extraIssues: ValidationIssue[] = [],
+    filter: (issue: ValidationIssue) => boolean = () => true,
+  ): ValueNodeBase => {
+    const issues = [...issuesAt(ctx, at, childPaths), ...extraIssues].filter(filter);
     return {
-      ...base([]),
-      shape: { ...base([]).shape, value: shape === 'date' ? 'date' : 'literal' },
+      id: path.length ? path.join('.') : 'root',
+      path,
+      depth,
+      shape: shapeControl,
+      type: nodeType,
+      issues,
+      valid: issues.length === 0,
+    };
+  };
+
+  if (shape === 'literal') {
+    const base = makeBase([]);
+    const literalFields = buildLiteralFields({
+      expr,
+      unreadable,
+      expectedKind: ctx.expectedKind,
+      controlLabels: ctx.controlLabels,
+      write,
+    });
+    return {
+      ...base,
+      valid: base.valid && (literalFields.input?.valid ?? true),
       kind: 'literal',
-      value: literal.value,
-      coerceType: literal.coerceType ?? stamp,
-      // A string the target reads as a date or number names its kind; anything else is bare,
-      // and an object literal keeps the `{ value }` wrapper json-rules requires.
-      set: (value) =>
-        write(
-          (stamp && typeof value === 'string'
-            ? { value, coerceType: stamp }
-            : value !== null && typeof value === 'object' && !(value instanceof Date)
-              ? { value }
-              : value) as ValueExpression,
-        ),
+      ...literalFields,
     };
   }
 
-  if (shape === 'source') {
+  if (shape === 'field') {
     const rec = expr as Rec;
-    const mode: 'path' | 'bind' = typeof rec.bind === 'string' ? 'bind' : 'path';
+    const currentPath = rec.path as string | undefined;
     const row = describeRowFields(viewRoot(ctx.view), ctx.surfaceOpts);
+    const base = makeBase([], gateIssuesFor(ctx, [currentPath]));
     return {
-      ...base([]),
-      issues: [...base([]).issues, ...gateIssuesFor(ctx, [rec.path as string | undefined])],
-      kind: 'source',
-      mode: {
-        value: mode,
-        options: ctx.bindings ? [opt('path'), opt('bind')] : [opt('path')],
-        set: (next) => write((next === 'bind' ? { bind: '' } : { path: '' }) as ValueExpression),
+      ...base,
+      kind: 'field',
+      sourcePath: {
+        value: currentPath,
+        options: withNamedOption(
+          row
+            .filter(({ field }) => !field.relation)
+            .map(({ path: p, field }) => ({ value: p, label: field.label })),
+          currentPath,
+        ),
+        set: (p) => write({ ...rec, path: p } as ValueExpression),
       },
-      sourcePath:
-        mode === 'path'
-          ? {
-              value: rec.path as string | undefined,
-              options: withNamedOption(
-                row
-                  .filter(({ field }) => !field.relation)
-                  .map(({ path, field }) => opt(path, field.label)),
-                rec.path as string | undefined,
-              ),
-              set: (p) => write({ path: p } as ValueExpression),
-            }
-          : undefined,
-      bindName:
-        mode === 'bind' && ctx.bindings
-          ? {
-              value: rec.bind as string | undefined,
-              set: (b) => write({ bind: b } as ValueExpression),
-            }
-          : undefined,
+    };
+  }
+
+  if (shape === 'bind') {
+    const rec = expr as Rec;
+    const base = makeBase([], [], (issue) => !(ctx.bindings && issue.code === 'untyped_binding'));
+    return {
+      ...base,
+      kind: 'bind',
+      bindName: {
+        value: rec.bind as string | undefined,
+        set: (b) => write({ ...rec, bind: b } as ValueExpression),
+      },
     };
   }
 
   if (shape === 'aggregate') {
     const rec = expr as Rec;
-    const agg = (rec.aggregate ?? {}) as { mode?: ValueAggregateMode; field?: string };
-    const list = buildRoot(
-      {
-        ...rec,
-        ...COMPARISON,
-        aggregate: { mode: 'sum', ...(agg.field ? { field: agg.field } : {}) },
-      } as Condition,
-      ctx.view,
-      ctx.fields,
-      ctx.maxDepth,
-      (next) =>
-        write({
-          ...(withoutComparison(next) as Rec),
-          aggregate: { ...agg, ...((next as Rec).aggregate as object), mode: agg.mode ?? 'count' },
-        } as ValueExpression),
-      { surfaceOpts: ctx.surfaceOpts },
-    ) as ArrayNode;
-    const listPath = typeof rec.field === 'string' ? rec.field : '';
-    const elementsAt = listElementsAt(viewRoot(ctx.view), listPath)?.elementsAt;
-    const itemFields = elementsAt
-      ? describeScopeFields(elementsAt, ctx.surfaceOpts).filter(isValueColumn)
-      : [];
-    const columns = withNamedOption(
-      itemFields.map((f) => opt(f.name, f.label)),
-      agg.field,
-    );
-    // The picker offers the elements' own columns; a value may read a related row's too.
-    const columnNamed = (name = ''): BuilderField | undefined => {
-      const column = elementsAt && builderFieldAt(elementsAt, name, ctx.surfaceOpts);
-      return column && isValueColumn(column) ? column : undefined;
-    };
-    const itemField = columnNamed(agg.field);
-    const modes: ValueAggregateMode[] = itemField
-      ? aggregateModesForKind(itemField.kind)
-      : ['count'];
-    return {
-      ...base([]),
-      issues: [
-        ...base([]).issues,
-        ...gateIssuesFor(ctx, [
-          listPath,
-          agg.field && listPath ? `${listPath}.${agg.field}` : undefined,
-        ]),
-      ],
-      kind: 'aggregate',
-      list,
-      mode: {
-        value: agg.mode ?? 'count',
-        options: withNamedOption(
-          modes.map((m) => opt(m)),
-          agg.mode,
-        ),
-        set: (m) => write({ ...rec, aggregate: { ...agg, mode: m } } as ValueExpression),
-      },
-      field:
-        elementsAt && columns.length
-          ? {
-              value: agg.field,
-              options: columns,
-              // A new column may not take the current mode: count of rows is always valid.
-              set: (field) => {
-                const kind = columnNamed(field)?.kind;
-                const keep = kind && agg.mode && aggregateModesForKind(kind).includes(agg.mode);
-                write({
-                  ...rec,
-                  aggregate: { mode: keep ? agg.mode : 'count', ...(field ? { field } : {}) },
-                } as ValueExpression);
-              },
-            }
-          : undefined,
-    };
+    const { list, mode, field, readPaths } = buildAggregateFields({
+      rec,
+      view: ctx.view,
+      fields: ctx.fields,
+      maxDepth: ctx.maxDepth,
+      surfaceOpts: ctx.surfaceOpts,
+      controlLabels: ctx.controlLabels,
+      write,
+    });
+    const base = makeBase([], gateIssuesFor(ctx, readPaths));
+    return { ...base, kind: 'aggregate', list, mode, field };
   }
 
   if (shape === 'if') {
     const rec = expr as Rec;
     const thenPath: ValuePath = [...path, 'then'];
     const elsePath: ValuePath = [...path, 'else'];
+    const base = makeBase([`${at}.if`, issuePathOf(thenPath), issuePathOf(elsePath)]);
     return {
-      ...base([`${at}.if`, issuePathOf(thenPath), issuePathOf(elsePath)]),
+      ...base,
       kind: 'if',
       if: buildRoot(
         rec.if as Condition | undefined,
@@ -383,10 +341,10 @@ const build = (expr: ValueExpression, path: ValuePath, depth: number, ctx: Ctx):
         (next) => write({ ...rec, if: next } as ValueExpression),
         { surfaceOpts: ctx.surfaceOpts },
       ),
-      then: build(rec.then as ValueExpression, thenPath, depth + 1, ctx),
+      then: build(rec.then as ValueExpression, thenPath, depth + 1, inList, ctx),
       else:
         rec.else !== undefined
-          ? build(rec.else as ValueExpression, elsePath, depth + 1, ctx)
+          ? build(rec.else as ValueExpression, elsePath, depth + 1, inList, ctx)
           : undefined,
       addElse:
         rec.else === undefined ? () => write({ ...rec, else: '' } as ValueExpression) : undefined,
@@ -401,11 +359,12 @@ const build = (expr: ValueExpression, path: ValuePath, depth: number, ctx: Ctx):
   const items = listItems(expr) as ValueExpression[];
   const distinct = !Array.isArray(expr) && (expr as Rec).distinct === true;
   const itemPaths = items.map((_, i) => [...path, i] as ValuePath);
+  const base = makeBase(itemPaths.map((p) => issuePathOf(p)));
   return {
-    ...base(itemPaths.map((p) => issuePathOf(p))),
+    ...base,
     kind: 'list',
     items: items.map((item, i) => ({
-      ...build(item, itemPaths[i], depth + 1, ctx),
+      ...build(item, itemPaths[i], depth + 1, true, ctx),
       remove: () => ctx.commit(setValueAt(ctx.root, itemPaths[i], undefined)),
     })),
     addItem: () =>
@@ -431,6 +390,7 @@ export const buildValueExpressionRoot = (
   opts: ValueBuilderOptions,
 ): ValueNode => {
   const root = expression === undefined ? defaultForShape('literal') : expression;
+  const surfaceOpts = opts.surfaceOpts ?? {};
   const ctx: Ctx = {
     root,
     view: opts.view,
@@ -441,16 +401,23 @@ export const buildValueExpressionRoot = (
     shapes: opts.shapes ?? VALUE_SHAPES,
     expectedKind: opts.expectedKind,
     acceptsType: opts.acceptsType,
-    surfaceOpts: opts.surfaceOpts ?? {},
+    surfaceOpts,
+    controlLabels: toMerged(CONTROL_LABELS, surfaceOpts.controlLabels ?? {}),
     issues: [],
     gateIssues: [],
     claimed: new Set(),
   };
   for (const issue of describeValue(root, opts.view.lens).errors)
     (issue.path.startsWith('$') ? ctx.issues : ctx.gateIssues).push(issue);
-  const built = build(root, [], 0, ctx);
+  const built = build(root, [], 0, false, ctx);
   // A gate issue no node reads stays on the whole value.
   const unclaimed = ctx.gateIssues.filter((issue) => !ctx.claimed.has(issue));
-  const node = unclaimed.length ? { ...built, issues: [...built.issues, ...unclaimed] } : built;
-  return ctx.acceptsType && node.type ? { ...node, accepted: ctx.acceptsType(node.type) } : node;
+  const issues = unclaimed.length ? [...built.issues, ...unclaimed] : built.issues;
+  const accepted = ctx.acceptsType && built.type ? ctx.acceptsType(built.type) : undefined;
+  return {
+    ...built,
+    issues,
+    ...(accepted !== undefined ? { accepted } : {}),
+    valid: built.valid && unclaimed.length === 0 && accepted !== false,
+  };
 };

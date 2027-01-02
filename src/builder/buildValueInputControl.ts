@@ -55,7 +55,7 @@ type BuildValueInputControlArgs = {
   labels: ControlLabels;
 };
 
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}/;
+export const ISO_DATE = /^\d{4}-\d{2}-\d{2}/;
 
 const inputOf = (shape: ValueShape, kind?: FieldKind, options?: PickOption[]): ValueInput => {
   if (shape === 'dateWindow') return 'dateWindow';

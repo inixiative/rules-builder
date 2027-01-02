@@ -31,6 +31,28 @@ export const CONTROL_LABELS = {
   sortDirection: { asc: 'ascending', desc: 'descending' },
   literal: { true: 'Always', false: 'Never' },
   boolean: { true: 'true', false: 'false' },
+  valueShape: {
+    literal: 'a value',
+    field: 'a field',
+    bind: 'a binding',
+    aggregate: 'an aggregate',
+    if: 'if / then',
+    list: 'a list',
+  },
+  literalKind: {
+    string: 'text',
+    number: 'number',
+    boolean: 'true / false',
+    date: 'a date',
+    null: 'nothing',
+  },
+  categorizationMatch: {
+    first: 'first case that holds',
+    all: 'every case that holds',
+  },
+  aggregateColumn: {
+    rows: 'all rows',
+  },
 } as const;
 
 export type ControlLabels = {

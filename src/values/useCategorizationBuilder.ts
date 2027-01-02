@@ -1,10 +1,4 @@
-import type {
-  Categorization,
-  FieldKind,
-  SourceValues,
-  ValueExpressionShape,
-  ValueType,
-} from '@inixiative/json-rules';
+import type { Categorization, FieldKind, SourceValues, ValueType } from '@inixiative/json-rules';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   describeScopeFields,
@@ -14,6 +8,7 @@ import {
   viewRoot,
 } from '../schema/surface';
 import { buildCategorizationRoot, type CategorizationNode } from './buildCategorizationRoot';
+import type { ValueEditorShape } from './buildValueExpressionRoot';
 import { cleanCategorization } from './cleanValue';
 
 export type UseCategorizationBuilderOptions = {
@@ -23,7 +18,7 @@ export type UseCategorizationBuilderOptions = {
   defaultValue?: Categorization;
   onChange?: (categorization: Categorization) => void;
   bindings?: boolean;
-  shapes?: readonly ValueExpressionShape[];
+  shapes?: readonly ValueEditorShape[];
   expectedKind?: FieldKind;
   acceptsType?: (type: ValueType) => boolean;
   surfaceOpts?: SurfaceOptions;
